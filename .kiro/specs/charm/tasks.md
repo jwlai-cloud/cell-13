@@ -226,7 +226,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 7.7, 20.3, 20.4, 20.5, 20.7, 22.1_
 
-- [ ] 27. Level 3 data, wiring, debug query and README
+- [x] 27. Level 3 data, wiring, debug query and README
   - Create `levels/level-3.json` as in the design (A1, B1, C1 with 4, 7 and 9; dining Room at B2 with `span` 3; three Guests with traits and wishes; the two objectives with labels; Stored_Solution `B2 = =SUM(A1:C1)`; notes of at most 120 characters ending with a next step). Load it in `main.ts` after Level 2 and make `levelCount` 3.
   - Let `debugQuery` accept `level=3`; confirm `?level=3&solved=1&title=0` applies the Stored_Solution; Level 2's solved note now leads to Level 3.
   - Update `README.md`: SUM, Level 3, `label`, `wish`, `span`, `roomSumsRooms`, the `title` parameter, the Title_Card and controls.

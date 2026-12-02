@@ -20,18 +20,21 @@ The game is a static site. It has no backend, no accounts, no API keys and no ru
 
 ## How to play
 
-1. The game opens straight into Level 1. There is no menu. Cell **B2** is already selected.
-2. Click a cell, or move between cells with the arrow keys.
-3. Type a value. Press **Enter** to commit it, or **Escape** to throw the edit away.
-4. Watch the hotel. A room bound to a cell lights up when that cell holds a number above 0.
-5. Read the red-ink notes from the Night Auditor in the ledger margin. Each note ends with the next thing to try.
+1. The game opens on the Title_Card ("Cell 13", one line and a **Start** button). Start also unlocks sound.
+2. Level 1 begins with cell **B2** selected. A goal bar above the ledger lists what to do, and the target cell pulses until you type in it.
+3. Click a cell, or move between cells with the arrow keys.
+4. Type a value into the formula bar. Press **Enter** to commit it, or **Escape** to throw the edit away.
+5. Watch the hotel. A room bound to a cell lights up when that cell holds a number above 0.
+6. Read the red-ink notes from the Night Auditor in the ledger margin. Each note ends with the next thing to try. **Hint** and **Restart** buttons are always there.
+7. When a level is solved, a "Level complete" card appears. Press **Next room** to move on. After the last level, an end card opens a free-play sandbox.
 
 Levels in this version:
 
 - **Level 1, "Lights On"**: put a number in the room's cell and the room lights up.
 - **Level 2, "The Corridor"**: point one room's cell at another with a reference such as `=A1`. A corridor grows between the two rooms and a guest walks along it.
+- **Level 3, "The Long Table"**: three ghosts hold 4, 7 and 9 in A1, B1 and C1. Write `=SUM(A1:C1)` in B2. The dining room widens across three slots and the ghosts sit down, one per seat. A plain number in B2 does not count, even if it equals the total.
 
-Controls: mouse and keyboard only. The ledger has a **Mute** button and a **Reduced motion** switch, both reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
+Controls: mouse and keyboard only. The ledger has a **Mute** button, a music switch, a volume control and a **Reduced motion** switch, all reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
 
 ## Debug query
 
@@ -39,11 +42,12 @@ For development and screenshots, the game reads optional URL parameters at load.
 
 | Parameter | Values | Effect |
 |---|---|---|
-| `level` | `1` or `2` | Start on that level. |
+| `level` | `1`, `2` or `3` | Start on that level. |
 | `solved` | `0` or `1` | With `1`, apply the level's `storedSolution` before the first render. |
 | `flash` | `0` or `1` | With `1`, force the lightning flash on the first frame. |
+| `title` | `0` or `1` | With `0`, skip the Title_Card and go straight to play. The default is `1`. |
 
-Unknown or invalid values fall back to the defaults (`level=1`, `solved=0`, `flash=0`). Example: `http://localhost:5173/cell-13/?level=2&solved=1`.
+Unknown or invalid values fall back to the defaults (`level=1`, `solved=0`, `flash=0`, `title=1`). Example: `http://localhost:5173/cell-13/?title=0&level=3&solved=1`.
 
 ## Formula features
 
@@ -54,10 +58,11 @@ Supported in this version:
 | empty | The cell is empty and has the value 0. |
 | `0` to `999` | An integer written as one to three decimal digits. |
 | `=A1` | A direct reference. The cell takes the value of the named cell. A reference to an empty cell gives 0. |
+| `=SUM(A1:C1)` | The total of a range of cells in one row or one column (case-insensitive). Empty cells count as 0 and the total stops at 999. |
 
 Anything else is rejected with a red-ink stamp on the cell that names the problem. That includes negative numbers, decimals, numbers above 999, and references to cells outside the grid. A chain of references that loops back on itself is marked as a cycle, and every cell in or depending on the loop gets the value 0.
 
-Not yet supported (planned for later versions): arithmetic operators, functions such as `SUM` and `IF`, ranges, text values, undo, save and resume, and the ending.
+Not yet supported (planned for later versions): arithmetic operators, functions other than `SUM` such as `IF`, two-dimensional ranges, text values, undo, save and resume, and the ending.
 
 Formulas are parsed by a hand-written tokenizer and parser. They are never run with `eval`, `Function` or any other dynamic code execution.
 
@@ -80,6 +85,8 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `rooms[].id` | `string` | Room identifier, unique within the level. |
 | `rooms[].cell` | `CellAddress` | The cell this room is bound to. Must be inside the grid. |
 | `rooms[].position` | `{ col: number; floor: number }` | Where the room sits in the hotel: column from the left and floor from the ground. |
+| `rooms[].span` | `number` (optional) | An odd number of slots (1, 3, 5) the room covers once its cell holds a `SUM`. It is centred on the room's column. The covered slots must be inside the grid and free. Default 1. |
+| `guests[].wish` | `string` (optional) | What the guest says in its speech bubble while its objective is unmet. At most 80 characters. |
 | `guests` | `Array<Guest>` | The guests. Every guest and trait is fixed here; the game never picks them at random. |
 | `guests[].id` | `string` | Guest identifier, unique within the level. |
 | `guests[].roomId` | `string` | The room the guest starts in. Must name a room in `rooms`. |
@@ -87,6 +94,8 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `objectives` | `Array<Objective>` | What the player must achieve. The level is complete when every objective is met. |
 | `objectives[]` (`roomLit`) | `{ kind: "roomLit"; roomId: string }` | Met while the room's cell evaluates to a value above 0. |
 | `objectives[]` (`guestReachesRoom`) | `{ kind: "guestReachesRoom"; guestId: string; sourceRoomId: string; targetRoomId: string }` | Met while the source room is lit and the target room's cell is a direct reference to the source room's cell. A plain number in the target cell does not count, even if it lights the room. |
+| `objectives[]` (`roomSumsRooms`) | `{ kind: "roomSumsRooms"; roomId: string; sourceRoomIds: string[] }` | Met while every source room is lit, the dining room's cell depends on every source room's cell (for example `=SUM(A1:C1)`), and its value is above 0. A plain number in the dining room's cell does not count, even if it equals the total. |
+| `objectives[].label` | `string` (optional) | Plain-words text for the goal checklist, at most 80 characters. Works on every objective kind. |
 | `storedSolution` | `Array<{ cell: CellAddress; text: string }>` | An ordered list of cell edits that solves the level. Tests check that it does. |
 | `notes` | `{ opening: string; hint: string; solved: string }` | The Night Auditor's notes for this level. |
 | `notes.opening` | `string` | Shown when the level starts. |

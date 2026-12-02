@@ -494,3 +494,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: new unit file sumObjective.test.ts (validator, objective met/unmet/plain number, goals), new Property 19, a span and roomSumsRooms round trip, and Property 18 updated for the new kind.
 - Visual check: skipped, because this task changes no visible output.
 - Result: npm test 78 files, 669 tests passed; npx tsc --noEmit and npm run build passed.
+
+### Charm task 27: Level 3 data, wiring, debug query and README (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added levels/level-3.json (The Long Table: A1/B1/C1 = 4/7/9, dining room B2 with span 3, three guests with hat/suitcase/monocle and wishes, roomLit and roomSumsRooms objectives with labels, stored solution B2 = =SUM(A1:C1)). main.ts loads it after Level 2, so levelCount is 3. debugQuery accepts level=3. Level 2 solved note now points to dinner. README documents SUM, Level 3, label, wish, span, roomSumsRooms, the title parameter, the Title_Card and controls.
+- Tests: levels.test.ts covers Level 3 and the 120-character note limit; debugQuery tests cover level=3 and applying its stored solution; the Property 6 test picks up level-3.json automatically. The old test that treated level=3 as invalid now uses level=4.
+- Visual check: skipped, because the widened dining room and seating come in task 28.
+- Result: npm test 78 files, 677 tests passed; npx tsc --noEmit and npm run build passed.

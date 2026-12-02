@@ -27,6 +27,6 @@
   "notes": {
     "opening": "A1 is lit. B1 is waiting for a reason. Write =A1 in B1.",
     "hint": "A number in B1 lights a lamp, not a corridor. Type =A1 into B1 and press Enter.",
-    "solved": "The porter has arrived with his suitcase. Nobody tipped him. Click Next room."
+    "solved": "The porter has arrived with his suitcase. Nobody tipped him. Dinner is next. Click Next room."
   }
 }
