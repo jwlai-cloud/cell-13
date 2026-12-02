@@ -482,3 +482,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: new range unit tests, plus tokenizer, parser and printer unit tests for every grammar row. Property 16 is a new file, and the Property 3 generator and the Property 2 well-formed check now include sum.
 - Visual check: skipped, because this task changes no visible output.
 - Result: npm test 73 files, 627 tests passed; npx tsc --noEmit and npm run build passed.
+
+### Charm task 25: SUM evaluation (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. `buildGraph` now adds one edge per Cell of a SUM range, in range order. `evaluate.ts` switches on expression type: a reference reads its one dependency, a SUM adds its dependencies (at most 36 reads) and clamps at 999. Cycles, including a range that contains its own Cell, use the existing analysis.
+- Tests: new SUM cases in the `evaluate` and `graph` unit tests (total, clamp, nested, empty Cells, self-range cycle, order), new Properties 13, 14 and 15, SUM Cells added to the generators of Properties 1, 5, 7 and 9, and a SUM grid in the 36-Cell performance test. The no-dynamic-code static test still passes.
+- Visual check: skipped, because this task changes no visible output.
+- Result: npm test 76 files, 645 tests passed; npx tsc --noEmit and npm run build passed.

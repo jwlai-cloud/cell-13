@@ -86,3 +86,65 @@ describe('evaluate', () => {
     expect([...backward.values.keys()]).toEqual([...forward.values.keys()]);
   });
 });
+
+describe('evaluate SUM', () => {
+  it('adds a row range (the Level 3 solution)', () => {
+    const result = run([['A1', '4'], ['B1', '7'], ['C1', '9'], ['B2', '=SUM(A1:C1)']]);
+    expect(result.values.get('B2')).toBe(20);
+    expect(result.dependencies.get('B2')).toEqual(['A1', 'B1', 'C1']);
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('adds a column range top to bottom', () => {
+    const result = run([['A1', '1'], ['A2', '2'], ['A3', '3'], ['B1', '=SUM(A3:A1)']]);
+    expect(result.values.get('B1')).toBe(6);
+    expect(result.dependencies.get('B1')).toEqual(['A1', 'A2', 'A3']);
+  });
+
+  it('clamps the total at 999', () => {
+    const result = run([['A1', '600'], ['B1', '600'], ['C1', '=SUM(A1:B1)']]);
+    expect(result.values.get('C1')).toBe(999);
+  });
+
+  it('counts empty Cells as 0', () => {
+    const result = run([['A1', '5'], ['C1', '6'], ['D1', '=SUM(A1:C1)']]);
+    expect(result.values.get('D1')).toBe(11);
+  });
+
+  it('adds a single-Cell range', () => {
+    expect(run([['A1', '8'], ['B1', '=SUM(A1:A1)']]).values.get('B1')).toBe(8);
+  });
+
+  it('reads another SUM and a reference inside a range (nested)', () => {
+    const result = run([
+      ['A1', '1'],
+      ['B1', '2'],
+      ['A2', '=SUM(A1:B1)'],
+      ['B2', '=A1'],
+      ['A3', '=SUM(A2:B2)'],
+    ]);
+    expect(result.values.get('A2')).toBe(3);
+    expect(result.values.get('A3')).toBe(4);
+  });
+
+  it('marks a range that includes its own Cell as a cycle with value 0', () => {
+    const result = run([['A1', '5'], ['B1', '=SUM(A1:C1)'], ['C1', '3'], ['A2', '=B1']]);
+    expect(result.values.get('B1')).toBe(0);
+    expect(result.values.get('A2')).toBe(0);
+    expect(result.diagnostics.map((d) => [d.address, d.kind])).toEqual([
+      ['B1', 'cycle'],
+      ['A2', 'cycle'],
+    ]);
+  });
+
+  it('marks two SUMs over each other as a cycle', () => {
+    const result = run([['A1', '=SUM(A2:B2)'], ['A2', '=SUM(A1:B1)']]);
+    expect(result.diagnostics.filter((d) => d.kind === 'cycle')).toHaveLength(2);
+  });
+
+  it('gives a SUM with a bad range 0 and a diagnostic', () => {
+    const result = run([['A1', '=SUM(A2:B3)']]);
+    expect(result.values.get('A1')).toBe(0);
+    expect(result.diagnostics).toHaveLength(1);
+  });
+});

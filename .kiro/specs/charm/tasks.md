@@ -214,7 +214,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.11, 19.12, 19.14, 19.15, 22.1_
 
-- [ ] 25. SUM evaluation
+- [x] 25. SUM evaluation
   - Update `buildGraph` to add one edge per Cell in the range, in range order; update `evaluate.ts` to a switch on expression type (reference unchanged; sum is `Math.min(999, total)` with at most 36 resolutions per Cell). Cycles use the existing analysis.
   - Tests: `evaluate` and `graph` unit tests (total, clamp, nested SUM, empty cells, self-range cycle, dependency order); Properties 13, 14 and 15; add SUM Cells to the generators of Properties 1, 5, 7 and 9 and to the 36-Cell performance test (still under 16 ms); the no-dynamic-code static test still passes.
   - Commit.

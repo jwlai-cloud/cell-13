@@ -38,6 +38,9 @@ function referenceTextArb(grid: GridShape): fc.Arbitrary<string> {
     { weight: 1, arbitrary: inGrid.map((a) => ` = ${a.toLowerCase()} `) },
     { weight: 1, arbitrary: anyAddressArb.map((a) => `=${a}`) },
     { weight: 1, arbitrary: fc.tuple(inGrid, inGrid).map(([a, b]) => `=${a}${b}`) },
+    // SUM over any two in-grid Cells (diagonals are parse errors, rows and columns are ranges).
+    { weight: 4, arbitrary: fc.tuple(inGrid, inGrid).map(([a, b]) => `=SUM(${a}:${b})`) },
+    { weight: 1, arbitrary: fc.tuple(inGrid, anyAddressArb).map(([a, b]) => `=sum( ${a} : ${b} )`) },
   );
 }
 

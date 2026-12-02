@@ -24,12 +24,14 @@ function inGridAddresses(grid: GridShape): CellAddress[] {
 
 type Role =
   | { kind: 'dependant'; pick: number }
+  | { kind: 'dependantSum'; pick: number }
   | { kind: 'unrelatedRef'; pick: number }
   | { kind: 'unrelatedText'; text: string }
   | { kind: 'absent' };
 
 const roleArb: fc.Arbitrary<Role> = fc.oneof(
   { weight: 3, arbitrary: fc.nat().map((pick): Role => ({ kind: 'dependant', pick })) },
+  { weight: 2, arbitrary: fc.nat().map((pick): Role => ({ kind: 'dependantSum', pick })) },
   { weight: 2, arbitrary: fc.nat().map((pick): Role => ({ kind: 'unrelatedRef', pick })) },
   {
     weight: 2,
@@ -77,6 +79,14 @@ const scenarioArb: fc.Arbitrary<Scenario> = gridArb.chain((grid) => {
         const role = roles[i]!;
         if (role.kind === 'dependant') {
           cellTexts.set(address, `=${tainted[role.pick % tainted.length]}`);
+          tainted.push(address);
+          dependants.push(address);
+          return;
+        }
+        if (role.kind === 'dependantSum') {
+          // A SUM over one tainted Cell, or a row/column of two tainted-or-not Cells.
+          const target = tainted[role.pick % tainted.length]!;
+          cellTexts.set(address, `=SUM(${target}:${target})`);
           tainted.push(address);
           dependants.push(address);
           return;

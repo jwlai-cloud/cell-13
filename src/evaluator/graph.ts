@@ -1,5 +1,6 @@
 // Dependency graph (design Component 4). Pure, never throws, bounded work, no recursion.
 
+import { rangeCells } from './range';
 import type { CellAddress, Expr } from './types';
 
 /** address -> addresses it reads. */
@@ -22,7 +23,16 @@ export type GraphAnalysis = {
 export function buildGraph(exprs: Map<CellAddress, Expr>): DependencyGraph {
   const graph: DependencyGraph = new Map();
   for (const [address, expr] of exprs) {
-    graph.set(address, expr.type === 'reference' ? [expr.address] : []);
+    switch (expr.type) {
+      case 'reference':
+        graph.set(address, [expr.address]);
+        break;
+      case 'sum':
+        graph.set(address, rangeCells(expr.from, expr.to));
+        break;
+      default:
+        graph.set(address, []);
+    }
   }
   return graph;
 }

@@ -25,6 +25,7 @@ import type { CellAddress, Diagnostic, Evaluation_Result, Expr, GridShape } from
 
 const MAX_SIDE = 6;
 const MAX_HOPS_PER_CELL = 36;
+const MAX_VALUE = 999;
 
 function side(n: unknown): number {
   return typeof n === 'number' && Number.isInteger(n) && n > 0 ? Math.min(n, MAX_SIDE) : 0;
@@ -75,14 +76,23 @@ export function evaluate(cellTexts: Map<CellAddress, string>, grid: GridShape): 
       continue;
     }
     const expr = exprs.get(address);
-    if (expr === undefined || expr.type === 'empty') {
-      computed.set(address, 0);
-    } else if (expr.type === 'literal') {
-      computed.set(address, expr.value);
-    } else {
-      // Dependencies come earlier in `order`, so this is one lookup per reference.
-      const deps = (graph.get(address) ?? []).slice(0, MAX_HOPS_PER_CELL);
-      computed.set(address, deps.length > 0 ? (computed.get(deps[0]!) ?? 0) : 0);
+    // Dependencies come earlier in `order`, so each is one lookup.
+    const deps = (graph.get(address) ?? []).slice(0, MAX_HOPS_PER_CELL);
+    switch (expr?.type) {
+      case 'literal':
+        computed.set(address, expr.value);
+        break;
+      case 'reference':
+        computed.set(address, deps.length > 0 ? (computed.get(deps[0]!) ?? 0) : 0);
+        break;
+      case 'sum': {
+        let total = 0;
+        for (const dep of deps) total += computed.get(dep) ?? 0;
+        computed.set(address, Math.min(MAX_VALUE, total));
+        break;
+      }
+      default:
+        computed.set(address, 0);
     }
   }
 

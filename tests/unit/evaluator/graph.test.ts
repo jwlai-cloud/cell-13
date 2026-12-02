@@ -56,3 +56,32 @@ describe('analyseGraph', () => {
     expect(analyseGraph(graph, ['A1']).order).toEqual(['A1']);
   });
 });
+
+describe('buildGraph with SUM', () => {
+  const sum = (from: CellAddress, to: CellAddress): Expr => ({ type: 'sum', from, to });
+
+  it('adds one edge per Cell of a row range, in range order', () => {
+    const graph = graphOf([['D1', sum('A1', 'C1')]]);
+    expect(graph.get('D1')).toEqual(['A1', 'B1', 'C1']);
+  });
+
+  it('adds one edge per Cell of a column range, top to bottom', () => {
+    const graph = graphOf([['B1', sum('A1', 'A3')]]);
+    expect(graph.get('B1')).toEqual(['A1', 'A2', 'A3']);
+  });
+
+  it('orders every range Cell before the SUM Cell', () => {
+    const graph = graphOf([['D1', sum('A1', 'C1')], ['C1', ref('B1')], ['B1', lit(2)], ['A1', lit(1)]]);
+    const { order } = analyseGraph(graph, ['D1', 'C1', 'B1', 'A1']);
+    expect(order.indexOf('D1')).toBeGreaterThan(order.indexOf('A1'));
+    expect(order.indexOf('D1')).toBeGreaterThan(order.indexOf('B1'));
+    expect(order.indexOf('D1')).toBeGreaterThan(order.indexOf('C1'));
+    expect(order.indexOf('C1')).toBeGreaterThan(order.indexOf('B1'));
+  });
+
+  it('marks a SUM over its own Cell as a cycle', () => {
+    const graph = graphOf([['B1', sum('A1', 'C1')]]);
+    const { cycleMembers } = analyseGraph(graph, ['B1']);
+    expect([...cycleMembers]).toEqual(['B1']);
+  });
+});

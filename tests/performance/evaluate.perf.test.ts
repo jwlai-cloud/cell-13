@@ -43,6 +43,26 @@ function timeOnce(texts: Map<CellAddress, string>): number {
 }
 
 describe('evaluate performance (36-Cell Grid)', () => {
+  it('evaluates a grid full of SUM Cells in under the budget', () => {
+    const texts = new Map<CellAddress, string>();
+    for (let col = 0; col < 6; col += 1) texts.set(`${String.fromCharCode(65 + col)}1`, String(col + 1));
+    // Row r sums the whole row above it (A..F), so 5 chained SUMs of 6 Cells.
+    for (let row = 2; row <= 6; row += 1) {
+      for (let col = 0; col < 6; col += 1) {
+        texts.set(`${String.fromCharCode(65 + col)}${row}`, `=SUM(A${row - 1}:F${row - 1})`);
+      }
+    }
+    const start = performance.now();
+    const result = evaluate(texts, grid);
+    const cold = performance.now() - start;
+    expect(cold).toBeLessThan(BUDGET_MS);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.values.get('A2')).toBe(21);
+    expect(result.values.get('A3')).toBe(126);
+    const runs = Array.from({ length: 50 }, () => timeOnce(texts)).sort((a, b) => a - b);
+    expect(runs[25]!).toBeLessThan(BUDGET_MS);
+  });
+
   for (const [name, build] of [
     ['forward reference chain', forwardChain],
     ['reverse reference chain', reverseChain],

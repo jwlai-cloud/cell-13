@@ -28,6 +28,7 @@ function cellTextArb(grid: GridShape): fc.Arbitrary<string> {
   const inGrid = fc.constantFrom(...inGridAddresses(grid));
   return fc.oneof(
     { weight: 8, arbitrary: inGrid.map((a) => `=${a}`) },
+    { weight: 4, arbitrary: fc.tuple(inGrid, inGrid).map(([a, b]) => `=SUM(${a}:${b})`) },
     { weight: 1, arbitrary: inGrid.map((a) => ` = ${a.toLowerCase()} `) },
     { weight: 1, arbitrary: fc.constantFrom('=G1', '=A7', '=Z9') },
     { weight: 2, arbitrary: fc.integer({ min: 0, max: 999 }).map(String) },

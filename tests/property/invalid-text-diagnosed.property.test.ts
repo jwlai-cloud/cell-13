@@ -30,6 +30,12 @@ const malformedArb = fc.constantFrom(
   '=A1+1',
   '= ',
   '#REF!',
+  // Malformed SUM: diagonal range, past the Grid edge, missing pieces.
+  '=SUM(A1:B2)',
+  '=SUM(A1:G1)',
+  '=SUM(A1:A1',
+  '=SUM(A1:)',
+  '=SUM()',
 );
 
 // A reference one or more columns or rows past the edge of the given Grid.
