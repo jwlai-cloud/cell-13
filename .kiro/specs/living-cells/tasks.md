@@ -171,7 +171,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 13.8, 13.9**
     - Commit.
 
-  - [~] 3.16 Property test: Stored_Solution solves each Level
+  - [x] 3.16 Property test: Stored_Solution solves each Level
     - `tests/property/stored-solution-solves-level.test.ts`: for each file in `levels/`, apply `storedSolution` to `initialCells`, evaluate, assert all objectives met. Confirm hook from 1.7 runs this file.
     - **Property 6: Every Level's Stored_Solution solves that Level**
     - **Validates: Requirements 11.4, 17.2**
