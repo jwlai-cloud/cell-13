@@ -153,7 +153,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 11.6, 17.2**
     - Commit.
 
-  - [~] 3.13 Level 1 and Level 2 JSON files with Auditor copy
+  - [x] 3.13 Level 1 and Level 2 JSON files with Auditor copy
     - Create `levels/level-1.json` ("Lights On": Room B2, one Guest with a fixed trait, `roomLit` objective, stored solution, `notes.opening/hint/solved`) and `levels/level-2.json` ("The Corridor": lit Source_Room, unlit Target_Room, a fixed Guest and trait, `guestReachesRoom` objective, stored solution `=A1` style, notes). All Auditor notes end with the next thing to try, in the voice from `auditor-voice.md`.
     - Both must pass `validateLevel`. Add a unit test that loads both files.
     - Commit.

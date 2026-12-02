@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "level-2",
+  "name": "The Corridor",
+  "grid": { "columns": 3, "rows": 3 },
+  "initialCells": { "A1": "7" },
+  "rooms": [
+    { "id": "lobby", "cell": "A1", "position": { "col": 0, "floor": 0 } },
+    { "id": "annex", "cell": "B1", "position": { "col": 1, "floor": 0 } }
+  ],
+  "guests": [
+    { "id": "porter", "roomId": "lobby", "trait": "suitcase" }
+  ],
+  "objectives": [
+    { "kind": "roomLit", "roomId": "lobby" },
+    {
+      "kind": "guestReachesRoom",
+      "guestId": "porter",
+      "sourceRoomId": "lobby",
+      "targetRoomId": "annex"
+    }
+  ],
+  "storedSolution": [
+    { "cell": "B1", "text": "=A1" }
+  ],
+  "notes": {
+    "opening": "A1 is lit. B1 is waiting for a reason. Write =A1 in B1.",
+    "hint": "A number in B1 lights a lamp, not a corridor. Type =A1 into B1 and press Enter.",
+    "solved": "The porter has arrived with his suitcase. Nobody tipped him. Try the next page of the ledger."
+  }
+}

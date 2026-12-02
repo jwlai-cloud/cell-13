@@ -147,3 +147,8 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Checks: the generated Level passes `validateLevel`; after `JSON.stringify`, `JSON.parse` and `validateLevel`, the Level is `toStrictEqual` to the original.
 - Surprise: the first run failed with a counterexample that looked identical. fast-check 4 records can have a null prototype, which `toStrictEqual` tells apart from `JSON.parse` output. Fixed in the test with `noNullPrototype: true` on every record and dictionary. No source change.
 - Result: `npm test`: 15 files, 73 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.13 onward are not done.
+### Task 3.13: Level 1 and Level 2 JSON files (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `levels/level-1.json` ("Lights On": Room B2, one hat Guest, `roomLit` objective, stored solution `B2 = 5`) and `levels/level-2.json` ("The Corridor": lit lobby A1 = 7, unlit annex B1, suitcase Guest, `roomLit` and `guestReachesRoom` objectives, stored solution `B1 = =A1`). Each has `opening`, `hint` and `solved` notes written in the Night Auditor voice; the opening and hint notes end with the next thing to try.
+- Added `tests/unit/level/levels.test.ts`, which loads both files through `loadLevelFromJson` and checks rooms, objectives, stored solution and notes.
+- Surprise: my first version read the files with `node:fs`, but the repo has no `@types/node`, so `tsc` failed. Switched to Vite `?raw` imports (covered by the existing `vite/client` types). No dependency added.
+- Result: `npm test`: 16 files, 76 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.14 onward are not done.

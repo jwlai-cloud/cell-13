@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "level-1",
+  "name": "Lights On",
+  "grid": { "columns": 3, "rows": 3 },
+  "initialCells": {},
+  "rooms": [
+    { "id": "room-b2", "cell": "B2", "position": { "col": 1, "floor": 1 } }
+  ],
+  "guests": [
+    { "id": "guest-hat", "roomId": "room-b2", "trait": "hat" }
+  ],
+  "objectives": [
+    { "kind": "roomLit", "roomId": "room-b2" }
+  ],
+  "storedSolution": [
+    { "cell": "B2", "text": "5" }
+  ],
+  "notes": {
+    "opening": "B2 is dark. The guest in it can't find the lamp. Type a number into B2 and press Enter.",
+    "hint": "Still dark. The lamp takes any whole number above 0. Click B2, type 5 and press Enter.",
+    "solved": "B2 is lit and the guest has found his hat. Nobody thanked the ledger. The next page has a second room, so turn to it."
+  }
+}
