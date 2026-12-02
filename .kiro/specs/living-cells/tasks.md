@@ -245,7 +245,7 @@ Rules that apply to every sub-task below (not repeated in each one):
 - [~] 6. Checkpoint - first room approved
   - Ensure all tests pass, ask the user if questions arise. Show the user the first-room screenshots.
 
-- [ ] 7. Ledger, Levels 1 and 2, Auditor, sound and atmosphere
+- [x] 7. Ledger, Levels 1 and 2, Auditor, sound and atmosphere
   - [x] 7.1 Layout root, letterbox and blur bands
     - Implement `src/ui/layout/Layout.ts`: 16:9 container with Ledger left 30% and Hotel right 70%, uniform `transform: scale` to fit, centred, letterbox bars, usable at 1280 by 720, no modals. Add top and bottom CSS blur-band overlays with `backdrop-filter` and gradient mask.
     - Commit.
@@ -327,12 +327,12 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 13.7, 14.8, 16.6, 16.9, 16.10, 20.5_
 
-  - [~] 7.15 Non-colour signals and final visual pass
+  - [x] 7.15 Non-colour signals and final visual pass
     - Confirm every state has both a colour and a non-colour signal (shape, text or sound). Use chrome-devtools at 1280 by 720 to capture the dark, lit, Level 2 corridor and Lightning states; compare each with `visual-design.md`; fix mismatches.
     - Commit.
     - _Requirements: 16.6, 16.8, 19.3_
 
-- [~] 8. Checkpoint - game complete
+- [x] 8. Checkpoint - game complete
   - Run `npm test`; ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Final verification and stop for review
