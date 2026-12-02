@@ -2,14 +2,15 @@
 // Auditor's first note showing and the CELL 13 Sign visible. No menu, no title screen.
 // Static site only: no backend, no accounts, no API keys, no runtime AI calls.
 //
-// The Ledger (7.4), Audio engine (7.10), Night Auditor (7.9) and Sign part (7.11) are separate
+// The Audio engine (7.10), Night Auditor (7.9) and Sign part (7.11) are separate
 // tasks. Until they land, small stand-ins below show the selection, the note and the Sign text.
 import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
-import { createGameState, type Renderer, type Snapshot } from './state/gameState';
+import { createGameState, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { createHotel } from './ui/hotel/Hotel';
+import { createLedger } from './ui/ledger/Ledger';
 import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from './ui/layout/Layout';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -24,14 +25,14 @@ if (app) {
   document.body.style.background = '#000';
   const layout = createLayout(app);
 
-  const ledgerPanel = document.createElement('div');
-  ledgerPanel.style.cssText =
-    'position:absolute;inset:0;box-sizing:border-box;padding:16px;background:#e8dcc0;' +
-    'border-right:4px solid #b58a51;font:16px "JetBrains Mono", monospace;color:#2a2118;';
-  const selectionLine = document.createElement('div');
-  const noteLine = document.createElement('div');
-  noteLine.style.cssText = 'margin-top:16px;font:22px "Caveat", cursive;color:#8c1c13;';
-  ledgerPanel.append(selectionLine, noteLine);
+  let game: GameState | null = null;
+  const ledgerView = createLedger({
+    getCellText: (address) => game?.getCellText(address) ?? '',
+    select: (address) => game?.select(address),
+    commit: (address, text) => game?.commit(address, text),
+  });
+  const ledgerPanel = ledgerView.element;
+  const noteLine = ledgerView.margin;
   layout.ledgerSlot.appendChild(ledgerPanel);
 
   const sign = document.createElement('div');
@@ -43,11 +44,7 @@ if (app) {
 
   const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT);
 
-  const ledger: Renderer = {
-    render(s: Snapshot) {
-      selectionLine.textContent = `${s.level.name}: ${s.selection} selected`;
-    },
-  };
+  const ledger: Renderer = { render: (s: Snapshot) => ledgerView.render(s) };
   let loadedLevelId = '';
   const hotelRenderer: Renderer = {
     render(s: Snapshot) {
@@ -76,5 +73,10 @@ if (app) {
   );
   if (!created.ok) {
     showLevelError(ledgerPanel, created.fieldPath, created.reason);
+  } else {
+    game = created.game;
+    // The first render ran before `game` existed, so draw the Ledger again with the cell text.
+    ledgerView.render(game.getSnapshot());
+    ledgerView.focus();
   }
 }

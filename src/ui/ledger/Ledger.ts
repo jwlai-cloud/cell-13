@@ -1,0 +1,231 @@
+// HTML Ledger: a paper grid with a visible selection, edit mode, flashes and red-ink stamps.
+// It reads evaluated state from the Snapshot it is handed and raw text only through `getCellText`.
+// It never parses or evaluates anything. Errors show as stamps in the page, never as pop-ups.
+import type { CellAddress } from '../../evaluator/types';
+import type { Snapshot } from '../../state/gameState';
+import {
+  addressOf,
+  changedCells,
+  createLedgerModel,
+  FLASH_STEP_MS,
+  flashOrder,
+  gridAddresses,
+  stampFor,
+  type LedgerGrid,
+} from './cell';
+
+export type LedgerDeps = {
+  getCellText: (address: CellAddress) => string;
+  select: (address: CellAddress) => void;
+  commit: (address: CellAddress, text: string) => void;
+};
+
+export type Ledger = {
+  /** Root element to mount in the Ledger slot. */
+  readonly element: HTMLElement;
+  /** Margin area for the Night Auditor's notes. */
+  readonly margin: HTMLElement;
+  render(snapshot: Snapshot): void;
+  focus(): void;
+  dispose(): void;
+};
+
+const LEDGER_CSS = `
+.c13-ledger { position: absolute; inset: 0; box-sizing: border-box; padding: 20px 18px; background: #e8dcc0;
+  border-right: 4px solid #b58a51; color: #2a2118; display: flex; flex-direction: column; gap: 10px; }
+.c13-ledger h1 { margin: 0; font: 400 26px "IM Fell English", serif; letter-spacing: 0.04em; }
+.c13-ledger .c13-level { font: italic 400 14px "IM Fell English", serif; opacity: 0.8; }
+.c13-grid { display: grid; gap: 0; outline: none; font: 400 15px "JetBrains Mono", monospace; }
+.c13-grid:focus-visible { outline: 3px dotted #2a2118; outline-offset: 5px; }
+.c13-head { text-align: center; padding: 3px 0; background: #d3c4a1; border: 1px solid #a89468; font-size: 12px; }
+.c13-cell { position: relative; box-sizing: border-box; min-width: 0; height: 40px; padding: 4px 5px; overflow: hidden;
+  background: #f1e8d0; border: 1px solid #a89468; cursor: cell; white-space: nowrap; display: flex; align-items: center; }
+.c13-cell .c13-value { margin-left: auto; padding-left: 4px; font-size: 11px; opacity: 0.7; }
+.c13-cell[aria-selected="true"] { outline: 3px solid #2a2118; outline-offset: -3px; background: #fbf5e2; }
+.c13-cell[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px;
+  background: #2a2118; }
+.c13-cell.c13-editing { background: #fff; }
+.c13-cell.c13-editing .c13-draft::after { content: "\\258C"; animation: c13-caret 1s steps(1) infinite; }
+.c13-cell.c13-flash { animation: c13-flash 0.7s ease-out both; animation-delay: var(--c13-delay, 0ms); }
+.c13-stamp { position: absolute; right: 2px; top: 2px; transform: rotate(-8deg); padding: 0 3px; pointer-events: none;
+  font: 700 8px "JetBrains Mono", monospace; letter-spacing: 0.08em; color: #8c1c13; border: 2px double #8c1c13;
+  background: rgba(241, 232, 208, 0.9); }
+.c13-stamp-note { min-height: 40px; margin: 0; font: 400 20px "Caveat", cursive; color: #8c1c13; }
+.c13-stamp-note b { font: 700 11px "JetBrains Mono", monospace; letter-spacing: 0.08em; border: 2px double #8c1c13;
+  padding: 0 4px; margin-right: 6px; }
+.c13-margin { margin-top: 6px; font: 400 22px "Caveat", cursive; color: #8c1c13; }
+@keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
+@keyframes c13-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .c13-cell.c13-flash { animation: none; } }
+`;
+
+export function createLedger(deps: LedgerDeps): Ledger {
+  const style = document.createElement('style');
+  style.textContent = LEDGER_CSS;
+  document.head.appendChild(style);
+
+  const root = document.createElement('section');
+  root.className = 'c13-ledger';
+  const heading = document.createElement('h1');
+  heading.textContent = 'The Ledger';
+  const levelName = document.createElement('div');
+  levelName.className = 'c13-level';
+  const gridEl = document.createElement('div');
+  gridEl.className = 'c13-grid';
+  gridEl.tabIndex = 0;
+  gridEl.setAttribute('role', 'grid');
+  const stampNote = document.createElement('p');
+  stampNote.className = 'c13-stamp-note';
+  const margin = document.createElement('div');
+  margin.className = 'c13-margin';
+  root.append(heading, levelName, gridEl, stampNote, margin);
+
+  let snapshot: Snapshot | null = null;
+  let builtFor = '';
+  const cellEls = new Map<CellAddress, HTMLElement>();
+  let lastTexts = new Map<CellAddress, string>();
+  let lastLevelId = '';
+
+  const model = createLedgerModel({
+    grid: () => snapshot?.level.grid ?? { columns: 0, rows: 0 },
+    getText: deps.getCellText,
+    getSelection: () => snapshot?.selection ?? 'B2',
+    select: deps.select,
+    commit: deps.commit,
+  });
+
+  function build(grid: LedgerGrid): void {
+    gridEl.replaceChildren();
+    cellEls.clear();
+    gridEl.style.gridTemplateColumns = `28px repeat(${grid.columns}, 1fr)`;
+    const corner = document.createElement('div');
+    corner.className = 'c13-head';
+    gridEl.appendChild(corner);
+    for (let c = 0; c < grid.columns; c += 1) {
+      const head = document.createElement('div');
+      head.className = 'c13-head';
+      head.textContent = String.fromCharCode(65 + c);
+      gridEl.appendChild(head);
+    }
+    for (let r = 1; r <= grid.rows; r += 1) {
+      const head = document.createElement('div');
+      head.className = 'c13-head';
+      head.textContent = String(r);
+      gridEl.appendChild(head);
+      for (let c = 0; c < grid.columns; c += 1) {
+        const address = addressOf(c, r);
+        const cell = document.createElement('div');
+        cell.className = 'c13-cell';
+        cell.setAttribute('role', 'gridcell');
+        cell.dataset['address'] = address;
+        cell.addEventListener('mousedown', (event) => {
+          event.preventDefault();
+          model.click(address);
+          gridEl.focus();
+          draw();
+        });
+        gridEl.appendChild(cell);
+        cellEls.set(address, cell);
+      }
+    }
+  }
+
+  function draw(): void {
+    if (!snapshot) return;
+    const { level, result, selection } = snapshot;
+    const edit = model.getState();
+    for (const [address, el] of cellEls) {
+      const selected = address === selection;
+      const isEditing = selected && edit.editing;
+      el.setAttribute('aria-selected', String(selected));
+      el.classList.toggle('c13-editing', isEditing);
+      el.replaceChildren();
+      const raw = deps.getCellText(address);
+      const text = document.createElement('span');
+      if (isEditing) text.className = 'c13-draft';
+      text.textContent = isEditing ? edit.draft : raw;
+      el.appendChild(text);
+      if (!isEditing && raw.startsWith('=')) {
+        const value = document.createElement('span');
+        value.className = 'c13-value';
+        value.textContent = `${result.values.get(address) ?? 0}`;
+        el.appendChild(value);
+      }
+      const stamp = stampFor(address, result.diagnostics);
+      if (stamp && !isEditing) {
+        const mark = document.createElement('span');
+        mark.className = 'c13-stamp';
+        mark.textContent = stamp.label;
+        el.appendChild(mark);
+      }
+    }
+    const selectedStamp = stampFor(selection, result.diagnostics);
+    stampNote.replaceChildren();
+    if (selectedStamp) {
+      const label = document.createElement('b');
+      label.textContent = selectedStamp.label;
+      stampNote.append(label, `${selectedStamp.reason}.`);
+    }
+    levelName.textContent = level.name;
+  }
+
+  function flash(order: Array<{ address: CellAddress; step: number }>, reduced: boolean): void {
+    for (const el of cellEls.values()) el.classList.remove('c13-flash');
+    if (reduced) return;
+    // Force a restart so a repeated edit replays the animation.
+    void root.offsetWidth;
+    for (const { address, step } of order) {
+      const el = cellEls.get(address);
+      if (!el) continue;
+      el.style.setProperty('--c13-delay', `${step * FLASH_STEP_MS}ms`);
+      el.classList.add('c13-flash');
+    }
+  }
+
+  function readTexts(grid: LedgerGrid): Map<CellAddress, string> {
+    const texts = new Map<CellAddress, string>();
+    for (const a of gridAddresses(grid)) {
+      const t = deps.getCellText(a);
+      if (t !== '') texts.set(a, t);
+    }
+    return texts;
+  }
+
+  gridEl.addEventListener('keydown', (event) => {
+    if (model.handleKey(event)) event.preventDefault();
+    draw();
+  });
+  gridEl.addEventListener('blur', () => {
+    // Leaving the grid abandons an unfinished edit, like Escape.
+    model.handleKey({ key: 'Escape' });
+    draw();
+  });
+
+  return {
+    element: root,
+    margin,
+    render(next) {
+      const gridKey = `${next.level.id}:${next.level.grid.columns}x${next.level.grid.rows}`;
+      snapshot = next;
+      if (gridKey !== builtFor) {
+        build(next.level.grid);
+        builtFor = gridKey;
+      }
+      draw();
+      const texts = readTexts(next.level.grid);
+      if (next.level.id === lastLevelId) {
+        const changed = changedCells(lastTexts, texts, next.level.grid);
+        if (changed.length > 0) {
+          flash(flashOrder(changed, next.result.dependencies, next.level.grid), next.reducedMotion);
+        }
+      }
+      lastTexts = texts;
+      lastLevelId = next.level.id;
+    },
+    focus: () => gridEl.focus(),
+    dispose() {
+      root.remove();
+      style.remove();
+    },
+  };
+}

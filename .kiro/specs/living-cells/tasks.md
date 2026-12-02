@@ -265,7 +265,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 11.4, 16.8, 18.4, 19.3_
 
-  - [~] 7.4 Ledger grid, editing and flash
+  - [x] 7.4 Ledger grid, editing and flash
     - Implement `src/ui/ledger/Ledger.ts` and `cell.ts`: HTML grid with the fonts, click selects with a visible indicator, typing enters edit mode, Enter commits and evaluates once, Escape discards, arrows move selection, input capped at 64 characters, changed Cell flashes, affected Cells flash in dependency order, red-ink stamps for diagnostics (no pop-ups).
     - Write `tests/unit/ui/ledger.test.ts` for Enter, Escape, arrows and the stamp.
     - Commit.
