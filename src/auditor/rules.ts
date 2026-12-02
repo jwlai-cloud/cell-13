@@ -10,8 +10,8 @@ export const EASTER_EGG_VALUE = '13';
 export const AUDITOR_RULES = {
   /** Committing 13 to any Cell. */
   easterEgg: `${EASTER_EGG_PHRASE} Try another number in {cell}.`,
-  /** Invalid Cell text. {reason} is the Evaluator's plain-words reason, without a final full stop. */
-  invalid: '{cell} will not take that: {reason}. Use a whole number from 0 to 999, or a reference like =A1.',
+  /** Invalid Cell text. The reason is shown in the red-ink stamp on the Cell, so it is not repeated here. */
+  invalid: '{cell} will not take that. Use a whole number from 0 to 999, or a reference like =A1.',
   /** A reference loop. {cell} is a Cell in the loop. */
   cycle: '{cell} points back at itself through the other cells. Clear one cell in the loop and write a number.',
   /** A committed Cell that now holds a value above 0. */

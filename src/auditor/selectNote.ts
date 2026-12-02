@@ -34,7 +34,7 @@ export function selectNote(input: NoteInput): string {
   if (text.trim() === EASTER_EGG_VALUE) return fill(AUDITOR_RULES.easterEgg, { cell: address });
   // 2. Invalid input on the committed Cell.
   const own = diagnostics.find((d) => d.address === address && d.kind !== 'cycle');
-  if (own) return fill(AUDITOR_RULES.invalid, { cell: address, reason: own.reason.replace(/\.$/, '') });
+  if (own) return fill(AUDITOR_RULES.invalid, { cell: address });
   // 3. Cycle: name the committed Cell if it is involved, else the first Cell that is.
   const cycles = diagnostics.filter((d) => d.kind === 'cycle');
   if (cycles.length > 0) {

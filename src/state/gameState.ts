@@ -6,7 +6,7 @@
 //   commit -> evaluate -> checkObjectives -> deriveSceneState -> Ledger / Hotel / Audio / Auditor
 import { evaluate } from '../evaluator/evaluate';
 import type { CellAddress, Evaluation_Result } from '../evaluator/types';
-import { buildGoalList, type GoalList } from '../level/goals';
+import { buildGoalList, nextTargetCell, type GoalList } from '../level/goals';
 import { checkObjectives, type ObjectiveReport } from '../level/objectives';
 import type { LevelFailure, LevelSchema } from '../level/schema';
 import { loadLevelFromJson } from '../level/validate';
@@ -36,6 +36,8 @@ export type Snapshot = {
   phase: Phase;
   /** Cells the Player has typed in during this Level (reset when a Level loads). */
   touched: ReadonlySet<CellAddress>;
+  /** The Cell to pulse in the Ledger: the next Cell to type in, or null once typed in or nothing is left. */
+  targetCell: CellAddress | null;
   scene: SceneState;
   /** The Night Auditor's note currently showing. */
   note: string;
@@ -178,6 +180,7 @@ export function createGameState(
       levelCount: levelTexts.length,
       phase,
       touched: new Set(touchedCells),
+      targetCell: nextTargetCell(level, objectives, touchedCells),
       scene,
       note,
       reducedMotion,
@@ -212,6 +215,8 @@ export function createGameState(
       if (!inGrid(level, address)) return;
       if (text === '') cellTexts.delete(address);
       else cellTexts.set(address, text);
+      // A commit counts as typing in the Cell, so the pulse stops.
+      touchedCells.add(address);
       snapshot = build(text.trim() === EASTER_EGG_VALUE);
       note = selectNote({
         event: 'edit',
@@ -294,7 +299,11 @@ export function createGameState(
     touch(address) {
       if (!inGrid(level, address) || touchedCells.has(address)) return;
       touchedCells.add(address);
-      snapshot = { ...snapshot, touched: new Set(touchedCells) };
+      snapshot = {
+        ...snapshot,
+        touched: new Set(touchedCells),
+        targetCell: nextTargetCell(level, snapshot.objectives, touchedCells),
+      };
       notify();
     },
     setReducedMotion(on) {

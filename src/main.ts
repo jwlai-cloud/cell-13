@@ -38,6 +38,15 @@ if (app) {
     getCellText: (address) => game?.getCellText(address) ?? '',
     select: (address) => game?.select(address),
     touch: (address) => game?.touch(address),
+    onHint: () => {
+      game?.showHint();
+      idle.reset();
+    },
+    onRestart: () => {
+      game?.restart();
+      ledgerView.focus();
+      idle.reset();
+    },
     commit: (address, text) => {
       game?.commit(address, text);
       idle.reset();

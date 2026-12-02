@@ -17,6 +17,7 @@ import {
 import { createFormulaBar, FORMULA_BAR_CSS } from './formulaBar';
 import { createGoalBar, GOAL_BAR_CSS } from './goalBar';
 import { createLiveRegion } from './liveRegion';
+import { BUTTON_LABELS } from '../../auditor/uiCopy';
 
 export type LedgerDeps = {
   getCellText: (address: CellAddress) => string;
@@ -24,6 +25,10 @@ export type LedgerDeps = {
   commit: (address: CellAddress, text: string) => void;
   /** The Player started typing in this Cell (first draft). */
   touch: (address: CellAddress) => void;
+  /** The Hint_Button: show the Level's hint note at once. */
+  onHint: () => void;
+  /** The Restart_Button: reset the Level (no dialog). */
+  onRestart: () => void;
 };
 
 export type Ledger = {
@@ -37,6 +42,9 @@ export type Ledger = {
   /** Announce text (the Night Auditor's full note) through the polite Live_Region. */
   announce(text: string): void;
   focus(): void;
+  /** The Hint_Button and Restart_Button in the footer. */
+  readonly hintButton: HTMLButtonElement;
+  readonly restartButton: HTMLButtonElement;
   dispose(): void;
 };
 
@@ -69,6 +77,14 @@ const LEDGER_CSS = `
 .c13-margin { margin-top: 6px; font: 400 22px "Caveat", cursive; color: #8c1c13; }
 .c13-margin .c13-ink { display: block; }
 .c13-margin .c13-ink.c13-write { animation: c13-write 1.2s steps(24, end) both; }
+.c13-footer { display: flex; gap: 10px; flex-wrap: wrap; }
+.c13-footer button { min-width: 44px; min-height: 44px; padding: 6px 16px; font: 700 16px "JetBrains Mono", monospace;
+  background: #ffd966; color: #2a2118; border: 3px solid #2a2118; border-radius: 12px; cursor: pointer; }
+.c13-footer button:disabled { opacity: 0.5; cursor: not-allowed; background: #e8dcc0; }
+.c13-cell[data-target="true"] { outline: 4px solid #ff8a3d; outline-offset: -4px; background: #ffe9a8;
+  animation: c13-target-pulse 1.2s ease-in-out infinite; }
+.c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; }
+@keyframes c13-target-pulse { 0%, 100% { background: #ffe9a8; outline-color: #ff8a3d; } 50% { background: #fff6d6; outline-color: #ffc14d; } }
 @keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
@@ -122,7 +138,20 @@ export function createLedger(deps: LedgerDeps): Ledger {
       draw();
     },
   });
-  root.append(heading, goalBar.element, bar.element, gridEl, stampNote, margin, liveEl);
+  const footer = document.createElement('div');
+  footer.className = 'c13-footer';
+  const hintButton = document.createElement('button');
+  hintButton.type = 'button';
+  hintButton.textContent = BUTTON_LABELS.hint;
+  hintButton.setAttribute('aria-label', 'Hint');
+  hintButton.addEventListener('click', () => deps.onHint());
+  const restartButton = document.createElement('button');
+  restartButton.type = 'button';
+  restartButton.textContent = BUTTON_LABELS.restart;
+  restartButton.setAttribute('aria-label', 'Restart level');
+  restartButton.addEventListener('click', () => deps.onRestart());
+  footer.append(hintButton, restartButton);
+  root.append(heading, goalBar.element, bar.element, gridEl, stampNote, margin, footer, liveEl);
 
   let snapshot: Snapshot | null = null;
   let builtFor = '';
@@ -187,6 +216,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
       const isEditing = selected && edit.editing;
       el.setAttribute('aria-selected', String(selected));
       el.classList.toggle('c13-editing', isEditing);
+      if (address === snapshot.targetCell) el.dataset['target'] = 'true';
+      else delete el.dataset['target'];
       el.replaceChildren();
       const raw = deps.getCellText(address);
       const label = cellAriaLabel(address, raw, result.values.get(address) ?? 0, result.diagnostics);
@@ -262,6 +293,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
         build(next.level.grid);
         builtFor = gridKey;
       }
+      root.classList.toggle('c13-reduced', next.reducedMotion);
+      hintButton.disabled = next.phase === 'sandbox';
       draw();
       goalBar.render(next.goals, next.reducedMotion);
       const texts = readTexts(next.level.grid);
@@ -283,6 +316,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
     },
     announce: (text) => live.announce(text),
     focus: () => bar.focus(),
+    hintButton,
+    restartButton,
     dispose() {
       root.remove();
       style.remove();

@@ -19,6 +19,6 @@
   "notes": {
     "opening": "B2 is dark. The guest in it can't find the lamp. Type a number into B2 and press Enter.",
     "hint": "Still dark. The lamp takes any whole number above 0. Click B2, type 5 and press Enter.",
-    "solved": "B2 is lit and the guest has found his hat. Nobody thanked the ledger. The next page has a second room, so turn to it."
+    "solved": "B2 is lit and the guest found his hat. Nobody thanked the ledger. Click Next room."
   }
 }

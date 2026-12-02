@@ -445,3 +445,71 @@ describe('complete, end and sandbox flow', () => {
     expect(game.getCellText('B2')).toBe('5');
   });
 });
+
+describe('target pulse, hint and restart (Requirements 4.1 to 4.4, 6.12)', () => {
+  function startPlay() {
+    const fakes = makeFakes();
+    const created = createGameState([level1, level2], fakes.renderers, { sandboxText: sandbox });
+    if (!created.ok) throw new Error(`level rejected at ${created.fieldPath}`);
+    return { ...fakes, game: created.game as GameState };
+  }
+
+  it('pulses the target Cell from the start of Level 1', () => {
+    const { game } = startPlay();
+    expect(game.getSnapshot().targetCell).toBe('B2');
+  });
+
+  it('stops pulsing on the first type', () => {
+    const { game } = startPlay();
+    game.touch('B2');
+    expect(game.getSnapshot().targetCell).toBeNull();
+  });
+
+  it('stops pulsing on a commit even without a prior touch', () => {
+    const { game } = startPlay();
+    game.commit('B2', '0');
+    expect(game.getSnapshot().targetCell).toBeNull();
+  });
+
+  it('pulses the next target on Level 2 and again after restart', () => {
+    const { game } = startPlay();
+    game.commit('B2', '5');
+    game.advance();
+    expect(game.getSnapshot().targetCell).toBe('B1');
+    game.touch('B1');
+    expect(game.getSnapshot().targetCell).toBeNull();
+    game.restart();
+    expect(game.getSnapshot().targetCell).toBe('B1');
+  });
+
+  it('showHint writes the Level hint note at once', () => {
+    const { game, calls } = startPlay();
+    const before = calls.auditor.length;
+    game.showHint();
+    const s = game.getSnapshot();
+    expect(s.note).toBe(s.level.notes.hint);
+    expect(calls.auditor).toHaveLength(before + 1);
+  });
+
+  it('restart shows the opening note again after a hint', () => {
+    const { game } = startPlay();
+    game.showHint();
+    game.restart();
+    const s = game.getSnapshot();
+    expect(s.note).toBe(s.level.notes.opening);
+    expect(s.selection).toBe('B2');
+  });
+
+  it('has no target Cell in the sandbox', () => {
+    const { game } = startPlay();
+    game.commit('B2', '5');
+    game.completeLevel();
+    game.next();
+    game.commit('B1', '=A1');
+    game.completeLevel();
+    game.next();
+    game.startSandbox();
+    expect(game.getSnapshot().phase).toBe('sandbox');
+    expect(game.getSnapshot().targetCell).toBeNull();
+  });
+});
