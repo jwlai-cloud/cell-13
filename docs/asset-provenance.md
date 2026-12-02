@@ -4,7 +4,10 @@ Licence and source of every font and third-party asset shipped with Cell 13. Fon
 
 | Asset | File path | Type | Author | Licence | Source URL | Date added |
 | ----- | --------- | ---- | ------ | ------- | ---------- | ---------- |
+| JetBrains Mono Regular (latin, 400) | `public/fonts/jetbrains-mono-latin-400.woff2` | Font | The JetBrains Mono Project Authors | SIL OFL 1.1 | https://github.com/JetBrains/JetBrainsMono (woff2 via https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@latest/latin-400-normal.woff2) | 2026-12-02 |
+| IM Fell English Regular (latin, 400) | `public/fonts/im-fell-english-latin-400.woff2` | Font | Igino Marini | SIL OFL 1.1 | https://iginomarini.com/fell/ (woff2 via https://cdn.jsdelivr.net/fontsource/fonts/im-fell-english@latest/latin-400-normal.woff2) | 2026-12-02 |
+| Caveat Regular (latin, 400) | `public/fonts/caveat-latin-400.woff2` | Font | The Caveat Project Authors (Impallari Type) | SIL OFL 1.1 | https://github.com/googlefonts/caveat (woff2 via https://cdn.jsdelivr.net/fontsource/fonts/caveat@latest/latin-400-normal.woff2) | 2026-12-02 |
 
-Rows are added at task 5.1 when fonts are installed.
+The files were downloaded once at development time and committed. The game never requests them from any host other than its own. No new npm dependency was added.
 
 Concept art in `docs/reference/` is mood reference only. It is never shipped or traced, so it is not listed above.

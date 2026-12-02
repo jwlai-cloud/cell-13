@@ -193,3 +193,7 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 ### Task 4: Checkpoint, pure logic complete (2026-12-02, Kiro CLI)
 - This task ran in Kiro CLI. It is a checkpoint, so no source or test files changed. Ran `npm test`, `npx tsc --noEmit` and `npm run build`; all three passed on the first run.
 - Result: `npm test`: 26 files, 122 tests passed. No fast-check run failed during section 3 at the checkpoint, so there are no new failing seeds to record as regression cases. No questions for the user.
+### Task 5.1: Vendor self-hosted fonts (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. No new npm dependency was needed. Downloaded JetBrains Mono, IM Fell English and Caveat (latin, weight 400, SIL OFL) as `.woff2` into `public/fonts/` with curl, once, from the fontsource files on jsDelivr. Checked each file is a real WOFF2 with `file`.
+- Added `src/ui/fonts.css` with one `@font-face` per font (local `/fonts/...` URLs, which Vite prefixes with `/cell-13/`) and imported it in `src/main.ts`. Recorded author, licence, source URL and date for each font in `docs/asset-provenance.md`. Nothing loads from a CDN at runtime.
+- Note: only the latin 400 subset of each font is vendored. Caveat and IM Fell English have no other weights needed by the spec so far.

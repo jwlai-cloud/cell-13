@@ -217,7 +217,7 @@ Rules that apply to every sub-task below (not repeated in each one):
   - _Requirements: 17.3, 17.4_
 
 - [ ] 5. Visual quality anchor: one finished-looking room
-  - [~] 5.1 Vendor self-hosted fonts
+  - [x] 5.1 Vendor self-hosted fonts
     - After confirming no new npm dependency is needed, download JetBrains Mono, IM Fell English and Caveat `.woff2` files (SIL OFL) into `public/fonts/`, add `@font-face` rules, and record licence and source URL for each in `docs/asset-provenance.md`. No font or asset loads from a CDN or external URL.
     - Commit.
     - _Requirements: 6.4, 6.5, 8.6_

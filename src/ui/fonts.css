@@ -1,0 +1,26 @@
+/* Self-hosted fonts (SIL OFL). Files live in public/fonts/; see docs/asset-provenance.md.
+   Vite rewrites the absolute /fonts/ URLs with the configured base (/cell-13/). */
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-latin-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/im-fell-english-latin-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/caveat-latin-400.woff2') format('woff2');
+}
