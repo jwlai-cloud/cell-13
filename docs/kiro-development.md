@@ -190,3 +190,6 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - This task ran in Kiro CLI. Added `tests/performance/evaluate.perf.test.ts`, validating Requirement 10.7. It builds a full 6x6 Grid (36 Cells) with a 35-link reference chain, once in reading order (each Cell references the previous) and once reversed (each references the next, the worst order for a naive walk).
 - Checks: the result has 36 values, no diagnostics and every value is 42; the first (cold) `evaluate` call takes under 16 ms; the median of 50 further calls takes under 16 ms. It is a plain timed `.test.ts` so `npm test` runs it, since vitest only includes `tests/**/*.test.ts` and a `.bench.ts` file would be skipped.
 - Result: `npm test`: 26 files, 122 tests passed. `npx tsc --noEmit` passed. Parent section 3 is now complete and marked done.
+### Task 4: Checkpoint, pure logic complete (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. It is a checkpoint, so no source or test files changed. Ran `npm test`, `npx tsc --noEmit` and `npm run build`; all three passed on the first run.
+- Result: `npm test`: 26 files, 122 tests passed. No fast-check run failed during section 3 at the checkpoint, so there are no new failing seeds to record as regression cases. No questions for the user.

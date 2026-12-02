@@ -212,7 +212,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 10.7_
 
-- [~] 4. Checkpoint - pure logic complete
+- [x] 4. Checkpoint - pure logic complete
   - Run `npm test`; ensure all tests pass, ask the user if questions arise. Append a Dev_Log entry. Record any fast-check failing seeds as regression cases.
   - _Requirements: 17.3, 17.4_
 
