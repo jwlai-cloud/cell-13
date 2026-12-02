@@ -336,7 +336,7 @@ Rules that apply to every sub-task below (not repeated in each one):
   - Run `npm test`; ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Final verification and stop for review
-  - [~] 9.1 Play both Levels from their Stored_Solutions in the browser
+  - [x] 9.1 Play both Levels from their Stored_Solutions in the browser
     - With chrome-devtools at 1280 by 720, load the running Game, apply Level 1's Stored_Solution by typing in the Ledger, confirm advance to Level 2, apply Level 2's Stored_Solution, confirm completion. Capture screenshots of each Level start and solved state. Report any Browser_Checker failure and log it.
     - Commit screenshots under `docs/` if small.
     - _Requirements: 11.4, 18.4, 19.4, 19.5_
