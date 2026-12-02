@@ -6,15 +6,20 @@
 //   commit -> evaluate -> checkObjectives -> deriveSceneState -> Ledger / Hotel / Audio / Auditor
 import { evaluate } from '../evaluator/evaluate';
 import type { CellAddress, Evaluation_Result } from '../evaluator/types';
+import { buildGoalList, type GoalList } from '../level/goals';
 import { checkObjectives, type ObjectiveReport } from '../level/objectives';
 import type { LevelFailure, LevelSchema } from '../level/schema';
 import { loadLevelFromJson } from '../level/validate';
 import { deriveSceneState, type SceneState } from '../scene/deriveSceneState';
 import { selectNote } from '../auditor/selectNote';
 import { EASTER_EGG_VALUE } from '../auditor/rules';
+import { GOAL_DEFAULTS } from '../auditor/uiCopy';
 
 /** The Cell selected when a Level starts. */
 export const START_SELECTION: CellAddress = 'B2';
+
+/** Game phase placeholder; later tasks add title, complete, end and sandbox. */
+export type Phase = 'playing';
 
 /** Evaluated and derived state handed to every renderer. It carries no raw cell text. */
 export type Snapshot = {
@@ -23,6 +28,12 @@ export type Snapshot = {
   selection: CellAddress;
   result: Evaluation_Result;
   objectives: ObjectiveReport;
+  /** Goal bar content: one item per objective, ticked from the objective report. */
+  goals: GoalList;
+  /** Number of numbered Levels (the sandbox is not counted). */
+  levelCount: number;
+  /** Game phase. Always `playing` until the title and card flow arrives. */
+  phase: Phase;
   scene: SceneState;
   /** The Night Auditor's note currently showing. */
   note: string;
@@ -129,7 +140,21 @@ export function createGameState(
     const scene = deriveSceneState(level, result, objectives, flickerTick, justCommittedEasterEgg);
     // The tick only ever grows, one step per committed 13, so the Hotel can tell a new egg from a re-render.
     flickerTick = scene.easterEggFlickerTick;
-    return { level, levelIndex: currentIndex, selection, result, objectives, scene, note, reducedMotion, muted };
+    const goals = buildGoalList(level, currentIndex + 1, levelTexts.length, objectives, GOAL_DEFAULTS);
+    return {
+      level,
+      levelIndex: currentIndex,
+      selection,
+      result,
+      objectives,
+      goals,
+      levelCount: levelTexts.length,
+      phase: 'playing',
+      scene,
+      note,
+      reducedMotion,
+      muted,
+    };
   }
 
   function notify(): void {

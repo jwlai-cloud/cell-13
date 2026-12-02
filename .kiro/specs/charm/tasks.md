@@ -39,7 +39,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 3.2, 3.3, 3.4, 3.10, 3.11, 4.2, 4.5, 4.11, 22.1_
 
-- [ ] 2. Goal bar in the Ledger
+- [x] 2. Goal bar in the Ledger
   - Create `src/ui/ledger/goalBar.ts`: "Level N of M — Name" and one row per Goal_Item with a tick glyph; a 0.4 s tick animation on a newly done row (none under reduced motion); announce "<label>, done" through the Live_Region.
   - Add `goals`, `levelCount` and `phase` placeholders to `Snapshot` in `src/state/gameState.ts` (`phase` is `playing` for now); compute `goals` with `buildGoalList`; show "Free play" when the Level number is null.
   - Mount the bar above the grid in `Ledger.ts`; size it to at least 44 px tall with 16 px text.

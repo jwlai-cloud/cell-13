@@ -209,4 +209,37 @@ describe('levelStampText', () => {
   it('names the file when there is no field path', () => {
     expect(levelStampText('', 'not valid JSON')).toBe('Level rejected at (file): not valid JSON');
   });
+
+describe('snapshot goal list (Requirements 3.2, 3.4)', () => {
+  it('carries the goal list, level count and phase', () => {
+    const { game } = start();
+    const s = game.getSnapshot();
+    expect(s.goals.levelNumber).toBe(1);
+    expect(s.goals.levelCount).toBe(2);
+    expect(s.levelCount).toBe(2);
+    expect(s.phase).toBe('playing');
+    expect(s.goals.levelName).toBe('Lights On');
+    expect(s.goals.items).toHaveLength(s.level.objectives.length);
+    expect(s.goals.items.every((item) => !item.done)).toBe(true);
+  });
+
+  it('ticks an item exactly when its objective is met and unticks it again', () => {
+    const { game } = start();
+    game.commit('B2', '5');
+    expect(game.getSnapshot().goals.items.map((i) => i.done)).toEqual(
+      game.getSnapshot().objectives.statuses.map((st) => st.met),
+    );
+    expect(game.getSnapshot().goals.allDone).toBe(true);
+    game.commit('B2', '');
+    expect(game.getSnapshot().goals.allDone).toBe(false);
+  });
+
+  it('follows the Level when it advances', () => {
+    const { game } = start();
+    game.advance();
+    const s = game.getSnapshot();
+    expect(s.goals.levelNumber).toBe(2);
+    expect(s.goals.levelName).toBe('The Corridor');
+  });
+});
 });

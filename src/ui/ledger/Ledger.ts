@@ -14,6 +14,7 @@ import {
   stampFor,
   type LedgerGrid,
 } from './cell';
+import { createGoalBar, GOAL_BAR_CSS } from './goalBar';
 import { createLiveRegion } from './liveRegion';
 
 export type LedgerDeps = {
@@ -68,7 +69,7 @@ const LEDGER_CSS = `
 @keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
-`;
+${GOAL_BAR_CSS}`;
 
 export function createLedger(deps: LedgerDeps): Ledger {
   const style = document.createElement('style');
@@ -93,7 +94,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
   const liveEl = document.createElement('div');
   liveEl.className = 'c13-live';
   const live = createLiveRegion(liveEl);
-  root.append(heading, levelName, gridEl, stampNote, margin, liveEl);
+  const goalBar = createGoalBar({ announce: (text) => live.announce(text) });
+  root.append(heading, goalBar.element, gridEl, stampNote, margin, liveEl);
 
   let snapshot: Snapshot | null = null;
   let builtFor = '';
@@ -231,6 +233,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
         builtFor = gridKey;
       }
       draw();
+      goalBar.render(next.goals, next.reducedMotion);
       const texts = readTexts(next.level.grid);
       if (next.level.id === lastLevelId) {
         const changed = changedCells(lastTexts, texts, next.level.grid);
