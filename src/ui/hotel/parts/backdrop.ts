@@ -15,6 +15,8 @@ export type BackdropPart = {
 
 /** Z of the line where the ground ends and the sky stands. */
 export const HORIZON_Z = -7;
+/** Centre of the cream moon in world space. The bats circle it. */
+export const MOON_POSITION = { x: -7.5, y: 6, z: HORIZON_Z - 2.5 } as const;
 /** Number of twinkling stars. */
 export const STAR_COUNT = 90;
 
@@ -129,7 +131,7 @@ export function createBackdropPart(scene: THREE.Object3D): BackdropPart {
     fog: false,
     toneMapped: false,
   });
-  const moon = addPlane(7, 7, -7.5, 6, HORIZON_Z - 2.5, moonMat);
+  const moon = addPlane(7, 7, MOON_POSITION.x, MOON_POSITION.y, MOON_POSITION.z, moonMat);
   moon.name = 'moon';
   moon.renderOrder = 2;
 

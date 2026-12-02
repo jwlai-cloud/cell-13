@@ -1,31 +1,34 @@
-// Lightning part (design Component 13e). A distant flash every 20 to 40 seconds lights the whole
-// Hotel for a moment and shows a silhouette in an unlit window. It is off under reduced motion.
+// Lightning part (Charm design, "Shooting star"). The part keeps its Spec 1 name and its `forceFlash`
+// option so the `?flash=1` debug query still works, but the look is now friendly: a soft shooting star
+// streaks across the sky and the whole Hotel brightens warmly for 0.6 s, every 20 to 40 seconds. No
+// silhouette, no cold flash. It is off under reduced motion.
 // The interval uses Math.random because it is cosmetic: no outcome, Level or test depends on it.
-// The part reads no Cell text and no SceneState; the Hotel root tells it where the unlit windows are.
+// The part reads no Cell text and no SceneState.
 import * as THREE from 'three';
 
 export type LightningPart = {
-  /** Advance the timer and the flash. Never flashes while `reducedMotion` is true. */
+  /** Advance the timer and the shooting star. Never runs while `reducedMotion` is true. */
   tick(deltaMs: number, reducedMotion: boolean): void;
-  /** World positions of the windows whose Room is unlit. The silhouette appears in one of them. */
-  setUnlitWindows(windows: readonly THREE.Vector3[]): void;
-  /** Fire a flash at the next tick (used by the `flash=1` debug query). Ignored under reduced motion. */
+  /** Set the straight path of the shooting star in the Hotel frame (sky, behind the building). */
+  setSkyPath(from: THREE.Vector3, to: THREE.Vector3): void;
+  /** Start the shooting star at the next tick (used by the `flash=1` debug query). Ignored under reduced motion. */
   forceFlash(): void;
-  /** Current flash strength, 0 to 1. Exposed for tests. */
+  /** Current warm brightening strength, 0 to 1. Exposed for tests. */
   readonly intensity: number;
-  /** True while a silhouette is on show. */
-  readonly silhouetteVisible: boolean;
-  /** Milliseconds until the next automatic flash. Exposed for tests. */
+  /** True while the shooting star is on show. */
+  readonly starVisible: boolean;
+  /** Milliseconds until the next automatic shooting star. Exposed for tests. */
   readonly msUntilNextFlash: number;
   dispose(): void;
 };
 
 export const MIN_INTERVAL_MS = 20_000;
 export const MAX_INTERVAL_MS = 40_000;
-/** Length of one flash in milliseconds. */
-export const FLASH_MS = 700;
-/** Ambient light strength at full flash. */
-export const FLASH_AMBIENT = 5;
+/** Length of one shooting star and warm brightening in milliseconds (0.6 s). */
+export const FLASH_MS = 600;
+/** Warm ambient light added at full brightening. */
+export const FLASH_AMBIENT = 1.5;
+const WARM_COLOUR = 0xffd9a0;
 
 /** Interval from a unit random number in [0, 1): always 20 000 to 40 000 ms. */
 export function intervalFromUnit(unit: number): number {
@@ -33,107 +36,88 @@ export function intervalFromUnit(unit: number): number {
   return MIN_INTERVAL_MS + u * (MAX_INTERVAL_MS - MIN_INTERVAL_MS);
 }
 
-/** Flash strength 0 to 1 at `ms` into a flash: a sharp strike, a dip, then a softer second pulse. */
+/** Brightening 0 to 1 at `ms` into a flash: one smooth swell that peaks at the middle. 0 outside 0 to 0.6 s. */
 export function flashEnvelope(ms: number): number {
   if (ms < 0 || ms >= FLASH_MS) return 0;
-  if (ms < 90) return ms / 90;
-  if (ms < 220) return 1 - 0.75 * ((ms - 90) / 130);
-  if (ms < 300) return 0.25 + 0.55 * ((ms - 220) / 80);
-  return 0.8 * (1 - (ms - 300) / (FLASH_MS - 300));
+  return Math.sin((ms / FLASH_MS) * Math.PI);
 }
-
-const FLASH_COLOUR = 0xb9d2ff;
 
 export function createLightningPart(scene: THREE.Object3D, rand: () => number = Math.random): LightningPart {
   const group = new THREE.Group();
   group.name = 'lightning';
 
-  const light = new THREE.AmbientLight(FLASH_COLOUR, 0);
+  const light = new THREE.AmbientLight(WARM_COLOUR, 0);
   group.add(light);
 
-  // Silhouette: a pale pane (the window lit by the flash) with a dark standing figure in front.
-  const geometries: THREE.BufferGeometry[] = [];
-  const materials: THREE.Material[] = [];
-  const silhouette = new THREE.Group();
-  silhouette.name = 'lightning-silhouette';
-  silhouette.visible = false;
-  const paneMat = new THREE.MeshBasicMaterial({ color: 0xcfe0ff, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
-  const figureMat = new THREE.MeshBasicMaterial({ color: 0x03060a, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
-  materials.push(paneMat, figureMat);
-  const paneGeo = new THREE.PlaneGeometry(0.9, 0.9);
-  const headGeo = new THREE.SphereGeometry(0.1, 12, 10);
-  const bodyGeo = new THREE.PlaneGeometry(0.3, 0.55);
-  geometries.push(paneGeo, headGeo, bodyGeo);
-  const pane = new THREE.Mesh(paneGeo, paneMat);
-  pane.renderOrder = 10;
-  silhouette.add(pane);
-  const head = new THREE.Mesh(headGeo, figureMat);
-  head.position.set(0, 0.22, 0.02);
-  head.renderOrder = 11;
-  silhouette.add(head);
-  const body = new THREE.Mesh(bodyGeo, figureMat);
-  body.position.set(0, -0.15, 0.02);
-  body.renderOrder = 11;
-  silhouette.add(body);
-  group.add(silhouette);
+  // Shooting star: a bright head and a tapering tail, both flat-lit so they glow in the bloom pass.
+  const star = new THREE.Group();
+  star.name = 'shooting-star';
+  star.visible = false;
+  const headGeo = new THREE.SphereGeometry(0.16, 12, 10);
+  const tailGeo = new THREE.ConeGeometry(0.12, 1.8, 10);
+  tailGeo.rotateZ(Math.PI / 2); // the cone tip now points along -x, trailing behind the head
+  tailGeo.translate(-0.95, 0, 0);
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, toneMapped: false });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false, transparent: true, opacity: 0.8 });
+  star.add(new THREE.Mesh(headGeo, headMat));
+  star.add(new THREE.Mesh(tailGeo, tailMat));
+  group.add(star);
   scene.add(group);
 
-  let windows: THREE.Vector3[] = [];
-  let nextWindow = 0;
+  let from = new THREE.Vector3(-8, 12, -6);
+  let to = new THREE.Vector3(6, 7, -6);
   let untilNext = intervalFromUnit(rand());
   let flashAt = -1; // ms into the current flash, -1 when idle
   let forced = false;
   let intensity = 0;
 
-  const apply = (k: number): void => {
+  const apply = (k: number, progress: number): void => {
     intensity = k;
     light.intensity = FLASH_AMBIENT * k;
-    paneMat.opacity = 0.85 * k;
-    figureMat.opacity = k > 0 ? 1 : 0;
-    silhouette.visible = k > 0 && windows.length > 0;
+    star.visible = flashAt >= 0;
+    if (star.visible) {
+      star.position.lerpVectors(from, to, progress);
+      star.rotation.z = Math.atan2(to.y - from.y, to.x - from.x);
+    }
   };
 
-  const start = (): void => {
-    flashAt = 0;
-    if (windows.length > 0) {
-      // Round-robin over the unlit windows, so no random value picks anything that matters.
-      const w = windows[nextWindow % windows.length]!;
-      nextWindow += 1;
-      silhouette.position.set(w.x, w.y, w.z + 0.04);
-    }
+  const stop = (): void => {
+    flashAt = -1;
+    star.visible = false;
+    intensity = 0;
+    light.intensity = 0;
   };
 
   return {
     tick(deltaMs: number, reducedMotion: boolean): void {
       if (reducedMotion) {
         forced = false;
-        flashAt = -1;
-        if (intensity !== 0) apply(0);
+        if (flashAt >= 0 || intensity !== 0) stop();
         return;
       }
       if (forced) {
         forced = false;
-        if (flashAt < 0) start();
+        if (flashAt < 0) flashAt = 0;
       }
       if (flashAt >= 0) {
         flashAt += deltaMs;
         if (flashAt >= FLASH_MS) {
-          flashAt = -1;
+          stop();
           untilNext = intervalFromUnit(rand());
-          apply(0);
         } else {
-          apply(flashEnvelope(flashAt));
+          apply(flashEnvelope(flashAt), flashAt / FLASH_MS);
         }
         return;
       }
       untilNext -= deltaMs;
       if (untilNext <= 0) {
-        start();
-        apply(flashEnvelope(0));
+        flashAt = 0;
+        apply(flashEnvelope(0), 0);
       }
     },
-    setUnlitWindows(w: readonly THREE.Vector3[]): void {
-      windows = w.map((p) => p.clone());
+    setSkyPath(a: THREE.Vector3, b: THREE.Vector3): void {
+      from = a.clone();
+      to = b.clone();
     },
     forceFlash(): void {
       forced = true;
@@ -141,16 +125,18 @@ export function createLightningPart(scene: THREE.Object3D, rand: () => number = 
     get intensity(): number {
       return intensity;
     },
-    get silhouetteVisible(): boolean {
-      return silhouette.visible;
+    get starVisible(): boolean {
+      return star.visible;
     },
     get msUntilNextFlash(): number {
       return untilNext;
     },
     dispose(): void {
       scene.remove(group);
-      for (const g of geometries) g.dispose();
-      for (const m of materials) m.dispose();
+      headGeo.dispose();
+      tailGeo.dispose();
+      headMat.dispose();
+      tailMat.dispose();
       light.dispose();
     },
   };

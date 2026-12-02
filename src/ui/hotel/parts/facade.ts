@@ -25,8 +25,12 @@ export type FacadePart = {
   readonly bounds: THREE.Box3;
   /** Where the roof Sign sits (centre of its board). */
   readonly signPosition: THREE.Vector3;
-  /** Centres of the closed windows in empty slots (the Lightning silhouette can appear in one). */
+  /** Centres of the closed windows in empty slots. */
   readonly windowSpots: readonly THREE.Vector3[];
+  /** Tops of the two chimneys (the second one leans), where the roof dressing puts its smoke. */
+  readonly chimneyTops: readonly THREE.Vector3[];
+  /** Left and right ends of the front eave, where the roof dressing hangs the Light_String. */
+  readonly eave: { left: THREE.Vector3; right: THREE.Vector3 };
   /** Current lantern light intensity. Exposed for tests. */
   readonly lanternIntensity: number;
   dispose(): void;
@@ -234,6 +238,16 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
 
   scene.add(group);
 
+  // Anchor points for the roof dressing, in the same frame as the facade (the roof is rotated a little).
+  roof.updateMatrix();
+  const chimneyTops = chimneys.map(([dx]) =>
+    new THREE.Vector3(dx, ROOF_RISE - 0.1 + 1.45, -0.5).applyMatrix4(roof.matrix),
+  );
+  const eave = {
+    left: new THREE.Vector3(-roofW / 2, 0.02, eaveZ + 0.05).applyMatrix4(roof.matrix),
+    right: new THREE.Vector3(roofW / 2, 0.02, eaveZ + 0.05).applyMatrix4(roof.matrix),
+  };
+
   const bounds = new THREE.Box3(
     new THREE.Vector3(xL - 0.7, -0.75, -DEPTH / 2), // room below the ground for the column letters
     new THREE.Vector3(xR + 0.3, signPosition.y + 0.45, DEPTH / 2 + 0.05),
@@ -251,6 +265,8 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     bounds,
     signPosition,
     windowSpots,
+    chimneyTops,
+    eave,
     tick(timeSec: number, lightScale = 1): void {
       if (reducedMotion) return;
       apply(lanternFlicker(timeSec) * lightScale);

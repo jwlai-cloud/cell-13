@@ -15,8 +15,9 @@ import { createRoomPart, slotIndex, variantForSlot, ROOM_DEPTH, type RoomPart } 
 import { allSlots, slotWorldCenter, SLOT_INNER_HEIGHT } from './slots';
 import { createAxesPart, type AxesPart } from './parts/axes';
 import { createFacadePart, type FacadePart } from './parts/facade';
-import { createBackdropPart } from './parts/backdrop';
+import { createBackdropPart, MOON_POSITION } from './parts/backdrop';
 import { createSignPart, type SignPart } from './parts/sign';
+import { createRoofPart, type RoofPart } from './parts/roof';
 import { createGuestPart, type GuestPart } from './parts/guest';
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
 import { createLightningPart, type LightningPart } from './parts/lightning';
@@ -125,12 +126,9 @@ export function slotPixelWidth(
 }
 
 export type HotelOptions = {
-  /** Fire the Lightning flash on the first frame instead of waiting 20 to 40 s (debug query `flash=1`). */
+  /** Show the shooting star and warm brightening on the first frame instead of waiting 20 to 40 s (debug query `flash=1`). */
   forceFlash?: boolean;
 };
-
-/** Window centre relative to its Room centre (matches the window drawn by the Room part). */
-const WINDOW_OFFSET = new THREE.Vector3(0, 0.2, -ROOM_DEPTH / 2 + 0.11);
 
 /** The whole building leans a few degrees so it looks crooked (radians, about 2.5 degrees). */
 export const BUILDING_TILT = 0.045;
@@ -214,21 +212,14 @@ export function createHotel(
   let corridorParts = new Map<string, CorridorPart>();
   // The roof Sign: one per loaded Level, flickering from load.
   let signPart: SignPart | null = null;
-  // Lightning flashes the whole Hotel at random 20 to 40 s intervals. One per Hotel, never under reduced motion.
+  // The shooting star and warm brightening come every 20 to 40 s. One per Hotel, never under reduced motion.
   const lightning: LightningPart = createLightningPart(building);
   if (options.forceFlash) lightning.forceFlash();
   let facade: FacadePart | null = null;
+  let roofPart: RoofPart | null = null;
   let axes: AxesPart | null = null;
-  // Furnished, unlit Empty_Slot parts (one per Grid Cell without a Room) and their window spots.
+  // Furnished, unlit Empty_Slot parts (one per Grid Cell without a Room).
   let emptyParts: RoomPart[] = [];
-  const unlitWindows = new Map<string, THREE.Vector3>();
-  // Unlit windows: the dark Rooms' own windows and the windows of empty slots.
-  const refreshWindows = (): void =>
-    lightning.setUnlitWindows([
-      ...unlitWindows.values(),
-      ...emptyParts.map((p) => p.position.clone().add(WINDOW_OFFSET)),
-      ...(facade?.windowSpots ?? []),
-    ]);
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
     for (const p of emptyParts) p.dispose();
@@ -236,6 +227,8 @@ export function createHotel(
     for (const p of corridorParts.values()) p.dispose();
     signPart?.dispose();
     signPart = null;
+    roofPart?.dispose();
+    roofPart = null;
     axes?.dispose();
     axes = null;
     emptyParts = [];
@@ -245,8 +238,6 @@ export function createHotel(
     guestParts = new Map();
     corridorParts = new Map();
     roomPositions = new Map();
-    unlitWindows.clear();
-    refreshWindows();
   };
 
   // Frame the whole building with a small margin: about 70% of the panel height, fixed elevation.
@@ -285,6 +276,7 @@ export function createHotel(
     for (const p of corridorParts.values()) p.tick(now);
     signPart?.tick(now, eggScale);
     facade?.tick(now, eggScale);
+    roofPart?.tick(now);
     backdrop.tick(now);
     backdrop.setFlash(lightning.intensity);
     lightning.tick(dt * 1000, reducedMotion);
@@ -332,7 +324,21 @@ export function createHotel(
       fitCamera();
       signPart = createSignPart(building, facade.signPosition);
       signPart.setReducedMotion(reducedMotion);
-      refreshWindows();
+      // The roof dressing: smoke from the leaning chimney, bats around the moon, a Light_String on the eave.
+      roofPart = createRoofPart(building, {
+        chimneyTop: facade.chimneyTops[1] ?? facade.chimneyTops[0] ?? facade.signPosition,
+        eaveLeft: facade.eave.left,
+        eaveRight: facade.eave.right,
+        moon: new THREE.Vector3(MOON_POSITION.x, MOON_POSITION.y, MOON_POSITION.z),
+        columns,
+      });
+      roofPart.setReducedMotion(reducedMotion);
+      // The shooting star crosses the sky above the roof line, behind the building (building frame = world).
+      const sky = facade.bounds;
+      lightning.setSkyPath(
+        new THREE.Vector3(sky.min.x - 2, sky.max.y + 1.2, -6),
+        new THREE.Vector3(sky.max.x + 3, sky.max.y - 1.4, -6),
+      );
       for (const guest of level.guests) {
         const part = createGuestPart(building, guest.id);
         part.setReducedMotion(reducedMotion);
@@ -348,11 +354,7 @@ export function createHotel(
       for (const r of state.rooms) {
         lit.set(r.roomId, r.lit && r.value > 0);
         roomParts.get(r.roomId)?.update(r);
-        const at = roomPositions.get(r.roomId);
-        if (at && !(r.lit && r.value > 0)) unlitWindows.set(r.roomId, at.clone().add(WINDOW_OFFSET));
-        else unlitWindows.delete(r.roomId);
       }
-      refreshWindows();
       // Diff corridors[] against the tracked parts: create on appear, dispose on disappear.
       const wanted = new Set<string>();
       for (const c of state.corridors) {
@@ -384,6 +386,7 @@ export function createHotel(
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
       signPart?.setReducedMotion(on);
+      roofPart?.setReducedMotion(on);
       facade?.setReducedMotion(on);
       backdrop.setReducedMotion(on);
     },

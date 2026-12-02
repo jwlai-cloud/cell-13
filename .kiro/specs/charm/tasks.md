@@ -117,7 +117,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 9.3, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.8_
 
-- [ ] 12. Roof dressing, light string and shooting star
+- [x] 12. Roof dressing, light string and shooting star
   - Create `parts/roof.ts` (extends `facade.ts`): crooked chimney with three smoke puffs, at least three bats circling the moon, a Light_String of at least 12 twinkling bulbs as an `InstancedMesh`. Rework `parts/sign.ts` into a gold-trimmed glowing "CELL 13" panel with a soft 4 s pulse (no flicker).
   - Rework `parts/lightning.ts` into a shooting star plus a 0.6 s warm brightening every 20 to 40 s; keep the `forceFlash` option so `?flash=1` works; remove the window silhouette. Keep the Easter egg 13 blink (1 s) and the fixed note text.
   - Start at least one animation within 2 s of load; stop all of it under reduced motion.

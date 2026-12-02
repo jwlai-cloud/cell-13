@@ -1,14 +1,16 @@
-// Sign part (design Component 13). The "CELL 13" roof sign, the only title of the Game. The text is
-// painted on a CanvasTexture in the self-hosted heading font (never TextGeometry). It flickers from the
-// first frame and holds steady under reduced motion. The part reads no Cell text and no SceneState.
+// Sign part (design Component 13). The "CELL 13" roof sign, the only title of the Game: a gold-trimmed
+// glowing panel. The text is painted on a CanvasTexture in the self-hosted heading font (never
+// TextGeometry). It glows with a soft 4 second pulse (no flicker) and holds steady under reduced motion.
+// The part reads no Cell text and no SceneState.
 import * as THREE from 'three';
 import { PALETTE } from '../palette';
+import { createOutline, toonMaterial } from '../toon';
 
 export type SignPart = {
-  /** Advance the flicker. `timeSec` is wall-clock seconds. Holds steady while reduced motion is on. */
+  /** Advance the pulse. `timeSec` is wall-clock seconds. Holds steady while reduced motion is on. */
   tick(timeSec: number, lightScale?: number): void;
   setReducedMotion(on: boolean): void;
-  /** Current brightness multiplier, 0.1 to 1. Exposed for tests and for the Easter egg later. */
+  /** Current brightness multiplier, 0.75 to 1. Exposed for tests and for the Easter egg. */
   readonly brightness: number;
   dispose(): void;
 };
@@ -20,24 +22,22 @@ const CANVAS_H = 128;
 /** Sign size in world units. */
 export const SIGN_WIDTH = 3.2;
 export const SIGN_HEIGHT = 0.8;
+/** Length of one glow pulse in seconds. */
+export const SIGN_PULSE_SECONDS = 4;
 
 /**
- * Brightness multiplier for the flicker, deterministic (sum of sines plus a periodic dropout).
- * Always in 0.1 to 1. It dips visibly every few seconds so the motion is noticeable well inside 5 s.
+ * Brightness multiplier for the soft pulse: a slow sine, 4 s per cycle, always between 0.75 and 1.
+ * It never drops fast, so it cannot read as a flicker.
  */
 export function signBrightness(timeSec: number): number {
-  const wobble = 0.82 + 0.1 * Math.sin(timeSec * 9.1) + 0.06 * Math.sin(timeSec * 23.3 + 0.9);
-  // A brief dropout 0.35 s long, once every 2.5 s, starting at 1 s.
-  const phase = (timeSec + 1.5) % 2.5;
-  const dropout = phase < 0.35 ? 0.15 + 0.5 * Math.abs(Math.sin(phase * 40)) : 1;
-  return Math.min(1, Math.max(0.1, wobble * dropout));
+  return 0.875 + 0.125 * Math.sin((timeSec * 2 * Math.PI) / SIGN_PULSE_SECONDS);
 }
 
 function drawSign(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#ffd9a0';
+  ctx.fillStyle = '#fff3c4';
   ctx.font = `400 ${Math.floor(canvas.height * 0.7)}px ${SIGN_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -69,16 +69,44 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
       .catch(() => undefined);
   }
 
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+
+  // Plum panel with a gold frame on four sides.
   const boardGeo = new THREE.BoxGeometry(SIGN_WIDTH + 0.3, SIGN_HEIGHT + 0.2, 0.08);
-  const boardMat = new THREE.MeshStandardMaterial({ color: 0x1a1210, roughness: 0.9 });
+  const boardMat = toonMaterial(0x6b2f9a);
+  geometries.push(boardGeo);
+  materials.push(boardMat);
   const board = new THREE.Mesh(boardGeo, boardMat);
   board.castShadow = true;
+  createOutline(board, 0.03);
   group.add(board);
+
+  const goldMat = toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0.35 });
+  materials.push(goldMat);
+  const bw = SIGN_WIDTH + 0.3;
+  const bh = SIGN_HEIGHT + 0.2;
+  const T = 0.07;
+  const frame: Array<[number, number, number, number]> = [
+    [bw + T, T, 0, bh / 2],
+    [bw + T, T, 0, -bh / 2],
+    [T, bh + T, -bw / 2, 0],
+    [T, bh + T, bw / 2, 0],
+  ];
+  for (const [w, h, x, y] of frame) {
+    const g = new THREE.BoxGeometry(w, h, 0.12);
+    geometries.push(g);
+    const m = new THREE.Mesh(g, goldMat);
+    m.position.set(x, y, 0.02);
+    group.add(m);
+  }
 
   const faceGeo = new THREE.PlaneGeometry(SIGN_WIDTH, SIGN_HEIGHT);
   const faceMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false });
+  geometries.push(faceGeo);
+  materials.push(faceMat);
   const face = new THREE.Mesh(faceGeo, faceMat);
-  face.position.z = 0.05;
+  face.position.z = 0.06;
   group.add(face);
 
   const glow = new THREE.PointLight(PALETTE.litOrange, 1.2, 6, 2);
@@ -92,9 +120,10 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
   const apply = (b: number): void => {
     brightness = b;
     faceMat.color.setScalar(b);
+    goldMat.emissiveIntensity = 0.35 * b;
     glow.intensity = 1.2 * b;
   };
-  // Flicker from load: the first frame already uses the time-based value.
+  // Glows from load: the first frame already uses the time-based value.
   apply(signBrightness(0));
 
   return {
@@ -112,10 +141,8 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
     dispose(): void {
       disposed = true;
       scene.remove(group);
-      boardGeo.dispose();
-      boardMat.dispose();
-      faceGeo.dispose();
-      faceMat.dispose();
+      for (const g of geometries) g.dispose();
+      for (const m of materials) m.dispose();
       texture.dispose();
       glow.dispose();
     },
