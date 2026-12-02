@@ -129,7 +129,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 10.5**
     - Commit.
 
-  - [~] 3.9 Property test: empty reference resolves to zero
+  - [x] 3.9 Property test: empty reference resolves to zero
     - `tests/property/empty-reference-is-zero.property.test.ts`.
     - **Property 8: Empty and absent references resolve to zero**
     - **Validates: Requirements 9.3, 10.3**

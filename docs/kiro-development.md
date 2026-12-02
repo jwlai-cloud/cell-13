@@ -123,3 +123,8 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Checks: every cycle Cell and every dependant has exactly one `cycle` diagnostic and value 0; no unrelated Cell has a `cycle` diagnostic. Termination is shown by `evaluate` returning at all.
 - Result: passed with no counterexample, so no regression case and no source change. `npm test`: 44 tests in 11 files passed. `npx tsc --noEmit` passed.
 - Housekeeping in the same session: deleted the leftover `.tmp-*` files and added `handovers/`, `.kiro/settings/permissions.yaml`, `docs/reference/` and `.tmp-*` to `.gitignore`.
+### Task 3.9: Property 8, empty references resolve to zero (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `tests/property/empty-reference-is-zero.property.test.ts`, tagged Property 8, Validates Requirements 9.3 and 10.3. It runs 200 cases (the minimum is 100).
+- Inputs: a random Grid from 1x1 to 6x6, shuffled with `fc.shuffledSubarray` (no `Math.random`). A random non-empty subset of Cells is empty, some written as `''` and some absent from the map. Other Cells either reference an empty Cell directly or form one reference chain that ends at an empty Cell.
+- Checks: empty and absent Cells have value 0; every referrer and every chain Cell has value 0 and no diagnostic; each direct referrer has `dependencies` equal to its target. A fixed example (`=A1` with A1 absent) is kept as a plain test.
+- Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 12 files, 46 tests passed. `npx tsc --noEmit` passed.
