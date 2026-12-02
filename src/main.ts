@@ -8,6 +8,7 @@ import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
+import { createIdleTimer } from './auditor/idleTimer';
 import { createGameState, levelStampText, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { createHotel } from './ui/hotel/Hotel';
 import { createLedger } from './ui/ledger/Ledger';
@@ -29,7 +30,10 @@ if (app) {
   const ledgerView = createLedger({
     getCellText: (address) => game?.getCellText(address) ?? '',
     select: (address) => game?.select(address),
-    commit: (address, text) => game?.commit(address, text),
+    commit: (address, text) => {
+      game?.commit(address, text);
+      idle.reset();
+    },
   });
   const ledgerPanel = ledgerView.element;
   const noteLine = ledgerView.margin;
@@ -61,12 +65,26 @@ if (app) {
   const playSolvedChord = (): void => {};
   /** Pause before the next Level appears, so the warm glow and the chord are seen and heard. */
   const ADVANCE_DELAY_MS = 1800;
+  // Night Auditor: write each new note in the margin and announce its full text.
+  let lastNote: string | null = null;
   const auditor: Renderer = {
     render(s: Snapshot) {
-      noteLine.textContent = s.note;
+      if (s.note === lastNote) return;
+      lastNote = s.note;
+      ledgerView.writeNote(s.note, s.reducedMotion);
       ledgerView.announce(s.note);
     },
   };
+  // Three knocks and a creak play before the hint is written; the Audio engine (7.10) plugs in here.
+  const playKnocksAndCreak = (): void => {};
+  const idle = createIdleTimer({
+    onIdle: () => {
+      playKnocksAndCreak();
+      game?.showHint();
+    },
+    setTimer: (cb, ms) => window.setTimeout(cb, ms),
+    clearTimer: (h) => window.clearTimeout(h as number),
+  });
 
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   // Debug entry: ?level=&solved=&flash=. The flash flag is read for the Lightning part (a later task).
@@ -87,6 +105,7 @@ if (app) {
             // No menu: move on by itself. On the last Level advance() declines and the Hotel stays solved.
             window.setTimeout(() => {
               const next = game?.advance();
+              idle.reset();
               if (next && !next.ok && next.reason !== 'last-level') {
                 const failure = next as { fieldPath: string; reason: string };
                 noteLine.textContent = levelStampText(failure.fieldPath, failure.reason);
@@ -105,5 +124,6 @@ if (app) {
     // The first render ran before `game` existed, so draw the Ledger again with the cell text.
     ledgerView.render(game.getSnapshot());
     ledgerView.focus();
+    idle.reset();
   }
 }

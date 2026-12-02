@@ -10,6 +10,7 @@ import { checkObjectives, type ObjectiveReport } from '../level/objectives';
 import type { LevelFailure, LevelSchema } from '../level/schema';
 import { loadLevelFromJson } from '../level/validate';
 import { deriveSceneState, type SceneState } from '../scene/deriveSceneState';
+import { selectNote } from '../auditor/selectNote';
 
 /** The Cell selected when a Level starts. */
 export const START_SELECTION: CellAddress = 'B2';
@@ -53,6 +54,8 @@ export type GameState = {
    * game stays on its solved state, there is no ending) or a failure naming the invalid field.
    */
   advance(): AdvanceResult;
+  /** Write the Level's idle hint as the current note (after 20 s with no edit). */
+  showHint(): void;
 };
 
 export type AdvanceResult = { ok: true } | { ok: false; reason: 'last-level' } | LevelFailure;
@@ -141,6 +144,16 @@ export function createGameState(
       if (text === '') cellTexts.delete(address);
       else cellTexts.set(address, text);
       snapshot = build();
+      note = selectNote({
+        event: 'edit',
+        notes: level.notes,
+        address,
+        text,
+        value: snapshot.result.values.get(address) ?? 0,
+        diagnostics: snapshot.result.diagnostics,
+        solved: snapshot.objectives.allMet,
+      });
+      snapshot = { ...snapshot, note };
       notify();
       if (snapshot.objectives.allMet && !solvedFired) {
         solvedFired = true;
@@ -162,6 +175,11 @@ export function createGameState(
       solvedFired = snapshot.objectives.allMet;
       notify();
       return { ok: true };
+    },
+    showHint() {
+      note = selectNote({ event: 'hint', notes: level.notes });
+      snapshot = { ...snapshot, note };
+      notify();
     },
     select(address) {
       if (!inGrid(level, address) || address === selection) return;

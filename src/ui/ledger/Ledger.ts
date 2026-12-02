@@ -28,6 +28,8 @@ export type Ledger = {
   /** Margin area for the Night Auditor's notes. */
   readonly margin: HTMLElement;
   render(snapshot: Snapshot): void;
+  /** Write a Night Auditor note in the margin: red ink stroke animation (at most 1.5 s), or none when reduced. */
+  writeNote(text: string, reducedMotion: boolean): void;
   /** Announce text (the Night Auditor's full note) through the polite Live_Region. */
   announce(text: string): void;
   focus(): void;
@@ -61,9 +63,12 @@ const LEDGER_CSS = `
 .c13-stamp-note b { font: 700 11px "JetBrains Mono", monospace; letter-spacing: 0.08em; border: 2px double #8c1c13;
   padding: 0 4px; margin-right: 6px; }
 .c13-margin { margin-top: 6px; font: 400 22px "Caveat", cursive; color: #8c1c13; }
+.c13-margin .c13-ink { display: block; }
+.c13-margin .c13-ink.c13-write { animation: c13-write 1.2s steps(24, end) both; }
+@keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .c13-cell.c13-flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .c13-cell.c13-flash { animation: none; } .c13-margin .c13-ink.c13-write { animation: none; } }
 `;
 
 export function createLedger(deps: LedgerDeps): Ledger {
@@ -236,6 +241,13 @@ export function createLedger(deps: LedgerDeps): Ledger {
       }
       lastTexts = texts;
       lastLevelId = next.level.id;
+    },
+    writeNote(text, reducedMotion) {
+      const ink = document.createElement('span');
+      ink.className = reducedMotion ? 'c13-ink' : 'c13-ink c13-write';
+      ink.textContent = text;
+      margin.style.color = '';
+      margin.replaceChildren(ink);
     },
     announce: (text) => live.announce(text),
     focus: () => gridEl.focus(),

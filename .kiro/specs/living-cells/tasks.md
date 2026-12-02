@@ -293,7 +293,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 13.3, 13.6, 13.10, 16.13_
 
-  - [~] 7.9 Night Auditor
+  - [x] 7.9 Night Auditor
     - Implement `src/auditor/selectNote.ts` and `src/auditor/rules.ts` (global rules: Easter egg first, invalid input, cycle; then the Level's `notes`). Every note ends with the next thing to try. Ledger margin shows red-ink handwriting with a stroke animation of at most 1.5 s and the full text goes to the Live_Region. Idle timer: after 20 s with no edit, play three knocks and a creak, then write the hint. First note visible at load.
     - Write `tests/unit/auditor/selectNote.test.ts`: rule order, every note ends with a next step, the exact text "We do not say that number here." for 13.
     - Commit.
