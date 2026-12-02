@@ -246,7 +246,7 @@ Rules that apply to every sub-task below (not repeated in each one):
   - Ensure all tests pass, ask the user if questions arise. Show the user the first-room screenshots.
 
 - [ ] 7. Ledger, Levels 1 and 2, Auditor, sound and atmosphere
-  - [~] 7.1 Layout root, letterbox and blur bands
+  - [x] 7.1 Layout root, letterbox and blur bands
     - Implement `src/ui/layout/Layout.ts`: 16:9 container with Ledger left 30% and Hotel right 70%, uniform `transform: scale` to fit, centred, letterbox bars, usable at 1280 by 720, no modals. Add top and bottom CSS blur-band overlays with `backdrop-filter` and gradient mask.
     - Commit.
     - _Requirements: 7.1, 7.2, 7.4, 7.7, 16.2_

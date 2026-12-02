@@ -8,6 +8,7 @@ import { loadLevelFromJson } from '../level/validate';
 import { checkObjectives } from '../level/objectives';
 import { deriveSceneState } from '../scene/deriveSceneState';
 import { createHotel } from '../ui/hotel/Hotel';
+import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from '../ui/layout/Layout';
 
 export function startRoomHarness(app: HTMLElement, search: URLSearchParams): void {
   const loaded = loadLevelFromJson(level1Text);
@@ -18,9 +19,15 @@ export function startRoomHarness(app: HTMLElement, search: URLSearchParams): voi
   const level = loaded.level;
   document.body.style.margin = '0';
   document.body.style.background = '#101923';
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const hotel = createHotel(app, width, height);
+  // The Hotel is built at the fixed logical size; Layout scales the whole frame (task 7.1).
+  const layout = createLayout(app);
+  layout.ledgerSlot.style.background = '#e8dcc0';
+  layout.ledgerSlot.style.borderRight = '4px solid #b58a51';
+  layout.ledgerSlot.style.boxSizing = 'border-box';
+  layout.ledgerSlot.style.font = '20px "IM Fell English", serif';
+  layout.ledgerSlot.style.padding = '16px';
+  layout.ledgerSlot.textContent = 'Ledger (placeholder until task 7.4)';
+  const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT);
   hotel.loadLevel(level);
   if (search.get('reduced') === '1') hotel.setReducedMotion(true);
 
@@ -30,5 +37,4 @@ export function startRoomHarness(app: HTMLElement, search: URLSearchParams): voi
   const result = evaluate(cellTexts, level.grid);
   const report = checkObjectives(level, result);
   hotel.update(deriveSceneState(level, result, report, 0, false));
-  window.addEventListener('resize', () => hotel.resize(window.innerWidth, window.innerHeight));
 }
