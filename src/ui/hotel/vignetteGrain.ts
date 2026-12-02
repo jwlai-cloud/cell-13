@@ -6,7 +6,7 @@ export const VignetteGrainShader = {
     tDiffuse: { value: null as unknown },
     time: { value: 0 },
     vignetteStrength: { value: 0.85 },
-    grainStrength: { value: 0.035 },
+    grainStrength: { value: 0.022 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;

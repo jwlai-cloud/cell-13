@@ -74,16 +74,19 @@ export function createBackdropPart(scene: THREE.Object3D): BackdropPart {
     fog: false,
     toneMapped: false,
   });
-  moonMat.color.setRGB(1.5, 1.5, 1.7);
-  const moon = addPlane(9, 9, -6.5, 8.6, HORIZON_Z - 2.5, moonMat);
+  moonMat.color.setRGB(1.2, 1.2, 1.35);
+  const moon = addPlane(3.4, 3.4, -5.2, 3.6, HORIZON_Z - 2.5, moonMat);
   moon.renderOrder = 1;
 
   // Two rows of silhouettes: far (lighter, blue) then near (darker).
   for (const layer of [0, 1] as const) {
     const tex = makeSkylineTexture(layer);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
     textures.push(tex);
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false });
-    const plane = addPlane(88, 22, layer === 0 ? 4 : -3, 9.4 + layer * 0.2, HORIZON_Z - 2 + layer * 1.2, mat);
+    // 3 texture repeats over 120 units keep houses and trees at roughly Hotel scale.
+    const plane = addPlane(120, 8, layer === 0 ? 4 : -3, 3.6 - layer * 0.6, HORIZON_Z - 2 + layer * 1.2, mat);
     plane.renderOrder = 2 + layer;
   }
 

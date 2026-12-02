@@ -129,12 +129,14 @@ export function createHotel(
   camera.lookAt(target);
 
   // Cold, dim base light so unlit Rooms stay near-black. Only the moon light casts shadows.
-  const ambient = new THREE.AmbientLight(0x2a3a55, 0.8);
+  const ambient = new THREE.AmbientLight(0x3a4e72, 1.3);
   scene.add(ambient);
-  const moon = new THREE.DirectionalLight(0x6f8fc0, 0.5);
+  const moon = new THREE.DirectionalLight(0x8aa8d8, 0.9);
   moon.position.set(-6, 14, 10);
   moon.castShadow = true;
   moon.shadow.mapSize.set(1024, 1024);
+  moon.shadow.bias = -0.0008;
+  moon.shadow.normalBias = 0.04; // no striped acne on the facade boxes
   const sc = moon.shadow.camera;
   sc.left = -12;
   sc.right = 12;
@@ -238,7 +240,7 @@ export function createHotel(
       warmLeft = Math.max(0, warmLeft - dt);
       const k = warmLeft === 0 ? 0 : Math.sin((warmLeft / WARM_SECONDS) * Math.PI);
       ambient.color.copy(ambientBase).lerp(ambientWarm, 0.6 * k);
-      ambient.intensity = 0.8 + 1.2 * k;
+      ambient.intensity = 1.3 + 1.2 * k;
     }
     for (const p of roomParts.values()) p.tick(now, eggScale);
     for (const p of guestParts.values()) p.tick(now);

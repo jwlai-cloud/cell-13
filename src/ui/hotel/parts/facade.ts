@@ -32,7 +32,7 @@ export type FacadePart = {
 
 const SLAB = 0.4;
 const DEPTH = 3.0;
-const ROOF_RISE = 1.3;
+const ROOF_RISE = 0.85;
 const LANTERN_BASE = 1.1;
 
 /** Lantern flicker multiplier near 1. Deterministic. */
@@ -57,8 +57,8 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const clap = makeClapboardTexture();
   const shingles = makeShingleTexture();
   textures.push(clap, shingles);
-  const wallMat = track(new THREE.MeshStandardMaterial({ map: clap, color: 0x6a7690, roughness: 0.95 }));
-  const roofMat = track(new THREE.MeshStandardMaterial({ map: shingles, color: 0x8a96b0, roughness: 0.85 }));
+  const wallMat = track(new THREE.MeshStandardMaterial({ map: clap, color: 0xa0b0d0, roughness: 0.95 }));
+  const roofMat = track(new THREE.MeshStandardMaterial({ map: shingles, color: 0xb8c4e0, roughness: 0.85 }));
   const brickMat = track(new THREE.MeshStandardMaterial({ color: 0x3a2424, roughness: 1 }));
   const brassMat = track(
     new THREE.MeshStandardMaterial({ color: PALETTE.brass, emissive: 0x2a1e0e, roughness: 0.6, metalness: 0.3 }),
@@ -108,9 +108,19 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     const y = f === 0 ? -0.05 : f * ROOM_SPACING_Y - (ROOM_SPACING_Y - ROOM_HEIGHT) / 2;
     addBox(width + 0.1, f === 0 ? 0.3 : SLAB, DEPTH, cx, f === floors ? top + SLAB / 2 : y, 0, wallMat, group, true);
   }
+  // Pillars stop just short of the Room side walls so the faces do not z-fight. Outer pillars are full
+  // depth. Inner pillars fill only the back, leaving an open gap at the front where a Corridor can grow
+  // and be seen (a Corridor is 1.0 deep and centred on z = 0).
+  const PILLAR_W = ROOM_SPACING_X - ROOM_WIDTH - 0.04;
+  const INNER_BACK = -0.6;
   for (let c = 0; c <= cols; c++) {
     const x = c * ROOM_SPACING_X - ROOM_SPACING_X / 2;
-    addBox(0.6, top, DEPTH, x, top / 2, 0, wallMat, group, true);
+    if (c === 0 || c === cols) {
+      addBox(PILLAR_W, top, DEPTH, x, top / 2, 0, wallMat, group, true);
+    } else {
+      const d = INNER_BACK + DEPTH / 2;
+      addBox(PILLAR_W, top, d, x, top / 2, -DEPTH / 2 + d / 2, wallMat, group, true);
+    }
   }
 
   // Closed dark windows in the empty slots: a shuttered front with a pane and closed blinds.
@@ -146,7 +156,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   roof.rotation.z = 0.03;
   group.add(roof);
   const eaveZ = DEPTH / 2 + 0.1;
-  const crestZ = 0.5;
+  const crestZ = 0.9;
   const run = eaveZ - crestZ;
   const slopeLen = Math.hypot(run, ROOF_RISE);
   const slopeAngle = Math.atan2(run, ROOF_RISE);
@@ -166,7 +176,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   ];
   for (const [dx, lean] of chimneys) {
     const ch = new THREE.Group();
-    ch.position.set(dx, ROOF_RISE - 0.1, -0.7);
+    ch.position.set(dx, ROOF_RISE - 0.1, -0.5);
     ch.rotation.z = lean;
     roof.add(ch);
     addBox(0.56, 1.3, 0.56, 0, 0.65, 0, brickMat, ch, true);

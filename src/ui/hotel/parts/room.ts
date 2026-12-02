@@ -132,7 +132,7 @@ export function createRoomPart(
       emissiveMap: wallpaper,
       emissive: new THREE.Color(0xffa060),
       emissiveIntensity: 0,
-      color: 0x4a5878,
+      color: 0x7a88a8,
       roughness: 0.95,
       metalness: 0,
     }),
@@ -143,7 +143,7 @@ export function createRoomPart(
       emissiveMap: boards,
       emissive: new THREE.Color(0xffa060),
       emissiveIntensity: 0,
-      color: 0x4a5878,
+      color: 0x7a88a8,
       roughness: 0.8,
       metalness: 0,
     }),
@@ -374,7 +374,7 @@ export function createRoomPart(
       fog: false,
     }),
   );
-  const spillGeo = new THREE.PlaneGeometry(6.2, 5);
+  const spillGeo = new THREE.PlaneGeometry(4.4, 3.6);
   geometries.push(spillGeo);
   const spill = new THREE.Mesh(spillGeo, glowMat);
   spill.position.set(0, 0, hd + 0.2);
@@ -396,10 +396,13 @@ export function createRoomPart(
   eyes.name = `eyes:${roomId}`;
   const eyeGeo = new THREE.SphereGeometry(0.1, 10, 8);
   geometries.push(eyeGeo);
-  const eyeMat = track(new THREE.MeshBasicMaterial({ color: PALETTE.ghostCyan }));
+  const eyeMat = track(new THREE.MeshBasicMaterial({ color: PALETTE.ghostCyan, toneMapped: false }));
+  // HDR-bright so bloom lifts them out of the dark Room. Low and forward so the 40 degree camera sees
+  // them under the ceiling edge, and above the props.
+  eyeMat.color.multiplyScalar(2.2);
   for (const x of [-0.16, 0.16]) {
     const eye = new THREE.Mesh(eyeGeo, eyeMat);
-    eye.position.set(x, -0.1, -hd + t + 0.5);
+    eye.position.set(x, -0.25, 0.45);
     eyes.add(eye);
   }
   group.add(eyes);
@@ -412,7 +415,7 @@ export function createRoomPart(
   let phase = 0;
   for (let i = 0; i < roomId.length; i++) phase += roomId.charCodeAt(i) * (i + 1);
 
-  const coldTint = new THREE.Color(0x4a5878);
+  const coldTint = new THREE.Color(0x7a88a8);
   const warmTint = new THREE.Color(0xe8d8d0);
   const tint = new THREE.Color();
   const apply = (factor: number): void => {

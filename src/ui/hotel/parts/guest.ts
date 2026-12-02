@@ -193,8 +193,10 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
       addMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 20), traitMat, g, 0, 1.24, 0); // brim
       addMesh(new THREE.CylinderGeometry(0.17, 0.2, 0.28, 16), traitMat, g, 0, 1.38, 0); // crown
     } else if (trait === 'suitcase') {
-      addMesh(new THREE.BoxGeometry(0.34, 0.26, 0.12), traitMat, g, 0.4, 0.2, 0.18); // case
-      addMesh(new THREE.BoxGeometry(0.14, 0.04, 0.04), darkMat, g, 0.4, 0.37, 0.18); // handle
+      // Held out front at the side, big enough to read above the Room's front edge and door plate.
+      addMesh(new THREE.BoxGeometry(0.46, 0.34, 0.14), traitMat, g, -0.46, 0.42, 0.3); // case
+      addMesh(new THREE.BoxGeometry(0.18, 0.05, 0.05), darkMat, g, -0.46, 0.63, 0.3); // handle
+      addMesh(new THREE.BoxGeometry(0.47, 0.04, 0.15), darkMat, g, -0.46, 0.42, 0.3); // strap
     } else {
       const ring = new THREE.TorusGeometry(0.075, 0.012, 8, 20);
       addMesh(ring, traitMat, g, 0.09, 1.04, 0.255); // ring around the right eye
@@ -236,6 +238,7 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
 
   // Walk state. `placed` is the floor position the Guest currently stands at (or walks toward).
   const FLOOR_OFFSET = ROOM_HEIGHT / 2 - 0.05;
+  const GUEST_FORWARD_Z = 0.55;
   let placedRoom: THREE.Vector3 | null = null;
   let wasVisible = false;
   let walk: { from: THREE.Vector3; to: THREE.Vector3; start: number | null } | null = null;
@@ -248,7 +251,9 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
     sheetMat.opacity = GUEST_OPACITY;
     flushSettled();
   };
-  const floorOf = (p: THREE.Vector3): THREE.Vector3 => new THREE.Vector3(p.x, p.y - FLOOR_OFFSET, p.z);
+  // Stand toward the open front so the fixed 40 degree camera sees the whole figure under the ceiling.
+  const floorOf = (p: THREE.Vector3): THREE.Vector3 =>
+    new THREE.Vector3(p.x, p.y - FLOOR_OFFSET, p.z + GUEST_FORWARD_Z);
 
   return {
     update(state: GuestPartState): void {
@@ -266,9 +271,8 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
       wasVisible = state.visible;
       group.visible = state.visible;
       if (!walk) {
-        group.position.copy(target);
         // Stand on the Room floor (the Room centre sits half a room height above it).
-        group.position.y -= FLOOR_OFFSET;
+        group.position.copy(floorOf(target));
       }
       if (state.trait !== currentTrait) buildTrait(state.trait);
     },
