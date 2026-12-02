@@ -227,7 +227,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 10.8, 16.1, 16.2, 16.3, 16.4_
 
-  - [~] 5.3 Room part
+  - [x] 5.3 Room part
     - Implement `src/ui/hotel/parts/room.ts` (`createRoomPart`): box geometry placed from `rooms[].position`, floor label drawn to a `CanvasTexture` with the self-hosted font (no `TextGeometry`), near-black cold unlit state, warm flickering amber light when lit, fog, bloom on windows. Light intensity monotonic in value with 999 at least 3 times 1.
     - Commit.
     - _Requirements: 12.1, 12.2, 12.9, 16.2, 16.3, 16.14_
