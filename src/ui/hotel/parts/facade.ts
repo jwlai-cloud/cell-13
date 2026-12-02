@@ -3,7 +3,9 @@
 // grid slot that has no Room. It is static geometry from the Level's grid bounds: it reads no Cell text
 // and no SceneState. Only boxes and cylinders, canvas textures, and one small lantern light.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PALETTE } from '../palette';
+import { createOutline, toonMaterial } from '../toon';
 import { makeClapboardTexture, makeShingleTexture } from '../textures';
 import { ROOM_DEPTH, ROOM_HEIGHT, ROOM_SPACING_X, ROOM_SPACING_Y, ROOM_WIDTH } from './room';
 
@@ -57,22 +59,17 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const clap = makeClapboardTexture();
   const shingles = makeShingleTexture();
   textures.push(clap, shingles);
-  const wallMat = track(new THREE.MeshStandardMaterial({ map: clap, color: 0xa0b0d0, roughness: 0.95 }));
-  const roofMat = track(new THREE.MeshStandardMaterial({ map: shingles, color: 0xb8c4e0, roughness: 0.85 }));
-  const brickMat = track(new THREE.MeshStandardMaterial({ color: 0x3a2424, roughness: 1 }));
-  const brassMat = track(
-    new THREE.MeshStandardMaterial({ color: PALETTE.trimGold, emissive: 0x2a1e0e, roughness: 0.6, metalness: 0.3 }),
-  );
-  const darkWood = track(new THREE.MeshStandardMaterial({ color: 0x1c2230, roughness: 0.9 }));
-  const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x07101c, emissive: 0x0a1626, roughness: 0.3 }));
-  const lanternMat = track(
-    new THREE.MeshStandardMaterial({
-      color: 0x3a2a14,
-      emissive: new THREE.Color(PALETTE.litOrange),
-      emissiveIntensity: 1.6,
-      roughness: 0.6,
-    }),
-  );
+  const wallMat = track(toonMaterial(0xe9b6f0, { map: clap }));
+  const roofMat = track(toonMaterial(PALETTE.candyPink, { map: shingles }));
+  const brickMat = track(toonMaterial(0xe0705a));
+  const brassMat = track(toonMaterial(PALETTE.trimGold, { emissive: 0x2a1e0e }));
+  const darkWood = track(toonMaterial(0x7a52a8));
+  const glassMat = track(toonMaterial(0x3b3f9a, { emissive: 0x1a2060 }));
+  const lanternMat = track(toonMaterial(0xffd9a0, { emissive: PALETTE.litOrange, emissiveIntensity: 1.6 }));
+
+  /** Rounded corners (world units) and outline thickness for a solid shell piece. */
+  type Style = { round?: number; outline?: number };
+  const SHELL: Style = { round: 0.08, outline: 0.035 };
 
   const addBox = (
     w: number,
@@ -84,14 +81,17 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     mat: THREE.Material,
     parent: THREE.Object3D = group,
     cast = false,
+    style: Style = {},
   ): THREE.Mesh => {
-    const g = new THREE.BoxGeometry(w, h, d);
+    const radius = Math.min(style.round ?? 0, Math.min(w, h, d) / 2 - 0.001);
+    const g = radius > 0 ? new RoundedBoxGeometry(w, h, d, 2, radius) : new THREE.BoxGeometry(w, h, d);
     geometries.push(g);
     const m = new THREE.Mesh(g, mat);
     m.position.set(x, y, z);
     m.castShadow = cast;
     m.receiveShadow = true;
     parent.add(m);
+    if (style.outline) createOutline(m, style.outline);
     return m;
   };
 
@@ -103,10 +103,10 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const roofBase = top + SLAB;
 
   // Back wall, floor slabs and pillars between the Room columns.
-  addBox(width, top + SLAB, 0.2, cx, (top + SLAB) / 2 - 0.1, -ROOM_DEPTH / 2 - 0.1, wallMat);
+  addBox(width, top + SLAB, 0.2, cx, (top + SLAB) / 2 - 0.1, -ROOM_DEPTH / 2 - 0.1, wallMat, group, false, SHELL);
   for (let f = 0; f <= floors; f++) {
     const y = f === 0 ? -0.05 : f * ROOM_SPACING_Y - (ROOM_SPACING_Y - ROOM_HEIGHT) / 2;
-    addBox(width + 0.1, f === 0 ? 0.3 : SLAB, DEPTH, cx, f === floors ? top + SLAB / 2 : y, 0, wallMat, group, true);
+    addBox(width + 0.1, f === 0 ? 0.3 : SLAB, DEPTH, cx, f === floors ? top + SLAB / 2 : y, 0, wallMat, group, true, SHELL);
   }
   // Pillars stop just short of the Room side walls so the faces do not z-fight. Outer pillars are full
   // depth. Inner pillars fill only the back, leaving an open gap at the front where a Corridor can grow
@@ -116,10 +116,10 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   for (let c = 0; c <= cols; c++) {
     const x = c * ROOM_SPACING_X - ROOM_SPACING_X / 2;
     if (c === 0 || c === cols) {
-      addBox(PILLAR_W, top, DEPTH, x, top / 2, 0, wallMat, group, true);
+      addBox(PILLAR_W, top, DEPTH, x, top / 2, 0, wallMat, group, true, SHELL);
     } else {
       const d = INNER_BACK + DEPTH / 2;
-      addBox(PILLAR_W, top, d, x, top / 2, -DEPTH / 2 + d / 2, wallMat, group, true);
+      addBox(PILLAR_W, top, d, x, top / 2, -DEPTH / 2 + d / 2, wallMat, group, true, SHELL);
     }
   }
 
@@ -131,7 +131,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
       const x = c * ROOM_SPACING_X;
       const y = f * ROOM_SPACING_Y + ROOM_HEIGHT / 2;
       const zf = ROOM_DEPTH / 2;
-      addBox(ROOM_WIDTH, ROOM_HEIGHT, 0.14, x, y, zf, wallMat);
+      addBox(ROOM_WIDTH, ROOM_HEIGHT, 0.14, x, y, zf, wallMat, group, false, SHELL);
       const pane = new THREE.PlaneGeometry(1.0, 1.25);
       geometries.push(pane);
       const glass = new THREE.Mesh(pane, glassMat);
@@ -161,12 +161,12 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const slopeLen = Math.hypot(run, ROOF_RISE);
   const slopeAngle = Math.atan2(run, ROOF_RISE);
   const roofW = width + 0.5;
-  addBox(roofW - 0.4, ROOF_RISE, DEPTH - 0.2, 0, ROOF_RISE / 2, 0, wallMat, roof); // core, fills the sides
-  const front = addBox(roofW, slopeLen, 0.14, 0, ROOF_RISE / 2, (eaveZ + crestZ) / 2, roofMat, roof, true);
+  addBox(roofW - 0.4, ROOF_RISE, DEPTH - 0.2, 0, ROOF_RISE / 2, 0, wallMat, roof, false, SHELL); // core, fills the sides
+  const front = addBox(roofW, slopeLen, 0.14, 0, ROOF_RISE / 2, (eaveZ + crestZ) / 2, roofMat, roof, true, SHELL);
   front.rotation.x = -slopeAngle;
-  const back = addBox(roofW, slopeLen, 0.14, 0, ROOF_RISE / 2, -(eaveZ + crestZ) / 2, roofMat, roof, true);
+  const back = addBox(roofW, slopeLen, 0.14, 0, ROOF_RISE / 2, -(eaveZ + crestZ) / 2, roofMat, roof, true, SHELL);
   back.rotation.x = slopeAngle;
-  addBox(roofW - 0.2, 0.14, crestZ * 2 + 0.1, 0, ROOF_RISE, 0, roofMat, roof, true); // flat top
+  addBox(roofW - 0.2, 0.14, crestZ * 2 + 0.1, 0, ROOF_RISE, 0, roofMat, roof, true, SHELL); // flat top
   addBox(roofW + 0.1, 0.08, 0.1, 0, 0.02, eaveZ + 0.05, brassMat, roof); // eave trim
 
   // Chimneys, one leaning a little.
@@ -179,8 +179,8 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     ch.position.set(dx, ROOF_RISE - 0.1, -0.5);
     ch.rotation.z = lean;
     roof.add(ch);
-    addBox(0.56, 1.3, 0.56, 0, 0.65, 0, brickMat, ch, true);
-    addBox(0.7, 0.12, 0.7, 0, 1.36, 0, darkWood, ch, true);
+    addBox(0.56, 1.3, 0.56, 0, 0.65, 0, brickMat, ch, true, SHELL);
+    addBox(0.7, 0.12, 0.7, 0, 1.36, 0, darkWood, ch, true, SHELL);
   }
 
   // Dormers on the front slope, one per column, each with a small gabled roof and a dark window.
@@ -193,7 +193,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     d.position.set(dx, sy, sz);
     d.rotation.z = c % 2 === 0 ? 0.04 : -0.03;
     roof.add(d);
-    addBox(0.8, 0.62, 0.5, 0, 0.25, -0.05, wallMat, d, true);
+    addBox(0.8, 0.62, 0.5, 0, 0.25, -0.05, wallMat, d, true, { round: 0.06, outline: 0.025 });
     const pane = new THREE.PlaneGeometry(0.42, 0.4);
     geometries.push(pane);
     const glass = new THREE.Mesh(pane, glassMat);
@@ -202,7 +202,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     addBox(0.5, 0.05, 0.04, 0, 0.27, 0.22, brassMat, d);
     addBox(0.05, 0.48, 0.04, 0, 0.27, 0.22, brassMat, d);
     for (const s of [-1, 1]) {
-      const r = addBox(0.62, 0.05, 0.62, s * 0.2, 0.68, -0.05, roofMat, d, true);
+      const r = addBox(0.62, 0.05, 0.62, s * 0.2, 0.68, -0.05, roofMat, d, true, { outline: 0.02 });
       r.rotation.z = -s * 0.7;
     }
     addBox(0.82, 0.05, 0.56, 0, 0.55, -0.05, darkWood, d);
@@ -220,7 +220,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const lantern = new THREE.Group();
   lantern.position.set(lx + 0.3, LANTERN_BASE + 0.3, lz);
   group.add(lantern);
-  addBox(0.26, 0.34, 0.26, 0, 0, 0, lanternMat, lantern);
+  addBox(0.26, 0.34, 0.26, 0, 0, 0, lanternMat, lantern, false, { round: 0.05, outline: 0.02 });
   const capGeo = new THREE.CylinderGeometry(0.02, 0.22, 0.16, 4);
   geometries.push(capGeo);
   const cap = new THREE.Mesh(capGeo, darkWood);

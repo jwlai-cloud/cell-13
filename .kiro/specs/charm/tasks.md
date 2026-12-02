@@ -88,7 +88,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.8, 9.9, 9.10, 9.11, 9.12, 9.13_
 
-- [ ] 8. Toon materials and outlines
+- [x] 8. Toon materials and outlines
   - Create `src/ui/hotel/toon.ts`: shared 4-step `DataTexture` gradient (`NearestFilter`), `toonMaterial(color, opts)`, `createOutline(mesh, thickness)` as a `BackSide` child in the Outline colour.
   - Switch the building shell, trim and facade parts to `MeshToonMaterial` with rounded shapes and an Outline. Keep at most one shadow-casting light.
   - Tests: `tests/unit/ui/hotel/toon.test.ts` (gradient texture, outline child with `BackSide`, material type).
