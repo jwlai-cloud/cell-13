@@ -13,6 +13,7 @@ import { createAudioEngine, type AudioContextLike } from './audio/engine';
 import { createGameState, levelStampText, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { createHotel } from './ui/hotel/Hotel';
 import { createLedger } from './ui/ledger/Ledger';
+import { createControls, initialReducedMotion } from './ui/ledger/controls';
 import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from './ui/layout/Layout';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -78,23 +79,17 @@ if (app) {
     window.addEventListener('pointerdown', resume);
     window.addEventListener('keydown', resume);
   }
-  // Mute button: a real button reachable with Tab.
-  const muteButton = document.createElement('button');
-  muteButton.type = 'button';
-  muteButton.textContent = 'Mute';
-  muteButton.setAttribute('aria-pressed', 'false');
-  muteButton.setAttribute('aria-label', 'Mute sound');
-  muteButton.style.cssText =
-    'align-self:flex-start;font:14px "JetBrains Mono", monospace;padding:4px 10px;background:#f1e8d0;' +
-    'color:#2a2118;border:2px solid #2a2118;cursor:pointer;';
-  muteButton.addEventListener('click', () => {
-    const next = !(game?.getSnapshot().muted ?? false);
-    game?.setMuted(next);
-    muteButton.textContent = next ? 'Unmute' : 'Mute';
-    muteButton.setAttribute('aria-pressed', String(next));
-    muteButton.setAttribute('aria-label', next ? 'Unmute sound' : 'Mute sound');
+  // Controls: Mute button and Reduced motion switch, real buttons reachable with Tab.
+  // Reduced motion starts from the system setting.
+  const reducedMotion = initialReducedMotion(window.matchMedia?.bind(window));
+  const controls = createControls({
+    initialMuted: false,
+    initialReducedMotion: reducedMotion,
+    onMuteChange: (muted) => game?.setMuted(muted),
+    onReducedMotionChange: (on) => game?.setReducedMotion(on),
   });
-  ledgerPanel.appendChild(muteButton);
+  controls.element.style.alignSelf = 'flex-start';
+  ledgerPanel.appendChild(controls.element);
   /** Pause before the next Level appears, so the warm glow and the chord are seen and heard. */
   const ADVANCE_DELAY_MS = 1800;
   // Night Auditor: write each new note in the margin and announce its full text.
@@ -118,7 +113,6 @@ if (app) {
     clearTimer: (h) => window.clearTimeout(h as number),
   });
 
-  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const created = createGameState(
     [level1Text, level2Text],
     { ledger, hotel: hotelRenderer, audio, auditor },

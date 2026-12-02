@@ -26,7 +26,7 @@ export type Hotel = {
   /** Receive a new SceneState. Parts diff against it as they are added. */
   update(state: SceneState): void;
   setReducedMotion(on: boolean): void;
-  /** Warm the whole Hotel briefly (Level solved). Held steady under reduced motion. */
+  /** Warm the whole Hotel briefly (Level solved). Skipped under reduced motion. */
   warm(): void;
   /** Run `cb` once no Guest is walking (at once if none is). Level completion waits for arrival. */
   whenGuestsSettled(cb: () => void): void;
@@ -158,7 +158,7 @@ export function createHotel(
     }
     if (warmLeft > 0) {
       warmLeft = Math.max(0, warmLeft - dt);
-      const k = warmLeft === 0 ? 0 : reducedMotion ? 0.5 : Math.sin((warmLeft / WARM_SECONDS) * Math.PI);
+      const k = warmLeft === 0 ? 0 : Math.sin((warmLeft / WARM_SECONDS) * Math.PI);
       ambient.color.copy(ambientBase).lerp(ambientWarm, 0.6 * k);
       ambient.intensity = 0.8 + 1.2 * k;
     }
@@ -252,6 +252,8 @@ export function createHotel(
       signPart?.setReducedMotion(on);
     },
     warm(): void {
+      // Reduced motion skips the level-warm transition.
+      if (reducedMotion) return;
       warmLeft = WARM_SECONDS;
     },
     whenGuestsSettled(cb: () => void): void {

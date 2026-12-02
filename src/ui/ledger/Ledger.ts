@@ -68,7 +68,6 @@ const LEDGER_CSS = `
 @keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .c13-cell.c13-flash { animation: none; } .c13-margin .c13-ink.c13-write { animation: none; } }
 `;
 
 export function createLedger(deps: LedgerDeps): Ledger {

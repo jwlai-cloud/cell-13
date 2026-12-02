@@ -321,7 +321,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 12.10, 12.11, 14.9, 16.9_
 
-  - [~] 7.14 Reduced motion and controls
+  - [x] 7.14 Reduced motion and controls
     - Add the reduced-motion switch and Mute_Button (real keyboard-reachable controls with accessible names). Read `prefers-reduced-motion` at load. When on: disable bobbing, flicker (Sign and Easter egg), grain animation, Lightning, Eyes blinking and Trail (Eyes shown steadily); show Corridor change and Guest arrival without overshoot, dust or walking; show Auditor notes without the stroke animation (text still announced); skip the level-warm transition.
     - Add unit tests for the initial state from `matchMedia` and for the switch.
     - Commit.
