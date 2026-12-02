@@ -18,7 +18,7 @@ import { createFacadePart, type FacadePart } from './parts/facade';
 import { createBackdropPart, MOON_POSITION } from './parts/backdrop';
 import { createSignPart, type SignPart } from './parts/sign';
 import { createRoofPart, type RoofPart } from './parts/roof';
-import { createGuestPart, type GuestPart } from './parts/guest';
+import { createGuestPart, GLIDE_MAX_SECONDS, type GuestPart } from './parts/guest';
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
 import { createLightningPart, type LightningPart } from './parts/lightning';
 import { createParticlePool, type ParticlePool } from './parts/particles';
@@ -214,6 +214,7 @@ export function createHotel(
   let guestParts = new Map<string, GuestPart>();
   // One Corridor part per SceneState.corridors[] entry, keyed "from->to".
   let corridorParts = new Map<string, CorridorPart>();
+  const guestRoomIds = new Map<string, string>();
   // The roof Sign: one per loaded Level, flickering from load.
   let signPart: SignPart | null = null;
   // The shooting star and warm brightening come every 20 to 40 s. One per Hotel, never under reduced motion.
@@ -245,6 +246,7 @@ export function createHotel(
     roomParts = new Map();
     guestParts = new Map();
     corridorParts = new Map();
+    guestRoomIds.clear();
     roomPositions = new Map();
     slotPositions.clear();
     prevScene = null;
@@ -401,7 +403,17 @@ export function createHotel(
         const part = guestParts.get(g.guestId);
         const pos = roomPositions.get(g.roomId);
         if (!part || !pos) continue;
-        // Every Guest is always shown: drowsy in an unlit Room, awake (already standing there) once lit.
+        // A Guest that changes Room glides along the Ribbon between the two Rooms (either direction).
+        const prevRoom = guestRoomIds.get(g.guestId);
+        if (prevRoom !== undefined && prevRoom !== g.roomId && !reducedMotion) {
+          const ribbon = corridorParts.get(`${prevRoom}->${g.roomId}`) ?? corridorParts.get(`${g.roomId}->${prevRoom}`);
+          if (ribbon) {
+            const reverse = !corridorParts.has(`${prevRoom}->${g.roomId}`);
+            const path = reverse ? new THREE.CatmullRomCurve3(ribbon.curve.getPoints(8).reverse()) : ribbon.curve;
+            part.moveAlong(path, GLIDE_MAX_SECONDS);
+          }
+        }
+        guestRoomIds.set(g.guestId, g.roomId);        // Every Guest is always shown: drowsy in an unlit Room, awake (already standing there) once lit.
         part.update({
           visible: true,
           lit: lit.get(g.roomId) === true,

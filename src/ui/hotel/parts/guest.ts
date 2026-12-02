@@ -32,6 +32,13 @@ export type GuestPart = {
   cheer(): void;
   /** A squash and a side-to-side shake (invalid input). Starts on the next tick. No-op under reduced motion. */
   shrug(): void;
+  /**
+   * Glide along a Ribbon curve (Room-edge path, lifted by RIBBON_LIFT) to the next Room. Call just before
+   * `update` moves the Guest. Lasts at most GLIDE_MAX_SECONDS, ends with `settle`. No-op under reduced motion.
+   */
+  moveAlong(curve: THREE.Curve<THREE.Vector3>, seconds: number): void;
+  /** A short squash when the Guest arrives. No-op under reduced motion. */
+  settle(): void;
   /** Advance the bobbing and blinking. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
@@ -82,6 +89,12 @@ export function pupilOffset(dx: number, dy: number): { x: number; y: number } {
   return { x: (dx / len) * k, y: (dy / len) * k };
 }
 
+/** Longest Glide along a Ribbon, and the length of the arrival squash. Seconds. */
+export const GLIDE_MAX_SECONDS = 1.5;
+export const SETTLE_SECONDS = 0.3;
+/** Height the Ribbon curve sits above the Guest's floor line (same value as RIBBON_LIFT in corridor.ts). */
+const GLIDE_LIFT = 0.3;
+
 /** Walk along the Corridor, then drift through the destination wall. Seconds. */
 export const WALK_SECONDS = 1.2;
 export const DRIFT_SECONDS = 0.6;
@@ -124,6 +137,12 @@ export function trailOpacity(age: number): number {
 /** Vertical bob offset at a time. Deterministic. */
 export function bobOffset(timeSec: number, phase: number): number {
   return BOB_AMPLITUDE * Math.sin(timeSec * BOB_SPEED + phase);
+}
+
+/** Smooth start and stop for the Glide. */
+function easeInOut(t: number): number {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
 }
 
 export type GuestPartOptions = {
@@ -340,7 +359,16 @@ export function createGuestPart(
   };
   const endWalk = (): void => {
     walk = null;
-    flushSettled();
+    if (!glide) flushSettled();
+  };
+  // Glide along a Ribbon: the path runs from the old Room floor through the Ribbon to the new Room floor.
+  let pendingGlide: { curve: THREE.Curve<THREE.Vector3>; seconds: number } | null = null;
+  let glide: { path: THREE.CatmullRomCurve3; seconds: number; start: number | null } | null = null;
+  let settleAnim: { start: number | null } | null = null;
+  const endGlide = (animate: boolean): void => {
+    glide = null;
+    if (animate && !reducedMotion) settleAnim = { start: null };
+    if (!walk) flushSettled();
   };
   // Stand toward the open front so the fixed 40 degree camera sees the whole figure under the ceiling.
   const floorOf = (p: THREE.Vector3): THREE.Vector3 =>
@@ -350,18 +378,31 @@ export function createGuestPart(
     update(state: GuestPartState): void {
       const target = state.position;
       const moved = placedRoom !== null && !placedRoom.equals(target);
-      if (moved && wasVisible && state.visible && !reducedMotion) {
+      if (moved && pendingGlide && wasVisible && state.visible && !reducedMotion) {
+        const startPoint = walk || glide ? group.position.clone() : floorOf(placedRoom!);
+        const pts: THREE.Vector3[] = [startPoint];
+        for (const p of pendingGlide.curve.getPoints(8)) pts.push(new THREE.Vector3(p.x, p.y - GLIDE_LIFT, p.z));
+        pts.push(floorOf(target));
+        glide = {
+          path: new THREE.CatmullRomCurve3(pts),
+          seconds: Math.min(GLIDE_MAX_SECONDS, Math.max(0.1, pendingGlide.seconds)),
+          start: null,
+        };
+        walk = null;
+      } else if (moved && wasVisible && state.visible && !reducedMotion) {
         // Walk from where the Guest stands now (mid-walk moves restart from the current spot).
         const from = walk ? group.position.clone() : floorOf(placedRoom!);
         walk = { from, to: floorOf(target), start: null };
       } else if (moved) {
         // Reduced motion or not on screen: show the end state at once.
         if (walk) endWalk();
+        if (glide) endGlide(false);
       }
+      pendingGlide = null;
       placedRoom = target.clone();
       wasVisible = state.visible;
       group.visible = state.visible;
-      if (!walk) {
+      if (!walk && !glide) {
         // Stand on the Room floor (the Room centre sits half a room height above it).
         group.position.copy(floorOf(target));
       }
@@ -377,11 +418,18 @@ export function createGuestPart(
       applyEyes(1);
     },
     isWalking(): boolean {
-      return walk !== null;
+      return walk !== null || glide !== null;
     },
     whenSettled(cb: () => void): void {
-      if (walk === null) cb();
+      if (walk === null && glide === null) cb();
       else settledCallbacks.push(cb);
+    },
+    moveAlong(curve: THREE.Curve<THREE.Vector3>, seconds: number): void {
+      if (reducedMotion) return;
+      pendingGlide = { curve, seconds };
+    },
+    settle(): void {
+      if (!reducedMotion) settleAnim = { start: null };
     },
     cheer(): void {
       if (!reducedMotion) cheerAnim = { start: null };
@@ -433,6 +481,32 @@ export function createGuestPart(
         nextBlinkAt = null;
       }
       applyEyes(blink);
+      if (glide) {
+        if (glide.start === null) glide.start = timeSec;
+        const k = (timeSec - glide.start) / glide.seconds;
+        if (k >= 1) {
+          const end = glide.path.getPoint(1);
+          group.position.copy(end);
+          body.scale.set(1, 1, 1);
+          endGlide(true);
+        } else {
+          const p = glide.path.getPoint(easeInOut(k));
+          group.position.copy(p);
+          const sq = squashStretch(0.35 * Math.sin(Math.PI * k));
+          body.scale.set(sq.sx, sq.sy, sq.sx);
+        }
+      }
+      if (settleAnim) {
+        if (settleAnim.start === null) settleAnim.start = timeSec;
+        const k = (timeSec - settleAnim.start) / SETTLE_SECONDS;
+        if (k >= 1) {
+          settleAnim = null;
+          body.scale.set(1, 1, 1);
+        } else {
+          const sq = squashStretch(-0.3 * Math.sin(Math.PI * k));
+          body.scale.set(sq.sx, sq.sy, sq.sx);
+        }
+      }
       if (walk) {
         if (walk.start === null) walk.start = timeSec;
         const elapsed = timeSec - walk.start;
@@ -461,9 +535,15 @@ export function createGuestPart(
         body.position.y = 0;
         cheerAnim = null;
         shrugAnim = null;
+        settleAnim = null;
+        pendingGlide = null;
         resetPose();
         applyEyes(1);
         for (const t of trail) t.mesh.visible = false;
+        if (glide && placedRoom) {
+          group.position.copy(floorOf(placedRoom));
+          endGlide(false);
+        }
         if (walk && placedRoom) {
           group.position.copy(placedRoom);
           group.position.y -= FLOOR_OFFSET;

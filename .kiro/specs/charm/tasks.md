@@ -148,7 +148,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.6, 13.7, 13.8_
 
-- [ ] 16. Ribbon and glide
+- [x] 16. Ribbon and glide
   - Rework `parts/corridor.ts` into the Ribbon: a `CatmullRomCurve3` between Room edges with a gentle arc, a tube with a 0.6 s `drawRange` grow, cyan emissive material, chevron sprites pointing at the target and a tip sparkle. Keep `grow` and `remove` and the one-per-dependency-edge rule.
   - Add `moveAlong(curve, seconds)` and `squashStretch` to the Guest: Glide at most 1.5 s along the same curve; `settle` at the end. Under reduced motion show the finished Ribbon and the Guest in place.
   - Re-run Property 12 (Ribbon exists exactly for each Room-to-Room edge).
