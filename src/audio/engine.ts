@@ -3,6 +3,8 @@
 // (and a result identity to detect a new evaluation), never raw cell text.
 import type { SceneState } from '../scene/deriveSceneState';
 import { valueToFrequency } from './pitch';
+import { createMusicScheduler, type MusicScheduler } from './music';
+import { MUSIC_BUS_GAIN } from './score';
 
 /** The slice of WebAudio the engine uses. The browser's AudioContext satisfies it; tests pass a fake. */
 export type ParamLike = {
@@ -39,7 +41,9 @@ export type AudioEngine = {
   start(): Promise<boolean>;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
-  /** React to a new snapshot: a thud on each new evaluation, a chime when a room lights or its value changes. */
+  setMusicEnabled(on: boolean): void;
+  isMusicEnabled(): boolean;
+  /** React to a new snapshot: lit values go to the music layers, a chime plays when a room lights or its value changes. */
   update(input: EngineInput): void;
   playChord(): void;
   playKnocksAndCreak(): void;
@@ -58,12 +62,20 @@ export const CHORD_HZ: readonly number[] = [220, 261.63, 329.63, 440];
 /** Seconds between the three knocks, and the creak that follows them. */
 export const KNOCK_GAP_S = 0.35;
 
-export function createAudioEngine(createContext: () => AudioContextLike): AudioEngine {
+/** Timer functions for the music look-ahead. Without them the engine plays no music. */
+export type EngineTimers = {
+  setInterval: (cb: () => void, ms: number) => unknown;
+  clearInterval: (handle: unknown) => void;
+};
+
+export function createAudioEngine(createContext: () => AudioContextLike, timers?: EngineTimers): AudioEngine {
   // The context is created lazily on the first gesture, so nothing exists or sounds before then.
   let ctx: AudioContextLike | null = null;
   let master: GainLike | null = null;
+  let music: MusicScheduler | null = null;
+  let musicEnabled = true;
+  let litValues: number[] = [];
   let muted = false;
-  let lastEvaluation: unknown = undefined;
   const chimed = new Map<string, number>();
 
   /** A short enveloped tone: ramps up quickly, decays to silence, then stops and disconnects. */
@@ -113,6 +125,22 @@ export function createAudioEngine(createContext: () => AudioContextLike): AudioE
         master = ctx.createGain();
         master.gain.value = muted ? 0 : MASTER_GAIN;
         master.connect(ctx.destination);
+        if (timers) {
+          const c = ctx;
+          const bus = c.createGain();
+          bus.gain.value = MUSIC_BUS_GAIN;
+          bus.connect(master);
+          music = createMusicScheduler({
+            ctx: c,
+            out: bus,
+            now: () => c.currentTime,
+            setTimer: timers.setInterval,
+            clearTimer: timers.clearInterval,
+          });
+          music.setLitValues(litValues);
+          music.setEnabled(musicEnabled);
+          music.start();
+        }
       }
       if (ctx.state === 'running') return true;
       try {
@@ -124,13 +152,17 @@ export function createAudioEngine(createContext: () => AudioContextLike): AudioE
     },
     setMuted,
     isMuted: () => muted,
-    update({ scene, evaluation, muted: wantMuted }) {
+    setMusicEnabled(on) {
+      musicEnabled = on;
+      music?.setEnabled(on);
+    },
+    isMusicEnabled: () => musicEnabled,
+    update({ scene, muted: wantMuted }) {
       setMuted(wantMuted);
       const c = ctx;
       const out = master;
-      const newEvaluation = lastEvaluation !== undefined && evaluation !== lastEvaluation;
-      lastEvaluation = evaluation;
-      if (c && out && newEvaluation) blip(c, out, 'sine', 120, 40, c.currentTime, 0.18, 0.1);
+      litValues = scene.rooms.filter((r) => r.lit).map((r) => r.value);
+      music?.setLitValues(litValues);
       for (const room of scene.rooms) {
         if (!room.lit) {
           chimed.delete(room.roomId);
@@ -158,6 +190,7 @@ export function createAudioEngine(createContext: () => AudioContextLike): AudioE
     },
     dispose() {
       chimed.clear();
+      music?.stop();
       master?.disconnect();
     },
   };

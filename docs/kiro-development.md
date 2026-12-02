@@ -458,3 +458,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: tests/unit/audio/music.test.ts (fake context and timer, helper in musicRig.ts), Property 21 in tests/property/music-no-leaked-nodes.property.test.ts, and the import-boundary test now checks that only engine.ts contains new AudioContext. The scheduler is not wired into engine.ts yet (task 21).
 - Visual check: skipped, because this task changes no visible output.
 - Result: npm test 71 files, 591 tests passed; npx tsc --noEmit and npm run build passed.
+
+### Charm task 21: Music layers and engine wiring (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. `createAudioEngine(createContext, timers?)` now creates a music bus (gain `MUSIC_BUS_GAIN`) into the master gain and starts the music scheduler inside `start()`, so music still begins only on a first click or key press. `update()` forwards the lit Room values to `setLitValues`; the per-room chime stays. The evaluation thud is removed. Added `setMusicEnabled` and `isMusicEnabled`. `src/main.ts` passes `window.setInterval` and `clearInterval`. Without timers (older tests) the engine plays no music, so the test fake needs no changes.
+- Tests: `tests/unit/audio/engine.test.ts` updated (no context or sound before a gesture, music starts on the first `start()` and only once, lit values reach the bass layer, thud gone, dispose clears the timer).
+- Visual check: skipped, because this task changes no visible output.
+- Result: `npm test` 71 files, 593 tests passed; `npx tsc --noEmit` and `npm run build` passed.

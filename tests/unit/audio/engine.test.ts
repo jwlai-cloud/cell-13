@@ -89,6 +89,22 @@ function expectNothingRunningAfter2s(fake: ReturnType<typeof makeFake>): void {
   }
 }
 
+function fakeTimers() {
+  const cbs = new Map<number, () => void>();
+  let next = 1;
+  return {
+    setInterval: (cb: () => void) => {
+      cbs.set(next, cb);
+      return next++;
+    },
+    clearInterval: (h: unknown) => {
+      cbs.delete(h as number);
+    },
+    fire: () => cbs.forEach((cb) => cb()),
+    active: () => cbs.size,
+  };
+}
+
 const lit = (value: number) => scene([{ roomId: 'a', lit: true, value }]);
 const MASTER_CAP = 0.5;
 
@@ -131,7 +147,7 @@ describe('audio engine', () => {
     expect(chimes).toHaveLength(1);
     const count = fake.oscillators.length;
     engine.update({ scene: lit(7), evaluation: {}, muted: false });
-    expect(fake.oscillators.length).toBe(count + 1); // only the thud for the new evaluation
+    expect(fake.oscillators.length).toBe(count); // an unchanged value does not chime again
     engine.update({ scene: lit(900), evaluation: {}, muted: false });
     expect(fake.oscillators.some((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]?.[0] === valueToFrequency(900))).toBe(true);
     expectNothingRunningAfter2s(fake);
@@ -194,18 +210,53 @@ describe('audio engine', () => {
     expect(fake.gains[0]!.gain.value).toBe(0);
   });
 
-  it('plays a thud after each new evaluation, not on repeated snapshots', async () => {
+  it('plays no new sound after a new evaluation (the thud is gone), only on lit changes', async () => {
     const fake = makeFake();
     const engine = createAudioEngine(() => fake.ctx);
     await engine.start();
-    const e = {};
     const s = scene([]);
-    engine.update({ scene: s, evaluation: e, muted: false });
-    const base = fake.oscillators.length;
-    engine.update({ scene: s, evaluation: e, muted: false });
-    expect(fake.oscillators.length).toBe(base);
     engine.update({ scene: s, evaluation: {}, muted: false });
-    expect(fake.oscillators.length).toBe(base + 1);
+    engine.update({ scene: s, evaluation: {}, muted: false });
+    expect(fake.oscillators).toHaveLength(0);
+  });
+
+  it('starts no music without timers, and starts it on the first start() with timers', async () => {
+    const plain = makeFake();
+    await createAudioEngine(() => plain.ctx).start();
+    expect(plain.oscillators).toHaveLength(0);
+
+    const fake = makeFake();
+    const timers = fakeTimers();
+    const engine = createAudioEngine(() => fake.ctx, timers);
+    expect(timers.active()).toBe(0);
+    expect(fake.oscillators).toHaveLength(0);
+    await engine.start();
+    expect(timers.active()).toBe(1);
+    expect(fake.oscillators.length).toBeGreaterThan(0);
+    expect(engine.isMusicEnabled()).toBe(true);
+    await engine.start();
+    expect(timers.active()).toBe(1);
+    engine.dispose();
+    expect(timers.active()).toBe(0);
+  });
+
+  it('forwards lit room values to the music layers', async () => {
+    const fake = makeFake();
+    const timers = fakeTimers();
+    const engine = createAudioEngine(() => fake.ctx, timers);
+    await engine.start();
+    const seen = (): number[] => fake.oscillators.map((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]![0]);
+    engine.update({ scene: lit(900), evaluation: {}, muted: false });
+    const before = fake.oscillators.length;
+    // Run bars well past the next bar line so the layers include the lit value.
+    for (let i = 0; i < 400; i += 1) {
+      (fake.ctx as { currentTime: number }).currentTime += 0.05;
+      timers.fire();
+    }
+    expect(fake.oscillators.length).toBeGreaterThan(before);
+    expect(seen().some((hz) => Math.abs(hz - valueToFrequency(900) / 2) < 1e-6)).toBe(true);
+    engine.setMusicEnabled(false);
+    expect(engine.isMusicEnabled()).toBe(false);
   });
 
   it('resumes on the first gesture and retries when the browser blocks it', async () => {

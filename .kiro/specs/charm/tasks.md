@@ -185,7 +185,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 17.1, 17.2, 17.4, 17.7, 17.8, 17.9, 17.10, 17.12, 22.3, 22.5_
 
-- [ ] 21. Music layers and engine wiring
+- [x] 21. Music layers and engine wiring
   - Extend `src/audio/engine.ts`: create the music bus and start the scheduler inside `start()` (still only from a first click or key press, including the Start button); `update()` forwards the lit Room values to `setLitValues`; keep the per-room chime. Remove the evaluation thud.
   - Pass `window.setInterval` and `clearInterval` into `createAudioEngine` from `src/main.ts`. Add `setMusicEnabled` and `isMusicEnabled`.
   - Tests: update `tests/unit/audio/engine.test.ts` (no context and no sound before a gesture, music starts on the first `start()`, lit values reach the scheduler, thud removed).
