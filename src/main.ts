@@ -9,6 +9,7 @@ import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
 import { createIdleTimer } from './auditor/idleTimer';
+import { createAudioEngine, type AudioContextLike } from './audio/engine';
 import { createGameState, levelStampText, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { createHotel } from './ui/hotel/Hotel';
 import { createLedger } from './ui/ledger/Ledger';
@@ -60,9 +61,43 @@ if (app) {
       hotel.update(s.scene);
     },
   };
-  const audio: Renderer = { render() {} };
-  // Solved chord hook: the Audio engine (task 7.10) plugs in here.
-  const playSolvedChord = (): void => {};
+  // Procedural sound. The context starts suspended and resumes on the first click or keypress.
+  const AudioCtor: (new () => AudioContext) | undefined =
+    window.AudioContext ?? (window as unknown as { webkitAudioContext?: new () => AudioContext }).webkitAudioContext;
+  const engine = AudioCtor ? createAudioEngine(() => new AudioCtor() as unknown as AudioContextLike) : null;
+  const audio: Renderer = {
+    render: (s: Snapshot) => engine?.update({ scene: s.scene, evaluation: s.result, muted: s.muted }),
+  };
+  const playSolvedChord = (): void => engine?.playChord();
+  if (engine) {
+    const resume = (): void => {
+      void engine.start().then((running) => {
+        if (running) {
+          window.removeEventListener('pointerdown', resume);
+          window.removeEventListener('keydown', resume);
+        }
+      });
+    };
+    window.addEventListener('pointerdown', resume);
+    window.addEventListener('keydown', resume);
+  }
+  // Mute button: a real button reachable with Tab.
+  const muteButton = document.createElement('button');
+  muteButton.type = 'button';
+  muteButton.textContent = 'Mute';
+  muteButton.setAttribute('aria-pressed', 'false');
+  muteButton.setAttribute('aria-label', 'Mute sound');
+  muteButton.style.cssText =
+    'align-self:flex-start;font:14px "JetBrains Mono", monospace;padding:4px 10px;background:#f1e8d0;' +
+    'color:#2a2118;border:2px solid #2a2118;cursor:pointer;';
+  muteButton.addEventListener('click', () => {
+    const next = !(game?.getSnapshot().muted ?? false);
+    game?.setMuted(next);
+    muteButton.textContent = next ? 'Unmute' : 'Mute';
+    muteButton.setAttribute('aria-pressed', String(next));
+    muteButton.setAttribute('aria-label', next ? 'Unmute sound' : 'Mute sound');
+  });
+  ledgerPanel.appendChild(muteButton);
   /** Pause before the next Level appears, so the warm glow and the chord are seen and heard. */
   const ADVANCE_DELAY_MS = 1800;
   // Night Auditor: write each new note in the margin and announce its full text.
@@ -75,12 +110,12 @@ if (app) {
       ledgerView.announce(s.note);
     },
   };
-  // Three knocks and a creak play before the hint is written; the Audio engine (7.10) plugs in here.
-  const playKnocksAndCreak = (): void => {};
+  // Three knocks and a creak play, then the hint is written.
+  const KNOCK_LEAD_MS = 2000;
   const idle = createIdleTimer({
     onIdle: () => {
-      playKnocksAndCreak();
-      game?.showHint();
+      engine?.playKnocksAndCreak();
+      window.setTimeout(() => game?.showHint(), engine ? KNOCK_LEAD_MS : 0);
     },
     setTimer: (cb, ms) => window.setTimeout(cb, ms),
     clearTimer: (h) => window.clearTimeout(h as number),

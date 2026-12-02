@@ -299,7 +299,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.9, 15.9, 20.4_
 
-  - [~] 7.10 Audio engine
+  - [x] 7.10 Audio engine
     - Implement `src/audio/engine.ts` with WebAudio only (no audio files): low drone, thud after each committed evaluation, per-Room hum at `valueToFrequency` pitch while lit, solved chord, three knocks and creak, Mute_Button, resume on first click or keypress and retry if blocked.
     - Write a unit test with a fake `AudioContext` for mute, hum start/stop on lit change, and resume-on-gesture.
     - Commit.
