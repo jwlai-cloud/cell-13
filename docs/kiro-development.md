@@ -117,3 +117,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 43 tests in 10 files passed. `npx tsc --noEmit` passed.
 - Surprise: the `execute_bash` hang recurred, and `execute_bash` heredocs did not create files. Writing the script with the file tool and running it as a background process worked; reading its output needed the `/private/tmp` path.
 - Not pushed: pushing waits for the user's approval.
+### Task 3.8: Property 7, cycles are caught (2026-12-02)
+- Reviewed the existing `tests/property/cycles-caught.property.test.ts`, tagged Property 7, Validates Requirement 10.5. It runs 300 cases (the minimum is 100).
+- Inputs: a random Grid from 1x1 to 6x6. A cycle of 1 to 6 distinct in-grid Cells is built with `fc.shuffledSubarray` (each Cell references the next, the last references the first, so length 1 is a self-reference). Dependant Cells reference a cycle Cell or another dependant. Unrelated Cells hold numbers, invalid text, out-of-grid references, empty text, or references only to other unrelated Cells, so they never reach the cycle. No `Math.random` is used.
+- Checks: every cycle Cell and every dependant has exactly one `cycle` diagnostic and value 0; no unrelated Cell has a `cycle` diagnostic. Termination is shown by `evaluate` returning at all.
+- Result: passed with no counterexample, so no regression case and no source change. `npm test`: 44 tests in 11 files passed. `npx tsc --noEmit` passed.
+- Housekeeping in the same session: deleted the leftover `.tmp-*` files and added `handovers/`, `.kiro/settings/permissions.yaml`, `docs/reference/` and `.tmp-*` to `.gitignore`.
