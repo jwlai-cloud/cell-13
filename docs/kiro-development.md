@@ -37,3 +37,12 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Created this file and `docs/asset-provenance.md`. Provenance rows for fonts are added at task 5.1.
 - `docs/` already held `docs/reference/cell-13.png` (untracked concept art, mood only). It was left untouched and not committed with this task.
 - Surprise: the hang from task 1.7 recurred. A command that wrote `date`, `git log` and `git status` to a file hit the 120-second tool timeout, but the file was complete and was read directly.
+
+### Tasks 2.1 and 2.2: public repository
+
+- Task 2.1: the GitHub CLI reported the logged-in account as `jwlai-cloud`. The user explicitly approved creating a public repository under that account and pushing to it.
+- Pre-push checks: `git ls-files` listed 24 files. None is a `.env`, token or key file, and a grep of tracked content for key and token patterns found only prose mentions in docs. `.gitignore` holds only `node_modules`, `dist` and `.env`, so `.kiro` is tracked (hooks, MCP settings and steering docs).
+- `gh api repos/jwlai-cloud/cell-13` returned 404 first, so the name was free. Then `gh repo create jwlai-cloud/cell-13 --public --source=. --remote=origin --push` created https://github.com/jwlai-cloud/cell-13 and pushed `main` (head `4404cc0`) as a new branch. No force push.
+- Licence: GitHub's API reports `license.spdx_id` as `MIT` right after the push, so the About section shows the MIT licence.
+- Not pushed: untracked `.kiro/settings/permissions.yaml`, `.kiro/specs/`, `docs/reference/` and `handovers/`. They were outside this task's scope and were left uncommitted.
+- Surprise: the `execute_bash` hang recurred for `git log`, `git ls-files` and `gh repo view`, and once even for `date`. The same workaround (background process, output to a file) worked each time.
