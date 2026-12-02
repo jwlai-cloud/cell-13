@@ -1,10 +1,13 @@
-// Guest part (design Component 13c). A slightly see-through sheet with two eye dots, a soft cyan glow,
-// a gentle bob and exactly one trait (hat, suitcase or monocle). No brand mark, no text.
+// Guest part (Charm design, Cute_Ghost). An opaque mint sheet with a wavy hem, a cyan glow and an Outline,
+// big blinking eyes whose pupils follow the selected Room, a small smile, pink blush, a gentle bob and
+// exactly one big trait (hat, suitcase or monocle). A Guest in an unlit Room is drowsy (half-closed
+// eyes); once its Room is lit the eyes open. No brand mark, no text.
 // The Hotel root owns one Guest part per guestId; a Room part never creates one.
-// Reads only plain data (visible, trait, position), never Cell text or the Evaluator.
+// Reads only plain data (visible, lit, trait, positions), never Cell text or the Evaluator.
 import * as THREE from 'three';
 import type { GuestTrait } from '../../../level/schema';
 import { PALETTE } from '../palette';
+import { createOutline, toonMaterial } from '../toon';
 import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
 
 export type GuestPartState = {
@@ -12,6 +15,10 @@ export type GuestPartState = {
   trait: GuestTrait | null;
   /** World position of the Room centre the Guest stands in. */
   position: THREE.Vector3;
+  /** True once the Guest's Room is lit: eyes open. Defaults to true. False means drowsy. */
+  lit?: boolean;
+  /** World position the pupils look toward (the selected Slot), or null to look straight ahead. */
+  lookAt?: THREE.Vector3 | null;
 };
 
 export type GuestPart = {
@@ -20,17 +27,51 @@ export type GuestPart = {
   isWalking(): boolean;
   /** Call `cb` once the Guest is standing still. Runs at once when no walk is in progress. */
   whenSettled(cb: () => void): void;
-  /** Advance the bobbing. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
+  /** Advance the bobbing and blinking. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
   dispose(): void;
 };
 
-/** Sheet opacity: see-through but still readable against the near-black Room. */
-export const GUEST_OPACITY = 0.55;
+/** The sheet is opaque. */
+export const GUEST_OPACITY = 1;
 /** Bob amplitude in world units and angular speed in radians per second. */
 export const BOB_AMPLITUDE = 0.06;
 export const BOB_SPEED = 2.2;
+
+/** Height of the whole body (hem to top of the head) in world units, and the smallest Trait share of it. */
+export const GUEST_BODY_HEIGHT = 1.26;
+export const TRAIT_MIN_FRACTION = 0.3;
+
+/** Eyes blink every 2 to 5 seconds (cosmetic timing, may use randomness) and stay shut for a moment. */
+export const BLINK_MIN_SECONDS = 2;
+export const BLINK_MAX_SECONDS = 5;
+export const BLINK_SECONDS = 0.16;
+/** Eye height scale while drowsy (half closed) and how far a pupil may move inside the eye. */
+export const DROWSY_EYE_SCALE = 0.35;
+export const PUPIL_RANGE = 0.035;
+/** Distance (world units) at which the pupils reach full range. */
+const PUPIL_FULL_DISTANCE = 3;
+
+/** Seconds until the next blink, from a unit random number `rand` in [0, 1]. */
+export function nextBlinkDelay(rand: number): number {
+  const r = Math.min(1, Math.max(0, rand));
+  return BLINK_MIN_SECONDS + r * (BLINK_MAX_SECONDS - BLINK_MIN_SECONDS);
+}
+
+/** Eye height factor `elapsed` seconds into a blink: 1 open, about 0.1 at the middle, 1 again after. */
+export function blinkOpenness(elapsed: number): number {
+  if (elapsed <= 0 || elapsed >= BLINK_SECONDS) return 1;
+  return 1 - 0.9 * Math.sin((Math.PI * elapsed) / BLINK_SECONDS);
+}
+
+/** Pupil offset inside the eye for a look direction (dx, dy in world units). Zero when looking straight ahead. */
+export function pupilOffset(dx: number, dy: number): { x: number; y: number } {
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6) return { x: 0, y: 0 };
+  const k = Math.min(1, len / PUPIL_FULL_DISTANCE) * PUPIL_RANGE;
+  return { x: (dx / len) * k, y: (dy / len) * k };
+}
 
 /** Walk along the Corridor, then drift through the destination wall. Seconds. */
 export const WALK_SECONDS = 1.2;
@@ -40,8 +81,6 @@ export const TRAIL_SPAWN_SECONDS = 0.1;
 export const TRAIL_FADE_SECONDS = 1.2;
 export const TRAIL_MAX = 16;
 const TRAIL_OPACITY = 0.3;
-/** Sheet opacity while the Guest is inside the destination wall. */
-const WALL_OPACITY = 0.2;
 
 export type WalkPose = { x: number; y: number; z: number; opacity: number; phase: 'walk' | 'drift' | 'done' };
 
@@ -64,8 +103,7 @@ export function walkPose(elapsed: number, from: THREE.Vector3, to: THREE.Vector3
   const d = (elapsed - WALK_SECONDS) / DRIFT_SECONDS;
   if (d >= 1) return { x: to.x, y: to.y, z: to.z, opacity: GUEST_OPACITY, phase: 'done' };
   const p = wall.clone().lerp(to, d);
-  const dip = Math.sin(Math.PI * d);
-  return { x: p.x, y: p.y, z: p.z, opacity: GUEST_OPACITY - (GUEST_OPACITY - WALL_OPACITY) * dip, phase: 'drift' };
+  return { x: p.x, y: p.y, z: p.z, opacity: GUEST_OPACITY, phase: 'drift' };
 }
 
 /** Trail afterimage opacity at an age in seconds. Zero from TRAIL_FADE_SECONDS on. */
@@ -79,7 +117,17 @@ export function bobOffset(timeSec: number, phase: number): number {
   return BOB_AMPLITUDE * Math.sin(timeSec * BOB_SPEED + phase);
 }
 
-export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPart {
+export type GuestPartOptions = {
+  /** Random source for blink timing only (cosmetic). Defaults to Math.random. Never used for gameplay. */
+  random?: () => number;
+};
+
+export function createGuestPart(
+  scene: THREE.Object3D,
+  guestId: string,
+  options: GuestPartOptions = {},
+): GuestPart {
+  const random = options.random ?? Math.random;
   const group = new THREE.Group();
   group.name = `guest:${guestId}`;
   group.visible = false;
@@ -92,20 +140,19 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
   };
 
   const sheetMat = track(
-    new THREE.MeshStandardMaterial({
-      color: 0xdff6f2,
-      emissive: new THREE.Color(PALETTE.ghostCyan),
-      emissiveIntensity: 0.35,
-      roughness: 0.8,
-      transparent: true,
-      opacity: GUEST_OPACITY,
-      depthWrite: false,
+    toonMaterial(PALETTE.ghostMint, {
+      emissive: PALETTE.ghostCyan,
+      emissiveIntensity: 0.22,
+      side: THREE.DoubleSide,
     }),
   );
-  const darkMat = track(new THREE.MeshBasicMaterial({ color: 0x050a10 }));
-  const traitMat = track(
-    new THREE.MeshStandardMaterial({ color: PALETTE.trimGold, roughness: 0.6, metalness: 0.3 }),
-  );
+  const whiteMat = track(toonMaterial(0xffffff));
+  const pupilMat = track(toonMaterial(PALETTE.outline));
+  const mouthMat = track(toonMaterial(PALETTE.outline));
+  const blushMat = track(toonMaterial(PALETTE.candyPink, { emissive: PALETTE.candyPink, emissiveIntensity: 0.25 }));
+  const traitMat = track(toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0.15 }));
+  const caseMat = track(toonMaterial(PALETTE.candyPink));
+  const darkMat = track(toonMaterial(PALETTE.outline));
   const addMesh = (
     geo: THREE.BufferGeometry,
     mat: THREE.Material,
@@ -113,15 +160,17 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
     x: number,
     y: number,
     z: number,
+    outline = 0,
   ): THREE.Mesh => {
     geometries.push(geo);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
     parent.add(m);
+    if (outline > 0) createOutline(m, outline);
     return m;
   };
 
-  // Bobbing body: a classic sheet ghost. A rounded head over a draped body whose hem is wavy.
+  // Bobbing body: a round-headed sheet ghost whose hem is wavy.
   const body = new THREE.Group();
   body.name = 'body';
   group.add(body);
@@ -142,9 +191,10 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
     }
     sheetGeo.computeVertexNormals();
   }
-  const sheet = addMesh(sheetGeo, sheetMat, body, 0, 0.45, 0);
+  const sheet = addMesh(sheetGeo, sheetMat, body, 0, 0.45, 0, 0.03);
   sheet.name = 'guest-sheet';
-  addMesh(new THREE.SphereGeometry(0.26, 20, 16), sheetMat, body, 0, 1.0, 0); // rounded head
+  const head = addMesh(new THREE.SphereGeometry(0.26, 24, 18), sheetMat, body, 0, 1.0, 0, 0.03); // rounded head
+  head.name = 'guest-head';
   // Soft cyan rim glow: a slightly larger back-face shell, additive.
   const rimMat = track(
     new THREE.MeshBasicMaterial({
@@ -157,18 +207,36 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
     }),
   );
   const rimBody = addMesh(sheetGeo, rimMat, body, 0, 0.45, 0);
-  rimBody.scale.set(1.1, 1.02, 1.1);
+  rimBody.scale.set(1.14, 1.04, 1.14);
   const rimHead = addMesh(new THREE.SphereGeometry(0.26, 20, 16), rimMat, body, 0, 1.0, 0);
-  rimHead.scale.setScalar(1.12);
+  rimHead.scale.setScalar(1.16);
 
-  // Two dark oval eyes and a small mouth on the front of the head.
-  const eyeGeo = new THREE.SphereGeometry(0.045, 10, 10);
-  addMesh(eyeGeo, darkMat, body, -0.09, 1.04, 0.23).name = 'guest-eye';
-  addMesh(eyeGeo, darkMat, body, 0.09, 1.04, 0.23).name = 'guest-eye';
-  for (const m of body.children) if (m.name === 'guest-eye') m.scale.set(1, 1.4, 0.6);
-  const mouth = addMesh(new THREE.SphereGeometry(0.04, 10, 8), darkMat, body, 0, 0.93, 0.235);
+  // Big eyes: white discs with dark pupils, in one group that is squashed to close the eyes.
+  const eyes = new THREE.Group();
+  eyes.name = 'guest-eyes';
+  eyes.position.set(0, 1.05, 0);
+  body.add(eyes);
+  const eyeGeo = new THREE.SphereGeometry(0.085, 14, 12);
+  const pupilGeo = new THREE.SphereGeometry(0.05, 12, 10);
+  const pupils: THREE.Mesh[] = [];
+  for (const side of [-1, 1]) {
+    const eye = addMesh(eyeGeo, whiteMat, eyes, side * 0.105, 0, 0.2);
+    eye.name = 'guest-eye';
+    eye.scale.set(1, 1.2, 0.55);
+    const pupil = addMesh(pupilGeo, pupilMat, eyes, side * 0.105, 0, 0.235);
+    pupil.name = 'guest-pupil';
+    pupil.scale.set(1, 1.1, 0.5);
+    pupils.push(pupil);
+  }
+  // Small smile (the lower half of a thin ring) and pink blush marks.
+  const mouth = addMesh(new THREE.TorusGeometry(0.05, 0.012, 8, 16, Math.PI), mouthMat, body, 0, 0.975, 0.25);
   mouth.name = 'guest-mouth';
-  mouth.scale.set(1.2, 0.8, 0.5);
+  mouth.rotation.z = Math.PI;
+  for (const side of [-1, 1]) {
+    const blush = addMesh(new THREE.SphereGeometry(0.05, 10, 8), blushMat, body, side * 0.17, 0.97, 0.19);
+    blush.name = 'guest-blush';
+    blush.scale.set(1.2, 0.7, 0.35);
+  }
 
   // Soft cyan glow. No shadow: the moon is the only shadow-casting light.
   const glow = new THREE.PointLight(PALETTE.ghostCyan, 0.9, 3.5, 1.8);
@@ -176,7 +244,8 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
   glow.castShadow = false;
   group.add(glow);
 
-  // One trait group, rebuilt only when the trait changes. Each trait has a distinct shape.
+  // One trait group, rebuilt only when the trait changes. Each trait has a distinct shape and is at
+  // least 30% of the body height, so it reads at 1280 by 720.
   let traitGroup: THREE.Group | null = null;
   let currentTrait: GuestTrait | null = null;
   const buildTrait = (trait: GuestTrait | null): void => {
@@ -190,17 +259,18 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
     const g = new THREE.Group();
     g.name = `trait:${trait}`;
     if (trait === 'hat') {
-      addMesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 20), traitMat, g, 0, 1.24, 0); // brim
-      addMesh(new THREE.CylinderGeometry(0.17, 0.2, 0.28, 16), traitMat, g, 0, 1.38, 0); // crown
+      addMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 20), traitMat, g, 0, 1.24, 0, 0.025); // brim
+      addMesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 18), traitMat, g, 0, 1.5, 0, 0.025); // crown
+      addMesh(new THREE.CylinderGeometry(0.245, 0.245, 0.09, 18), caseMat, g, 0, 1.33, 0); // band
     } else if (trait === 'suitcase') {
       // Held out front at the side, big enough to read above the Room's front edge and door plate.
-      addMesh(new THREE.BoxGeometry(0.46, 0.34, 0.14), traitMat, g, -0.46, 0.42, 0.3); // case
-      addMesh(new THREE.BoxGeometry(0.18, 0.05, 0.05), darkMat, g, -0.46, 0.63, 0.3); // handle
-      addMesh(new THREE.BoxGeometry(0.47, 0.04, 0.15), darkMat, g, -0.46, 0.42, 0.3); // strap
+      addMesh(new THREE.BoxGeometry(0.5, 0.44, 0.16), caseMat, g, -0.48, 0.42, 0.3, 0.025); // case
+      addMesh(new THREE.BoxGeometry(0.22, 0.06, 0.06), darkMat, g, -0.48, 0.68, 0.3); // handle
+      addMesh(new THREE.BoxGeometry(0.51, 0.045, 0.17), traitMat, g, -0.48, 0.42, 0.3); // strap
     } else {
-      const ring = new THREE.TorusGeometry(0.075, 0.012, 8, 20);
-      addMesh(ring, traitMat, g, 0.09, 1.04, 0.255); // ring around the right eye
-      addMesh(new THREE.BoxGeometry(0.012, 0.2, 0.012), traitMat, g, 0.13, 0.9, 0.255); // chain
+      const ring = new THREE.TorusGeometry(0.12, 0.016, 8, 24);
+      addMesh(ring, traitMat, g, 0.105, 1.05, 0.25); // ring around the right eye
+      addMesh(new THREE.BoxGeometry(0.02, 0.42, 0.02), traitMat, g, 0.2, 0.84, 0.25); // chain
     }
     body.add(g);
     traitGroup = g;
@@ -218,7 +288,7 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
   const trail: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; born: number }[] = [];
   for (let i = 0; i < TRAIL_MAX; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      color: PALETTE.ghostCyan,
+      color: PALETTE.ghostMint,
       transparent: true,
       opacity: 0,
       depthWrite: false,
@@ -233,6 +303,13 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
   let lastSpawn = -Infinity;
 
   let reducedMotion = false;
+  // Eye state: drowsy until the Room is lit. Blink timing is cosmetic and uses `random`.
+  let awake = true;
+  let nextBlinkAt: number | null = null;
+  let blinkStart: number | null = null;
+  const applyEyes = (blink: number): void => {
+    eyes.scale.y = (awake ? 1 : DROWSY_EYE_SCALE) * blink;
+  };
   let phase = 0;
   for (let i = 0; i < guestId.length; i++) phase += guestId.charCodeAt(i) * (i + 1);
 
@@ -248,7 +325,6 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
   };
   const endWalk = (): void => {
     walk = null;
-    sheetMat.opacity = GUEST_OPACITY;
     flushSettled();
   };
   // Stand toward the open front so the fixed 40 degree camera sees the whole figure under the ceiling.
@@ -275,6 +351,15 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
         group.position.copy(floorOf(target));
       }
       if (state.trait !== currentTrait) buildTrait(state.trait);
+      awake = state.lit !== false;
+      const off = state.lookAt
+        ? pupilOffset(state.lookAt.x - target.x, state.lookAt.y - target.y)
+        : { x: 0, y: 0 };
+      for (const pupil of pupils) {
+        const side = pupil.position.x < 0 ? -1 : 1;
+        pupil.position.set(side * 0.105 + off.x, off.y, 0.235);
+      }
+      applyEyes(1);
     },
     isWalking(): boolean {
       return walk !== null;
@@ -285,12 +370,29 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
     },
     tick(timeSec: number): void {
       body.position.y = reducedMotion ? 0 : bobOffset(timeSec, phase);
+      // Blink every 2 to 5 s while awake. Drowsy eyes stay half closed; reduced motion never blinks.
+      let blink = 1;
+      if (awake && !reducedMotion) {
+        if (nextBlinkAt === null) nextBlinkAt = timeSec + nextBlinkDelay(random());
+        if (blinkStart === null && timeSec >= nextBlinkAt) {
+          blinkStart = timeSec;
+          nextBlinkAt = timeSec + nextBlinkDelay(random());
+        }
+        if (blinkStart !== null) {
+          const elapsed = timeSec - blinkStart;
+          if (elapsed >= BLINK_SECONDS) blinkStart = null;
+          else blink = blinkOpenness(elapsed);
+        }
+      } else {
+        blinkStart = null;
+        nextBlinkAt = null;
+      }
+      applyEyes(blink);
       if (walk) {
         if (walk.start === null) walk.start = timeSec;
         const elapsed = timeSec - walk.start;
         const pose = walkPose(elapsed, walk.from, walk.to);
         group.position.set(pose.x, pose.y, pose.z);
-        sheetMat.opacity = pose.opacity;
         if (timeSec - lastSpawn >= TRAIL_SPAWN_SECONDS && pose.phase !== 'done') {
           lastSpawn = timeSec;
           const t = trail[nextTrail]!;
@@ -312,6 +414,7 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
       reducedMotion = on;
       if (on) {
         body.position.y = 0;
+        applyEyes(1);
         for (const t of trail) t.mesh.visible = false;
         if (walk && placedRoom) {
           group.position.copy(placedRoom);

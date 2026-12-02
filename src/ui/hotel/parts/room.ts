@@ -57,16 +57,6 @@ export function flickerFactor(timeSec: number, phase: number): number {
   return 1 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 17.9 + 1.7) + 0.03 * Math.sin(t * 3.1);
 }
 
-/** Blink cycle length in seconds and how long the eyes stay shut within it. */
-export const BLINK_PERIOD = 3.4;
-export const BLINK_CLOSED = 0.18;
-
-/** Eye height scale: 1 open, 0.1 shut for a short moment each cycle. Deterministic. */
-export function eyeOpenness(timeSec: number, phase: number): number {
-  const t = (((timeSec + phase) % BLINK_PERIOD) + BLINK_PERIOD) % BLINK_PERIOD;
-  return t < BLINK_CLOSED ? 0.1 : 1;
-}
-
 /** Wallpaper colours, all from the Palette. */
 export const WALLPAPERS: readonly number[] = [
   PALETTE.wallPlum,
@@ -134,7 +124,7 @@ export type RoomPartOptions = {
   cellName: string;
   /** Wallpaper and Props. The Hotel derives it from the slot with `variantForSlot`, so it is stable. */
   variant?: RoomVariant;
-  /** An Empty_Slot: furnished and unlit, with a muted Cell address and no ghost eyes. */
+  /** An Empty_Slot: furnished and unlit, with a muted Cell address and no ghost. */
   empty?: boolean;
 };
 
@@ -309,21 +299,6 @@ export function createRoomPart(
     group.add(pool);
   }
 
-  // Eyes: two cyan dots that blink in the dark Room. Shown only while unlit, removed once lit.
-  const eyes = new THREE.Group();
-  eyes.name = `eyes:${roomId}`;
-  eyes.visible = options.empty !== true;
-  const eyeGeo = new THREE.SphereGeometry(0.1, 10, 8);
-  geometries.push(eyeGeo);
-  const eyeMat = track(new THREE.MeshBasicMaterial({ color: PALETTE.ghostCyan, toneMapped: false }));
-  eyeMat.color.multiplyScalar(2.2);
-  for (const x of [-0.16, 0.16]) {
-    const eye = new THREE.Mesh(eyeGeo, eyeMat);
-    eye.position.set(x, -0.25, 0.45);
-    eyes.add(eye);
-  }
-  group.add(eyes);
-
   scene.add(group);
 
   let baseIntensity = 0;
@@ -361,19 +336,16 @@ export function createRoomPart(
     update(state: RoomSceneState): void {
       const lit = state.lit && state.value > 0;
       baseIntensity = lit ? glowIntensity(state.value) : 0;
-      eyes.visible = !lit && options.empty !== true;
       apply(1);
     },
     tick(timeSec: number, lightScale = 1): void {
       if (reducedMotion) return;
-      eyes.scale.y = eyeOpenness(timeSec, phase);
       if (baseIntensity === 0) return;
       apply(flickerFactor(timeSec, phase) * lightScale);
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
       if (on) {
-        eyes.scale.y = 1; // eyes stay open and still
         apply(1);
       }
     },

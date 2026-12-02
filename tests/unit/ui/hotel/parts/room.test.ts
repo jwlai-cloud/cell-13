@@ -139,12 +139,12 @@ describe('createRoomPart', () => {
     expect(label.position.y).toBeLessThan(0); // near the bottom
   });
 
-  it('furnishes an Empty_Slot unlit, with its Cell address and no ghost eyes (Charm 7.4)', () => {
+  it('furnishes an Empty_Slot unlit, with its Cell address and no Room eyes (Charm 7.4)', () => {
     const scene = new THREE.Scene();
     const part = createRoomPart(scene, 'empty-C3', roomWorldPosition(2, 2), { cellName: 'C3', empty: true });
     const group = scene.getObjectByName('room:empty-C3')!;
     expect(painted.some((p) => p.text === 'C3')).toBe(true);
-    expect(group.getObjectByName('eyes:empty-C3')!.visible).toBe(false);
+    expect(group.getObjectByName('eyes:empty-C3')).toBeUndefined();
     let meshes = 0;
     group.traverse((o) => {
       if (o instanceof THREE.Mesh) meshes++;
@@ -152,7 +152,7 @@ describe('createRoomPart', () => {
     expect(meshes).toBeGreaterThan(20); // furnished: walls, floor and props
     for (const l of lights(scene)) expect(l.intensity).toBe(0); // unlit
     part.tick(1);
-    expect(group.getObjectByName('eyes:empty-C3')!.visible).toBe(false);
+    expect(group.getObjectByName('eyes:empty-C3')).toBeUndefined();
     part.dispose();
   });
 

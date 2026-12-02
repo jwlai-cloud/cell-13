@@ -207,6 +207,8 @@ export function createHotel(
   // Parts owned by the root. One Guest part per guestId; Room parts never create Guests.
   let roomParts = new Map<string, RoomPart>();
   let roomPositions = new Map<string, THREE.Vector3>();
+  // World centre of every Slot by Cell address (Rooms and Empty_Slots), for ghost pupils.
+  const slotPositions = new Map<string, THREE.Vector3>();
   let guestParts = new Map<string, GuestPart>();
   // One Corridor part per SceneState.corridors[] entry, keyed "from->to".
   let corridorParts = new Map<string, CorridorPart>();
@@ -238,6 +240,7 @@ export function createHotel(
     guestParts = new Map();
     corridorParts = new Map();
     roomPositions = new Map();
+    slotPositions.clear();
   };
 
   // Frame the whole building with a small margin: about 70% of the panel height, fixed elevation.
@@ -302,6 +305,7 @@ export function createHotel(
       for (const slot of allSlots(level.grid)) {
         const room = byCell.get(slot.cell);
         const pos = slotWorldCenter(slot);
+        slotPositions.set(slot.cell, pos);
         const variant = variantForSlot(slotIndex(slot.col, slot.floor));
         if (room) {
           roomPositions.set(room.id, pos);
@@ -377,8 +381,14 @@ export function createHotel(
         const part = guestParts.get(g.guestId);
         const pos = roomPositions.get(g.roomId);
         if (!part || !pos) continue;
-        // A Guest appears once its Room is lit, already standing in it.
-        part.update({ visible: lit.get(g.roomId) === true, trait: g.trait, position: pos });
+        // Every Guest is always shown: drowsy in an unlit Room, awake (already standing there) once lit.
+        part.update({
+          visible: true,
+          lit: lit.get(g.roomId) === true,
+          trait: g.trait,
+          position: pos,
+          lookAt: slotPositions.get(state.selectedCell) ?? null,
+        });
       }
     },
     setReducedMotion(on: boolean): void {

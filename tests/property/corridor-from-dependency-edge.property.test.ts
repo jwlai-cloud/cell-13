@@ -42,7 +42,7 @@ function run(roomCells: string[], texts: string[]) {
     if (texts[i] !== '') cells.set(a, texts[i]!);
   });
   const result = evaluate(cells, grid);
-  const scene = deriveSceneState(level, result, checkObjectives(level, result), 0, false);
+  const scene = deriveSceneState(level, result, checkObjectives(level, result), 0, false, 'B2');
   // Expected edges come from the cell text itself, not from the evaluator output.
   const expected = new Set<string>();
   ADDRESSES.forEach((a, i) => {
@@ -90,9 +90,9 @@ describe('Property 12: A Corridor exists exactly for each Room-to-Room dependenc
           guests: [],
           objectives: [],
         };
-        const none = deriveSceneState(level, result, checkObjectives(level, result), 0, false).corridors;
+        const none = deriveSceneState(level, result, checkObjectives(level, result), 0, false, 'B2').corridors;
         const objLevel: LevelSchema = { ...level, objectives: [{ kind: 'roomLit', roomId: level.rooms[0]!.id }] };
-        const some = deriveSceneState(objLevel, result, checkObjectives(objLevel, result), 0, false).corridors;
+        const some = deriveSceneState(objLevel, result, checkObjectives(objLevel, result), 0, false, 'B2').corridors;
         expect(some).toEqual(none);
       }),
       { numRuns: 100 },

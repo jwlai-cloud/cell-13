@@ -16,9 +16,15 @@ function load(text: string): LevelSchema {
 const level1 = load(level1Text);
 const level2 = load(level2Text);
 
-function derive(level: LevelSchema, cells: Record<string, string>, prevTick = 0, egg = false) {
+function derive(
+  level: LevelSchema,
+  cells: Record<string, string>,
+  prevTick = 0,
+  egg = false,
+  selection = 'B2',
+) {
   const result = evaluate(new Map(Object.entries(cells)), level.grid);
-  return deriveSceneState(level, result, checkObjectives(level, result), prevTick, egg);
+  return deriveSceneState(level, result, checkObjectives(level, result), prevTick, egg, selection);
 }
 
 const source = level2.rooms.find((r) => r.id === 'lobby')?.cell ?? level2.rooms[0]!.cell;
@@ -70,5 +76,15 @@ describe('deriveSceneState', () => {
   it('increments the Easter egg tick only when the egg was just committed', () => {
     expect(derive(level1, {}, 3, false).easterEggFlickerTick).toBe(3);
     expect(derive(level1, {}, 3, true).easterEggFlickerTick).toBe(4);
+  });
+
+  it('names the Room bound to the selected Cell, or null for an Empty_Slot', () => {
+    const room = level1.rooms[0]!;
+    const onRoom = derive(level1, {}, 0, false, room.cell);
+    expect(onRoom.selectedCell).toBe(room.cell);
+    expect(onRoom.selectedRoomId).toBe(room.id);
+    const empty = derive(level1, {}, 0, false, 'F6');
+    expect(empty.selectedCell).toBe('F6');
+    expect(empty.selectedRoomId).toBeNull();
   });
 });

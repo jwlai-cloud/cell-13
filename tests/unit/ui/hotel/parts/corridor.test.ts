@@ -81,7 +81,7 @@ describe('Level 2 start', () => {
   const level = loaded.level;
   const derive = (cells: Record<string, string>) => {
     const result = evaluate(new Map(Object.entries(cells)), level.grid);
-    return deriveSceneState(level, result, checkObjectives(level, result), 0, false);
+    return deriveSceneState(level, result, checkObjectives(level, result), 0, false, 'B2');
   };
 
   it('starts with a lit Source_Room, an unlit Target_Room and no Corridor', () => {

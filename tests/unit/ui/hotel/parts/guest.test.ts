@@ -1,18 +1,23 @@
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
+  blinkOpenness,
   bobOffset,
+  BLINK_MAX_SECONDS,
+  BLINK_MIN_SECONDS,
+  BLINK_SECONDS,
   BOB_AMPLITUDE,
   createGuestPart,
+  DROWSY_EYE_SCALE,
+  GUEST_BODY_HEIGHT,
   GUEST_OPACITY,
+  nextBlinkDelay,
+  PUPIL_RANGE,
+  pupilOffset,
+  TRAIT_MIN_FRACTION,
 } from '../../../../../src/ui/hotel/parts/guest';
-import {
-  BLINK_CLOSED,
-  createRoomPart,
-  eyeOpenness,
-  roomWorldPosition,
-} from '../../../../../src/ui/hotel/parts/room';
-import { createFakeDocument } from '../fakeCanvas';
+import guestSource from '../../../../../src/ui/hotel/parts/guest.ts?raw';
+import { PALETTE } from '../../../../../src/ui/hotel/palette';
 
 const POS = new THREE.Vector3(3, 1.1, 0);
 
@@ -55,51 +60,172 @@ describe('createGuestPart', () => {
     expect(traitNames(scene)).toEqual(['trait:suitcase']);
   });
 
-  it('has two eye dots, a see-through sheet, and a cyan light', () => {
-    const scene = new THREE.Scene();
-    createGuestPart(scene, 'g');
-    let eyes = 0;
-    let transparent = false;
-    let cyanLights = 0;
-    scene.traverse((o) => {
-      if (o.name === 'guest-eye') eyes++;
-      if (o instanceof THREE.PointLight && o.color.getHex() === 0x5ff0ff) cyanLights++;
-      if (o instanceof THREE.Mesh) {
-        const m = o.material as THREE.MeshStandardMaterial;
-        if (m.transparent && m.opacity === GUEST_OPACITY) transparent = true;
-      }
-    });
-    expect(eyes).toBe(2);
-    expect(transparent).toBe(true);
-    expect(GUEST_OPACITY).toBeLessThan(1);
-    expect(cyanLights).toBe(1);
-  });
-
-  it('is a sheet ghost: rounded head, wavy hem, two dark eyes, a mouth and a cyan rim glow', () => {
+  it('is an opaque mint sheet with an Outline, a cyan glow and a wavy hem', () => {
     const scene = new THREE.Scene();
     createGuestPart(scene, 'g');
     const sheet = scene.getObjectByName('guest-sheet') as THREE.Mesh;
-    const pos = sheet.geometry.attributes.position!;
+    const mat = sheet.material as THREE.MeshToonMaterial;
+    expect(GUEST_OPACITY).toBe(1);
+    expect(mat.transparent).toBe(false);
+    expect(mat.opacity).toBe(1);
+    expect(mat.color.getHex()).toBe(PALETTE.ghostMint);
+    expect(sheet.children.some((c) => c.name === 'outline')).toBe(true);
+    const head = scene.getObjectByName('guest-head') as THREE.Mesh;
+    expect(head.children.some((c) => c.name === 'outline')).toBe(true);
     // The hem is wavy: the lowest ring has more than one distinct height.
-    const ys = new Set<string>();
+    const pos = sheet.geometry.attributes.position!;
     let minY = Infinity;
     for (let i = 0; i < pos.count; i++) minY = Math.min(minY, pos.getY(i));
+    const ys = new Set<string>();
     for (let i = 0; i < pos.count; i++) if (pos.getY(i) < minY + 0.12) ys.add(pos.getY(i).toFixed(3));
     expect(ys.size).toBeGreaterThan(2);
-    const types = new Set<string>();
-    let mouths = 0;
+    let cyanLights = 0;
     let rims = 0;
     scene.traverse((o) => {
-      if (o.name === 'guest-mouth') mouths++;
+      if (o instanceof THREE.PointLight && o.color.getHex() === PALETTE.ghostCyan) cyanLights++;
       if (o instanceof THREE.Mesh) {
-        types.add(o.geometry.type);
         const m = o.material as THREE.MeshBasicMaterial;
         if (m.side === THREE.BackSide && m.blending === THREE.AdditiveBlending) rims++;
       }
     });
-    expect(types.has('SphereGeometry')).toBe(true);
-    expect(mouths).toBe(1);
+    expect(cyanLights).toBe(1);
     expect(rims).toBeGreaterThanOrEqual(2);
+    // The head top sits at the declared body height.
+    head.geometry.computeBoundingBox();
+    expect(head.position.y + head.geometry.boundingBox!.max.y).toBeCloseTo(GUEST_BODY_HEIGHT, 2);
+  });
+
+  it('has two big eyes with pupils, a smile and two pink blush marks', () => {
+    const scene = new THREE.Scene();
+    createGuestPart(scene, 'g');
+    const count = (name: string): number => {
+      let n = 0;
+      scene.traverse((o) => {
+        if (o.name === name) n++;
+      });
+      return n;
+    };
+    expect(count('guest-eye')).toBe(2);
+    expect(count('guest-pupil')).toBe(2);
+    expect(count('guest-mouth')).toBe(1);
+    expect(count('guest-blush')).toBe(2);
+    const blush = scene.getObjectByName('guest-blush') as THREE.Mesh;
+    expect((blush.material as THREE.MeshToonMaterial).color.getHex()).toBe(PALETTE.candyPink);
+  });
+
+  it('draws every Trait at least 30% of the body height', () => {
+    for (const trait of ['hat', 'suitcase', 'monocle'] as const) {
+      const scene = new THREE.Scene();
+      const part = createGuestPart(scene, 'g');
+      part.update({ visible: true, trait, position: POS });
+      scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(scene.getObjectByName(`trait:${trait}`)!);
+      expect(box.max.y - box.min.y).toBeGreaterThanOrEqual(TRAIT_MIN_FRACTION * GUEST_BODY_HEIGHT);
+      part.dispose();
+    }
+  });
+
+  it('blinks every 2 to 5 seconds while awake', () => {
+    expect(nextBlinkDelay(0)).toBe(BLINK_MIN_SECONDS);
+    expect(nextBlinkDelay(1)).toBe(BLINK_MAX_SECONDS);
+    expect(nextBlinkDelay(-3)).toBe(BLINK_MIN_SECONDS);
+    expect(nextBlinkDelay(9)).toBe(BLINK_MAX_SECONDS);
+    expect(blinkOpenness(0)).toBe(1);
+    expect(blinkOpenness(BLINK_SECONDS / 2)).toBeLessThan(0.2);
+    expect(blinkOpenness(BLINK_SECONDS + 0.01)).toBe(1);
+
+    const scene = new THREE.Scene();
+    let flip = 0;
+    const part = createGuestPart(scene, 'g', { random: () => (flip++ % 2 === 0 ? 0 : 1) });
+    part.update({ visible: true, trait: 'hat', position: POS, lit: true });
+    const eyes = scene.getObjectByName('guest-eyes')!;
+    const starts: number[] = [];
+    let wasOpen = true;
+    for (let t = 0; t < 40; t += 0.01) {
+      part.tick(t);
+      const open = eyes.scale.y > 0.95;
+      if (wasOpen && !open) starts.push(t);
+      wasOpen = open;
+    }
+    expect(starts.length).toBeGreaterThan(5);
+    const gaps = starts.slice(1).map((v, i) => v - starts[i]!);
+    for (const gap of gaps) {
+      expect(gap).toBeGreaterThanOrEqual(BLINK_MIN_SECONDS - 0.1);
+      expect(gap).toBeLessThanOrEqual(BLINK_MAX_SECONDS + 0.1);
+    }
+    expect(Math.min(...gaps)).toBeLessThan(2.5);
+    expect(Math.max(...gaps)).toBeGreaterThan(4.5);
+  });
+
+  it('looks toward the selected Room', () => {
+    expect(pupilOffset(0, 0)).toEqual({ x: 0, y: 0 });
+    expect(pupilOffset(5, 0).x).toBeGreaterThan(0);
+    expect(pupilOffset(-5, 0).x).toBeLessThan(0);
+    expect(pupilOffset(0, 5).y).toBeGreaterThan(0);
+    expect(pupilOffset(0, -5).y).toBeLessThan(0);
+    expect(Math.hypot(pupilOffset(80, 60).x, pupilOffset(80, 60).y)).toBeLessThanOrEqual(PUPIL_RANGE + 1e-9);
+
+    const scene = new THREE.Scene();
+    const part = createGuestPart(scene, 'g');
+    const pupils: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.name === 'guest-pupil') pupils.push(o);
+    });
+    const meanX = (): number => pupils.reduce((sum, p) => sum + p.position.x, 0) / pupils.length;
+    const meanY = (): number => pupils.reduce((sum, p) => sum + p.position.y, 0) / pupils.length;
+    part.update({ visible: true, trait: 'hat', position: POS, lookAt: null });
+    expect(meanX()).toBeCloseTo(0);
+    part.update({ visible: true, trait: 'hat', position: POS, lookAt: new THREE.Vector3(POS.x + 4, POS.y, 0) });
+    expect(meanX()).toBeGreaterThan(0.01);
+    part.update({ visible: true, trait: 'hat', position: POS, lookAt: new THREE.Vector3(POS.x - 4, POS.y, 0) });
+    expect(meanX()).toBeLessThan(-0.01);
+    part.update({ visible: true, trait: 'hat', position: POS, lookAt: new THREE.Vector3(POS.x, POS.y + 4, 0) });
+    expect(meanY()).toBeGreaterThan(0.01);
+  });
+
+  it('is drowsy with half-closed eyes in an unlit Room and awake once lit', () => {
+    const scene = new THREE.Scene();
+    const part = createGuestPart(scene, 'g', { random: () => 0 });
+    const eyes = scene.getObjectByName('guest-eyes')!;
+    part.update({ visible: true, trait: 'hat', position: POS, lit: false });
+    expect(scene.getObjectByName('guest:g')!.visible).toBe(true);
+    expect(eyes.scale.y).toBeCloseTo(DROWSY_EYE_SCALE);
+    for (let t = 0; t < 10; t += 0.05) {
+      part.tick(t);
+      expect(eyes.scale.y).toBeCloseTo(DROWSY_EYE_SCALE); // no blinking while drowsy
+    }
+    part.update({ visible: true, trait: 'hat', position: POS, lit: true });
+    expect(eyes.scale.y).toBe(1);
+    part.update({ visible: true, trait: 'hat', position: POS, lit: false });
+    expect(eyes.scale.y).toBeCloseTo(DROWSY_EYE_SCALE);
+  });
+
+  it('keeps the eyes open and still under reduced motion', () => {
+    const scene = new THREE.Scene();
+    const part = createGuestPart(scene, 'g', { random: () => 0 });
+    const eyes = scene.getObjectByName('guest-eyes')!;
+    part.update({ visible: true, trait: 'hat', position: POS, lit: true });
+    part.setReducedMotion(true);
+    for (let t = 0; t < 10; t += 0.05) {
+      part.tick(t);
+      expect(eyes.scale.y).toBe(1);
+    }
+  });
+
+  it('takes trait and place from its inputs only: random timing never changes them', () => {
+    const run = (random: () => number): { names: string[]; x: number } => {
+      const scene = new THREE.Scene();
+      const part = createGuestPart(scene, 'g', { random });
+      part.update({ visible: true, trait: 'suitcase', position: POS, lit: true });
+      for (let t = 0; t < 20; t += 0.1) part.tick(t);
+      return { names: traitNames(scene), x: scene.getObjectByName('guest:g')!.position.x };
+    };
+    expect(run(() => 0)).toEqual(run(() => 1));
+    const uses = guestSource.split('\n').filter((l) => l.includes('Math.random'));
+    // Only the default blink random source may mention Math.random (comments aside).
+    expect(uses.filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*') && !l.trim().startsWith('/**'))).toEqual([
+      '  const random = options.random ?? Math.random;',
+    ]);
   });
 
   it('adds no text or brand mark: only plain primitive geometry', () => {
@@ -145,53 +271,5 @@ describe('bobOffset', () => {
       expect(Math.abs(bobOffset(t, 2))).toBeLessThanOrEqual(BOB_AMPLITUDE + 1e-12);
       expect(bobOffset(t, 2)).toBe(bobOffset(t, 2));
     }
-  });
-});
-
-describe('Room Eyes', () => {
-  beforeEach(() => {
-    vi.stubGlobal('document', createFakeDocument());
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('are visible from the start while unlit, hidden when lit, and back when dark again', () => {
-    const scene = new THREE.Scene();
-    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'B2' });
-    const eyes = scene.getObjectByName('eyes:r')!;
-    expect(eyes.visible).toBe(true);
-    expect(eyes.children).toHaveLength(2);
-    part.update({ roomId: 'r', lit: false, value: 0 });
-    expect(eyes.visible).toBe(true);
-    part.update({ roomId: 'r', lit: true, value: 5 });
-    expect(eyes.visible).toBe(false);
-    part.update({ roomId: 'r', lit: false, value: 0 });
-    expect(eyes.visible).toBe(true);
-  });
-
-  it('blink on a cycle and stay open under reduced motion', () => {
-    const scene = new THREE.Scene();
-    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'B2' });
-    const eyes = scene.getObjectByName('eyes:r')!;
-    const scales = new Set<number>();
-    for (let t = 0; t < 8; t += 0.05) {
-      part.tick(t);
-      scales.add(eyes.scale.y);
-    }
-    expect(scales.size).toBeGreaterThan(1);
-    part.setReducedMotion(true);
-    expect(eyes.scale.y).toBe(1);
-    part.tick(0.01);
-    expect(eyes.scale.y).toBe(1);
-  });
-
-  it('eyeOpenness is shut only briefly each cycle', () => {
-    expect(eyeOpenness(0, 0)).toBeLessThan(1);
-    expect(eyeOpenness(BLINK_CLOSED + 0.01, 0)).toBe(1);
-    let shut = 0;
-    const steps = 3400;
-    for (let i = 0; i < steps; i++) if (eyeOpenness(i / 1000, 0) < 1) shut++;
-    expect(shut / steps).toBeLessThan(0.1);
   });
 });

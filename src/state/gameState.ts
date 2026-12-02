@@ -10,7 +10,7 @@ import { buildGoalList, nextTargetCell, type GoalList } from '../level/goals';
 import { checkObjectives, type ObjectiveReport } from '../level/objectives';
 import type { LevelFailure, LevelSchema } from '../level/schema';
 import { loadLevelFromJson } from '../level/validate';
-import { deriveSceneState, type SceneState } from '../scene/deriveSceneState';
+import { deriveSceneState, selectionState, type SceneState } from '../scene/deriveSceneState';
 import { selectNote } from '../auditor/selectNote';
 import { EASTER_EGG_VALUE } from '../auditor/rules';
 import { GOAL_DEFAULTS } from '../auditor/uiCopy';
@@ -165,7 +165,7 @@ export function createGameState(
   function build(justCommittedEasterEgg = false): Snapshot {
     const result = evaluate(cellTexts, level.grid);
     const objectives = checkObjectives(level, result);
-    const scene = deriveSceneState(level, result, objectives, flickerTick, justCommittedEasterEgg);
+    const scene = deriveSceneState(level, result, objectives, flickerTick, justCommittedEasterEgg, selection);
     // The tick only ever grows, one step per committed 13, so the Hotel can tell a new egg from a re-render.
     flickerTick = scene.easterEggFlickerTick;
     const levelNumber = currentIndex >= 0 ? currentIndex + 1 : null;
@@ -287,13 +287,13 @@ export function createGameState(
       if (next === phase) return;
       phase = next;
       selection = START_SELECTION;
-      snapshot = { ...snapshot, phase, selection };
+      snapshot = { ...snapshot, phase, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } };
       notify();
     },
     select(address) {
       if (!inGrid(level, address) || address === selection) return;
       selection = address;
-      snapshot = { ...snapshot, selection };
+      snapshot = { ...snapshot, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } };
       notify();
     },
     touch(address) {

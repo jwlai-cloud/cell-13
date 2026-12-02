@@ -1,6 +1,6 @@
 // Scene state derivation (design Component 8). Pure: no DOM, no Three.js, no hidden state.
 // The Hotel reads only this output plus static Level geometry.
-import type { Evaluation_Result } from '../evaluator/types';
+import type { CellAddress, Evaluation_Result } from '../evaluator/types';
 import type { ObjectiveReport } from '../level/objectives';
 import type { GuestTrait, LevelSchema } from '../level/schema';
 
@@ -16,7 +16,20 @@ export type SceneState = {
   guests: GuestSceneState[];
   levelComplete: boolean;
   easterEggFlickerTick: number;
+  /** Room bound to the selected Cell, or null when the Cell is an Empty_Slot. */
+  selectedRoomId: string | null;
+  /** The selected Cell (for the Empty_Slot highlight and for ghost pupils). */
+  selectedCell: CellAddress;
 };
+
+/** The selection part of SceneState for a Level and a selected Cell. Pure. */
+export function selectionState(
+  level: LevelSchema,
+  selection: CellAddress,
+): Pick<SceneState, 'selectedRoomId' | 'selectedCell'> {
+  const room = level.rooms.find((r) => r.cell === selection);
+  return { selectedRoomId: room ? room.id : null, selectedCell: selection };
+}
 
 export function deriveSceneState(
   level: LevelSchema,
@@ -24,6 +37,7 @@ export function deriveSceneState(
   objectives: ObjectiveReport,
   prevFlickerTick: number,
   justCommittedEasterEgg: boolean,
+  selection: CellAddress,
 ): SceneState {
   const roomByCell = new Map<string, string>();
   for (const room of level.rooms) roomByCell.set(room.cell, room.id);
@@ -66,5 +80,6 @@ export function deriveSceneState(
     guests,
     levelComplete: objectives.allMet,
     easterEggFlickerTick: prevFlickerTick + (justCommittedEasterEgg ? 1 : 0),
+    ...selectionState(level, selection),
   };
 }

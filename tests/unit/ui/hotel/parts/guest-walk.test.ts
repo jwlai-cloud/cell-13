@@ -31,9 +31,10 @@ describe('walkPose', () => {
     expect(end.opacity).toBe(GUEST_OPACITY);
   });
 
-  it('fades while inside the wall and is deterministic', () => {
+  it('stays opaque inside the wall and is deterministic', () => {
     const mid = walkPose(WALK_SECONDS + DRIFT_SECONDS / 2, A, B);
-    expect(mid.opacity).toBeLessThan(GUEST_OPACITY);
+    expect(mid.opacity).toBe(GUEST_OPACITY);
+    expect(GUEST_OPACITY).toBe(1);
     expect(walkPose(0.7, A, B)).toEqual(walkPose(0.7, A, B));
   });
 });
@@ -108,6 +109,14 @@ describe('Guest walk', () => {
     part.setReducedMotion(true);
     expect(part.isWalking()).toBe(false);
     expect(n).toBe(1);
+  });
+
+  it('colours the Trail mint', () => {
+    const scene = new THREE.Scene();
+    createGuestPart(scene, 'g');
+    for (const m of trailMeshes(scene)) {
+      expect(((m.material as THREE.MeshBasicMaterial).color).getHex()).toBe(0xe6fff5);
+    }
   });
 
   it('removes the Trail group on dispose', () => {

@@ -127,7 +127,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 3: Ghosts and juice
 
-- [ ] 13. Cute ghost body, face and traits
+- [x] 13. Cute ghost body, face and traits
   - Add `selectedRoomId` and `selectedCell` to `SceneState` and `deriveSceneState` (`selection` argument); update its tests.
   - Rework `parts/guest.ts` into the Cute_Ghost: opaque mint body with a wavy hem and cyan glow, big eyes that blink every 2 to 5 s, small smile, pink blush, Outline, gentle bob, pupils that look toward the selected Room, and a Trait (hat, suitcase or monocle) at least 30% of the body height. Show every Guest in an unlit Room, drowsy with half-closed eyes, awake once lit. Remove the Spec 1 eyes-in-the-dark and see-through look; keep the Trail recoloured mint.
   - Tests: `tests/unit/ui/hotel/parts/guest.test.ts` (trait scale, blink interval range, pupil direction, drowsy versus awake, no random outcome from Level data).
