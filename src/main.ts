@@ -11,6 +11,8 @@ import { parseDebugQuery } from './state/debugQuery';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike } from './audio/engine';
 import { createGameState, levelStampText, type GameState, type Renderer, type Snapshot } from './state/gameState';
+import { TITLE_CARD } from './auditor/uiCopy';
+import { createTitleCard } from './ui/cards/titleCard';
 import { createHotel } from './ui/hotel/Hotel';
 import { createLedger } from './ui/ledger/Ledger';
 import { createControls, initialReducedMotion } from './ui/ledger/controls';
@@ -119,6 +121,7 @@ if (app) {
     { ledger, hotel: hotelRenderer, audio, auditor },
     {
       reducedMotion,
+      startPhase: debug.title ? 'title' : 'playing',
       startLevelIndex: debug.level - 1,
       solved: debug.solved,
       hooks: {
@@ -148,7 +151,26 @@ if (app) {
     game = created.game;
     // The first render ran before `game` existed, so draw the Ledger again with the cell text.
     ledgerView.render(game.getSnapshot());
-    ledgerView.focus();
-    idle.reset();
+    if (game.getSnapshot().phase === 'title') {
+      // The Start gesture hides the card, selects B2, focuses the Formula_Bar and starts the sound.
+      const titleCard = createTitleCard(
+        layout.hotelSlot,
+        TITLE_CARD,
+        {
+          onStart: () => {
+            titleCard.hide();
+            game?.startPlaying();
+            ledgerView.focus();
+            idle.reset();
+            void engine?.start();
+          },
+        },
+        ledgerPanel,
+      );
+      titleCard.show();
+    } else {
+      ledgerView.focus();
+      idle.reset();
+    }
   }
 }

@@ -14,12 +14,12 @@ import { deriveSceneState, type SceneState } from '../scene/deriveSceneState';
 import { selectNote } from '../auditor/selectNote';
 import { EASTER_EGG_VALUE } from '../auditor/rules';
 import { GOAL_DEFAULTS } from '../auditor/uiCopy';
+import { nextPhase, type Phase } from './flow';
+
+export type { Phase } from './flow';
 
 /** The Cell selected when a Level starts. */
 export const START_SELECTION: CellAddress = 'B2';
-
-/** Game phase placeholder; later tasks add title, complete, end and sandbox. */
-export type Phase = 'playing';
 
 /** Evaluated and derived state handed to every renderer. It carries no raw cell text. */
 export type Snapshot = {
@@ -32,7 +32,7 @@ export type Snapshot = {
   goals: GoalList;
   /** Number of numbered Levels (the sandbox is not counted). */
   levelCount: number;
-  /** Game phase. Always `playing` until the title and card flow arrives. */
+  /** Game phase: `title` until Start, then `playing`. */
   phase: Phase;
   /** Cells the Player has typed in during this Level (reset when a Level loads). */
   touched: ReadonlySet<CellAddress>;
@@ -72,6 +72,8 @@ export type GameState = {
   advance(): AdvanceResult;
   /** Write the Level's idle hint as the current note (after 20 s with no edit). */
   showHint(): void;
+  /** Title -> playing: select B2 and notify. Does nothing in any other phase. */
+  startPlaying(): void;
 };
 
 export type AdvanceResult = { ok: true } | { ok: false; reason: 'last-level' } | LevelFailure;
@@ -110,6 +112,8 @@ export function createGameState(
     startLevelIndex?: number;
     /** Debug entry: apply the Level's Stored_Solution before the first render. */
     solved?: boolean;
+    /** First phase: `title` shows the Title_Card; the default `playing` skips it. */
+    startPhase?: Phase;
     hooks?: GameHooks;
   } = {},
 ): CreateGameResult {
@@ -130,6 +134,7 @@ export function createGameState(
   let selection: CellAddress = START_SELECTION;
   let reducedMotion = options.reducedMotion ?? false;
   let muted = options.muted ?? false;
+  let phase: Phase = options.startPhase ?? 'playing';
   let flickerTick = 0;
   let note = level.notes.opening;
   let solvedFired = false;
@@ -154,7 +159,7 @@ export function createGameState(
       objectives,
       goals,
       levelCount: levelTexts.length,
-      phase: 'playing',
+      phase,
       touched: new Set(touchedCells),
       scene,
       note,
@@ -214,6 +219,14 @@ export function createGameState(
     showHint() {
       note = selectNote({ event: 'hint', notes: level.notes });
       snapshot = { ...snapshot, note };
+      notify();
+    },
+    startPlaying() {
+      const next = nextPhase(phase, { type: 'start' });
+      if (next === phase) return;
+      phase = next;
+      selection = START_SELECTION;
+      snapshot = { ...snapshot, phase, selection };
       notify();
     },
     select(address) {

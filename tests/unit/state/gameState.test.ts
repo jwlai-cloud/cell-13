@@ -266,3 +266,37 @@ describe('touch', () => {
     expect(game.getSnapshot().touched.size).toBe(0);
   });
 });
+
+describe('phase and startPlaying', () => {
+  function startAt(startPhase?: 'title' | 'playing') {
+    const fakes = makeFakes();
+    const created = createGameState([level1, level2], fakes.renderers, startPhase ? { startPhase } : {});
+    if (!created.ok) throw new Error('rejected');
+    return { game: created.game, calls: fakes.calls };
+  }
+
+  it('starts in playing by default and in title when asked', () => {
+    expect(startAt().game.getSnapshot().phase).toBe('playing');
+    expect(startAt('title').game.getSnapshot().phase).toBe('title');
+  });
+
+  it('startPlaying moves title to playing, selects B2 and notifies every renderer', () => {
+    const { game, calls } = startAt('title');
+    game.select('C3');
+    const before = calls.ledger.length;
+    game.startPlaying();
+    const s = game.getSnapshot();
+    expect(s.phase).toBe('playing');
+    expect(s.selection).toBe('B2');
+    expect(calls.ledger).toHaveLength(before + 1);
+    expect(calls.hotel).toHaveLength(before + 1);
+  });
+
+  it('startPlaying does nothing when not on the title', () => {
+    const { game, calls } = startAt();
+    const before = calls.ledger.length;
+    game.startPlaying();
+    expect(calls.ledger).toHaveLength(before);
+    expect(game.getSnapshot().phase).toBe('playing');
+  });
+});

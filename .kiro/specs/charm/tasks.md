@@ -55,7 +55,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 1.2, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13_
 
-- [ ] 4. Title card and phase flow
+- [x] 4. Title card and phase flow
   - Create `src/state/flow.ts` (pure `nextPhase`) and wire `phase` into `GameState` and `Snapshot`; add `startPlaying()`.
   - Create `src/ui/cards/titleCard.ts`: game name, the line "Write formulas. Build a haunted hotel.", three inline-SVG pictures drawn in code with the three captions, and a Start_Button of at least 44 by 44 px. Inline `role="region"`, never `role="dialog"`. Focus the button on show; set `inert` on the Ledger while it shows.
   - Add the `title` parameter to `src/state/debugQuery.ts` (default on; `title=0` skips it). In `src/main.ts` the Start gesture hides the card, selects B2, focuses the Formula_Bar and starts the Audio_Engine.

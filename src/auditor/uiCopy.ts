@@ -10,7 +10,7 @@ export const GOAL_DEFAULTS = {
 export const TITLE_CARD = {
   name: 'Cell 13',
   line: 'Write formulas. Build a haunted hotel.',
-  captions: ['Click a cell', 'Type a number or a formula', 'Watch the hotel light up'],
+  captions: ['1. Click a cell.', '2. Type a number or a formula.', '3. Press Enter and watch the hotel.'],
   startLabel: 'Start',
   regionLabel: 'Welcome to Cell 13',
 } as const;

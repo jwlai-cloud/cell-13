@@ -6,9 +6,17 @@ import { createGameState, type Renderers } from '../../../src/state/gameState';
 
 describe('parseDebugQuery', () => {
   it('reads valid values', () => {
-    expect(parseDebugQuery('?level=2&solved=1&flash=1')).toEqual({ level: 2, solved: true, flash: true });
-    expect(parseDebugQuery('level=1&solved=0&flash=0')).toEqual({ level: 1, solved: false, flash: false });
-    expect(parseDebugQuery('?flash=1')).toEqual({ level: 1, solved: false, flash: true });
+    expect(parseDebugQuery('?level=2&solved=1&flash=1')).toEqual({ level: 2, solved: true, flash: true, title: true });
+    expect(parseDebugQuery('level=1&solved=0&flash=0')).toEqual({ level: 1, solved: false, flash: false, title: true });
+    expect(parseDebugQuery('?flash=1')).toEqual({ level: 1, solved: false, flash: true, title: true });
+  });
+
+  it('reads the title parameter: on by default, 0 skips the Title_Card', () => {
+    expect(parseDebugQuery('').title).toBe(true);
+    expect(parseDebugQuery('?title=1').title).toBe(true);
+    expect(parseDebugQuery('?title=0').title).toBe(false);
+    expect(parseDebugQuery('?title=0&level=2&solved=1')).toEqual({ level: 2, solved: true, flash: false, title: false });
+    for (const q of ['?title=', '?title=no', '?title=2', '?title=false']) expect(parseDebugQuery(q).title).toBe(true);
   });
 
   it('uses the defaults when parameters are missing', () => {
@@ -21,7 +29,7 @@ describe('parseDebugQuery', () => {
     for (const q of ['?level=3', '?level=0', '?level=abc', '?level=', '?solved=2', '?solved=true', '?flash=yes', '?level=1.5', '?level=%E0%A4%A']) {
       expect(parseDebugQuery(q)).toEqual(DEFAULT_DEBUG_QUERY);
     }
-    expect(parseDebugQuery('?level=9&solved=1&flash=x')).toEqual({ level: 1, solved: true, flash: false });
+    expect(parseDebugQuery('?level=9&solved=1&flash=x')).toEqual({ level: 1, solved: true, flash: false, title: true });
   });
 });
 
