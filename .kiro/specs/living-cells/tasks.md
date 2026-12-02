@@ -135,7 +135,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 9.3, 10.3**
     - Commit.
 
-  - [~] 3.10 Property test: invalid text diagnosed
+  - [x] 3.10 Property test: invalid text diagnosed
     - `tests/property/invalid-text-diagnosed.property.test.ts`: out-of-range numbers, negatives, decimals, malformed and out-of-grid references; diagnostic address equals the Cell and reason is non-empty.
     - **Property 9: Out-of-range and malformed text always produces a diagnostic naming the Cell**
     - **Validates: Requirements 9.4, 9.5**

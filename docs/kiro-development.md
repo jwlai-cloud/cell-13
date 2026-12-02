@@ -128,3 +128,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Inputs: a random Grid from 1x1 to 6x6, shuffled with `fc.shuffledSubarray` (no `Math.random`). A random non-empty subset of Cells is empty, some written as `''` and some absent from the map. Other Cells either reference an empty Cell directly or form one reference chain that ends at an empty Cell.
 - Checks: empty and absent Cells have value 0; every referrer and every chain Cell has value 0 and no diagnostic; each direct referrer has `dependencies` equal to its target. A fixed example (`=A1` with A1 absent) is kept as a plain test.
 - Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 12 files, 46 tests passed. `npx tsc --noEmit` passed.
+### Task 3.10: Property 9, invalid text is diagnosed (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `tests/property/invalid-text-diagnosed.property.test.ts`, tagged Property 9, Validates Requirements 9.4 and 9.5. It runs 300 cases (the minimum is 100).
+- Inputs: a random Grid from 1x1 to 6x6 with one Cell holding invalid text and every other Cell a valid literal. The invalid text is a number above 999, a negative, a decimal, malformed text (`=`, `=A0`, `abc`, `=A1+1` and similar) or a reference past the Grid edge. No `Math.random` is used.
+- Checks: the Cell has exactly one diagnostic with its own address, a non-empty reason, kind `parse` or `range`, and value 0; no other Cell is blamed. Six fixed examples are kept as regression anchors.
+- Surprise: my first out-of-grid generator built `fc.integer({min: 6, max: 5})` for 6-column Grids and threw. Fixed in the test by skipping the past-column case when the Grid is 6 wide. No source change.
+- Result: `npm test`: 13 files, 53 tests passed. `npx tsc --noEmit` passed.
