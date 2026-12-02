@@ -7,6 +7,7 @@
 import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
+import { parseDebugQuery } from './state/debugQuery';
 import { createGameState, type Renderer, type Snapshot } from './state/gameState';
 import { createHotel } from './ui/hotel/Hotel';
 import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from './ui/layout/Layout';
@@ -66,7 +67,13 @@ if (app) {
   };
 
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  const created = createGameState([level1Text, level2Text], { ledger, hotel: hotelRenderer, audio, auditor }, { reducedMotion });
+  // Debug entry: ?level=&solved=&flash=. The flash flag is read for the Lightning part (a later task).
+  const debug = parseDebugQuery(window.location.search);
+  const created = createGameState(
+    [level1Text, level2Text],
+    { ledger, hotel: hotelRenderer, audio, auditor },
+    { reducedMotion, startLevelIndex: debug.level - 1, solved: debug.solved },
+  );
   if (!created.ok) {
     showLevelError(ledgerPanel, created.fieldPath, created.reason);
   }

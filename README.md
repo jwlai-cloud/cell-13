@@ -33,6 +33,18 @@ Levels in this version:
 
 Controls: mouse and keyboard only. The ledger has a **Mute** button and a **Reduced motion** switch, both reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
 
+## Debug query
+
+For development and screenshots, the game reads optional URL parameters at load. They are not a level menu and the game never shows them.
+
+| Parameter | Values | Effect |
+|---|---|---|
+| `level` | `1` or `2` | Start on that level. |
+| `solved` | `0` or `1` | With `1`, apply the level's `storedSolution` before the first render. |
+| `flash` | `0` or `1` | With `1`, force the lightning flash on the first frame. |
+
+Unknown or invalid values fall back to the defaults (`level=1`, `solved=0`, `flash=0`). Example: `http://localhost:5173/cell-13/?level=2&solved=1`.
+
 ## Formula features
 
 Supported in this version:

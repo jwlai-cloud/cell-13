@@ -66,15 +66,28 @@ function inGrid(level: LevelSchema, address: CellAddress): boolean {
 export function createGameState(
   levelTexts: readonly string[],
   renderers: Renderers,
-  options: { reducedMotion?: boolean; muted?: boolean } = {},
+  options: {
+    reducedMotion?: boolean;
+    muted?: boolean;
+    /** Debug entry: 0-based Level to start on. Out-of-range values fall back to 0. */
+    startLevelIndex?: number;
+    /** Debug entry: apply the Level's Stored_Solution before the first render. */
+    solved?: boolean;
+  } = {},
 ): CreateGameResult {
-  const first = levelTexts[0];
-  const loaded = loadLevelFromJson(first ?? '');
+  const requested = options.startLevelIndex ?? 0;
+  const levelIndex = Number.isInteger(requested) && requested >= 0 && requested < levelTexts.length ? requested : 0;
+  const loaded = loadLevelFromJson(levelTexts[levelIndex] ?? '');
   if (!loaded.ok) return loaded;
 
   const level = loaded.level;
-  const levelIndex = 0;
   const cellTexts = new Map<CellAddress, string>(Object.entries(level.initialCells));
+  if (options.solved) {
+    for (const edit of level.storedSolution) {
+      if (edit.text === '') cellTexts.delete(edit.cell);
+      else cellTexts.set(edit.cell, edit.text);
+    }
+  }
   let selection: CellAddress = START_SELECTION;
   let reducedMotion = options.reducedMotion ?? false;
   let muted = options.muted ?? false;

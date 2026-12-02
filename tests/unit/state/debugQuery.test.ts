@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import level1 from '../../../levels/level-1.json?raw';
+import level2 from '../../../levels/level-2.json?raw';
+import { DEFAULT_DEBUG_QUERY, parseDebugQuery } from '../../../src/state/debugQuery';
+import { createGameState, type Renderers } from '../../../src/state/gameState';
+
+describe('parseDebugQuery', () => {
+  it('reads valid values', () => {
+    expect(parseDebugQuery('?level=2&solved=1&flash=1')).toEqual({ level: 2, solved: true, flash: true });
+    expect(parseDebugQuery('level=1&solved=0&flash=0')).toEqual({ level: 1, solved: false, flash: false });
+    expect(parseDebugQuery('?flash=1')).toEqual({ level: 1, solved: false, flash: true });
+  });
+
+  it('uses the defaults when parameters are missing', () => {
+    expect(parseDebugQuery('')).toEqual(DEFAULT_DEBUG_QUERY);
+    expect(parseDebugQuery('?')).toEqual(DEFAULT_DEBUG_QUERY);
+    expect(parseDebugQuery('?other=1')).toEqual(DEFAULT_DEBUG_QUERY);
+  });
+
+  it('falls back to the defaults for invalid values without throwing', () => {
+    for (const q of ['?level=3', '?level=0', '?level=abc', '?level=', '?solved=2', '?solved=true', '?flash=yes', '?level=1.5', '?level=%E0%A4%A']) {
+      expect(parseDebugQuery(q)).toEqual(DEFAULT_DEBUG_QUERY);
+    }
+    expect(parseDebugQuery('?level=9&solved=1&flash=x')).toEqual({ level: 1, solved: true, flash: false });
+  });
+});
+
+describe('createGameState with debug options', () => {
+  const noop = { render() {} };
+  const renderers: Renderers = { ledger: noop, hotel: noop, audio: noop, auditor: noop };
+
+  it('jumps to Level 2 and applies its Stored_Solution before the first render', () => {
+    const created = createGameState([level1, level2], renderers, { startLevelIndex: 1, solved: true });
+    if (!created.ok) throw new Error('rejected');
+    const s = created.game.getSnapshot();
+    expect(s.level.id).toBe('level-2');
+    expect(s.levelIndex).toBe(1);
+    expect(s.objectives.allMet).toBe(true);
+  });
+
+  it('applies the Level 1 Stored_Solution and leaves it unsolved by default', () => {
+    const solved = createGameState([level1, level2], renderers, { solved: true });
+    const plain = createGameState([level1, level2], renderers);
+    if (!solved.ok || !plain.ok) throw new Error('rejected');
+    expect(solved.game.getSnapshot().objectives.allMet).toBe(true);
+    expect(plain.game.getSnapshot().objectives.allMet).toBe(false);
+  });
+
+  it('falls back to Level 1 for an out-of-range start index', () => {
+    const created = createGameState([level1, level2], renderers, { startLevelIndex: 7 });
+    if (!created.ok) throw new Error('rejected');
+    expect(created.game.getSnapshot().levelIndex).toBe(0);
+  });
+});

@@ -257,7 +257,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 7.3, 7.4, 7.6, 10.8, 11.2_
 
-  - [~] 7.3 Debug query entry
+  - [x] 7.3 Debug query entry
     - Implement a query parser in `src/state/debugQuery.ts` that reads `?level={1|2}&solved={0|1}&flash={0|1}` at boot. Unknown or invalid values fall back to the defaults (level 1, solved 0, flash 0) without throwing.
     - When `level` is given, jump straight to that Level. When `solved=1`, apply that Level's Stored_Solution before the first render. When `flash=1`, force the Lightning flash on the first frame.
     - Document the query in `README.md`.
