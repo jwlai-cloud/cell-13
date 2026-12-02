@@ -102,6 +102,19 @@ describe('import boundary', () => {
     expect(scoreViolations(`${SRC}/audio/score.ts`, source!)).toEqual([]);
   });
 
+  it('only src/audio/engine.ts contains new AudioContext', () => {
+    const offenders = Object.entries(SOURCES)
+      .filter(([file, source]) => /\bnew\s+(webkit)?AudioContext\b/i.test(stripComments(source)) && file !== `${SRC}/audio/engine.ts`)
+      .map(([file]) => file);
+    expect(offenders).toEqual([]);
+  });
+
+  it('src/audio/music.ts never names the global AudioContext', () => {
+    const source = SOURCES[`${SRC}/audio/music.ts`];
+    expect(source).toBeDefined();
+    expect(/\bAudioContext\b/.test(stripComments(source!))).toBe(false);
+  });
+
   describe('the checks can fail', () => {
     it('flags AudioContext, window. and document. in the score', () => {
       expect(scoreViolations('s', `const c = new AudioContext();`)).toHaveLength(1);

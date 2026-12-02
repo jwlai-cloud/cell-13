@@ -452,3 +452,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: `tests/unit/audio/score.test.ts`, Property 22 in `tests/property/music-layers-follow-lit-rooms.property.test.ts`, and the import-boundary test now checks `score.ts` has no `AudioContext`, `window.` or `document.`.
 - Visual check: skipped, because this task changes no visible output.
 - Result: `npm test` 69 files, 577 tests passed; `npx tsc --noEmit` and `npm run build` passed.
+
+### Charm task 20: Music scheduler (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. New src/audio/music.ts: createMusicScheduler(deps) takes the context, music bus, clock and timer as arguments and never names the global AudioContext. A 50 ms timer schedules notes up to 0.2 s ahead; each note is a sine or triangle oscillator with a 0.03 s attack, an exponential release and a stop 0.05 s after its end, tracked in a live set and removed in onended. Bar times come from a fixed start (t0 + bar * barSeconds), so the 12-bar loop has no gap or drift. setLitValues is read when a bar is prepared, so layers change at the next bar line. setEnabled(false) ramps the bus to 0 over 0.5 s and then stops; stop() stops and disconnects every live node and is idempotent.
+- Tests: tests/unit/audio/music.test.ts (fake context and timer, helper in musicRig.ts), Property 21 in tests/property/music-no-leaked-nodes.property.test.ts, and the import-boundary test now checks that only engine.ts contains new AudioContext. The scheduler is not wired into engine.ts yet (task 21).
+- Visual check: skipped, because this task changes no visible output.
+- Result: npm test 71 files, 591 tests passed; npx tsc --noEmit and npm run build passed.

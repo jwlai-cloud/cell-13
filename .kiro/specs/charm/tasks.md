@@ -178,7 +178,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 17.2, 17.3, 17.4, 17.5, 17.6, 17.11, 22.1, 22.5_
 
-- [ ] 20. Music scheduler
+- [x] 20. Music scheduler
   - Create `src/audio/music.ts`: `createMusicScheduler(deps)` with a 50 ms look-ahead timer that schedules notes up to 0.2 s ahead on the audio clock; sine or triangle notes with a 0.03 s attack and an exponential release, each stopped and disconnected at its end; a live-node set; bar times from a fixed start so the loop has no gap, overlap or drift; `setLitValues` applied at the next bar line; `setEnabled(false)` fades in 0.5 s then stops; `stop()` stops and disconnects every live node.
   - The module takes the context, clock and timer as arguments and never names the global `AudioContext`.
   - Tests: `tests/unit/audio/music.test.ts` with a fake context and timer; Property 21 (no node left after stop, no gain above the cap, no note over 2 s); static test that only `engine.ts` contains `new AudioContext`.
