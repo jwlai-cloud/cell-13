@@ -183,7 +183,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 10.8, 12.4, 13.2, 13.3, 13.4, 13.10, 17.1_
 
-  - [~] 3.18 Property test: Corridors from dependency edges
+  - [x] 3.18 Property test: Corridors from dependency edges
     - `tests/property/corridor-from-dependency-edge.property.test.ts`.
     - **Property 12: A Corridor exists exactly for each Room-to-Room dependency edge**
     - **Validates: Requirements 13.2, 13.4**
