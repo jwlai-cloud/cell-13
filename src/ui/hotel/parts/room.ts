@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { RoomSceneState } from '../../../scene/deriveSceneState';
 import { PALETTE } from '../palette';
+import { SLOT_INNER_HEIGHT, SLOT_PITCH_X, SLOT_PITCH_Y, slotWorldCenter } from '../slots';
 import {
   drawPlateBackground,
   makeFloorTexture,
@@ -27,10 +28,10 @@ export type RoomPart = {
 
 /** Room box size in world units, and spacing between Room slots. */
 export const ROOM_WIDTH = 2.6;
-export const ROOM_HEIGHT = 2.2;
+export const ROOM_HEIGHT = SLOT_INNER_HEIGHT;
 export const ROOM_DEPTH = 2.6;
-export const ROOM_SPACING_X = 3.2;
-export const ROOM_SPACING_Y = 2.6;
+export const ROOM_SPACING_X = SLOT_PITCH_X;
+export const ROOM_SPACING_Y = SLOT_PITCH_Y;
 
 /** Lit light intensity at value 1 and at value 999 (point light, candela-like units). */
 export const LIGHT_MIN = 0.8;
@@ -38,7 +39,7 @@ export const LIGHT_MAX = 6;
 
 /** World centre of a Room from its Level position. Floor 0 sits on the ground. */
 export function roomWorldPosition(col: number, floor: number): THREE.Vector3 {
-  return new THREE.Vector3(col * ROOM_SPACING_X, floor * ROOM_SPACING_Y + ROOM_HEIGHT / 2, 0);
+  return slotWorldCenter({ col, floor });
 }
 
 /**
@@ -91,6 +92,8 @@ export type RoomPartOptions = {
   cellName: string;
   /** Picks the wallpaper and the props. Any integer; the Hotel derives it from the slot, so it is stable. */
   variant?: number;
+  /** An Empty_Slot: furnished and unlit, with a muted Cell address and no ghost eyes. */
+  empty?: boolean;
 };
 
 /** Number of distinct prop sets. */
@@ -394,6 +397,7 @@ export function createRoomPart(
   // Visible from the first frame, so they are on screen well within 5 seconds of load.
   const eyes = new THREE.Group();
   eyes.name = `eyes:${roomId}`;
+  eyes.visible = options.empty !== true;
   const eyeGeo = new THREE.SphereGeometry(0.1, 10, 8);
   geometries.push(eyeGeo);
   const eyeMat = track(new THREE.MeshBasicMaterial({ color: PALETTE.ghostCyan, toneMapped: false }));
@@ -432,7 +436,7 @@ export function createRoomPart(
     floorMat.emissiveIntensity = lift * 0.8;
     shadeMat.emissiveIntensity = lit ? (0.9 + 0.6 * k) * factor : 0;
     glowMat.opacity = lit ? (0.22 + 0.3 * k) * factor : 0;
-    labelMat.color.setScalar(lit ? 1 : 0.55);
+    labelMat.color.setScalar(lit ? 1 : options.empty ? 0.42 : 0.55);
   };
   apply(1);
 

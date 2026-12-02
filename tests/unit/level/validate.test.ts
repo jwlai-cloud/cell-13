@@ -69,6 +69,27 @@ describe('validateLevel', () => {
     expect(failureOf(data).fieldPath).toBe('rooms[1].cell');
   });
 
+  it('rejects a room whose position differs from the one its cell implies (Charm 7.6)', () => {
+    const column = fixture();
+    (column.rooms as { position: { col: number; floor: number } }[])[1]!.position = { col: 2, floor: 0 };
+    const failure = failureOf(column);
+    expect(failure.fieldPath).toBe('rooms[1].position');
+    expect(failure.reason).toContain('B1');
+    const floor = fixture();
+    (floor.rooms as { position: { col: number; floor: number } }[])[0]!.position = { col: 0, floor: 1 };
+    expect(failureOf(floor).fieldPath).toBe('rooms[0].position');
+  });
+
+  it('accepts a room whose position equals the cell-implied position', () => {
+    const data = fixture();
+    (data.rooms as { cell: string; position: { col: number; floor: number } }[])[1] = {
+      cell: 'C3',
+      position: { col: 2, floor: 2 },
+      id: 'annex',
+    } as never;
+    expect(validateLevel(data).ok).toBe(true);
+  });
+
   it('rejects a duplicate room id', () => {
     const data = fixture();
     (data.rooms as { id: string }[])[1]!.id = 'lobby';

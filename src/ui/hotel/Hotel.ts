@@ -11,7 +11,9 @@ import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
 import { VignetteShader } from './vignette';
-import { createRoomPart, roomWorldPosition, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
+import { createRoomPart, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
+import { allSlots, slotWorldCenter, SLOT_INNER_HEIGHT } from './slots';
+import { createAxesPart, type AxesPart } from './parts/axes';
 import { createFacadePart, type FacadePart } from './parts/facade';
 import { createBackdropPart } from './parts/backdrop';
 import { createSignPart, type SignPart } from './parts/sign';
@@ -192,16 +194,27 @@ export function createHotel(
   const lightning: LightningPart = createLightningPart(building);
   if (options.forceFlash) lightning.forceFlash();
   let facade: FacadePart | null = null;
+  let axes: AxesPart | null = null;
+  // Furnished, unlit Empty_Slot parts (one per Grid Cell without a Room) and their window spots.
+  let emptyParts: RoomPart[] = [];
   const unlitWindows = new Map<string, THREE.Vector3>();
-  // Unlit windows: the dark Rooms' own windows and the closed windows of empty slots.
+  // Unlit windows: the dark Rooms' own windows and the windows of empty slots.
   const refreshWindows = (): void =>
-    lightning.setUnlitWindows([...unlitWindows.values(), ...(facade?.windowSpots ?? [])]);
+    lightning.setUnlitWindows([
+      ...unlitWindows.values(),
+      ...emptyParts.map((p) => p.position.clone().add(WINDOW_OFFSET)),
+      ...(facade?.windowSpots ?? []),
+    ]);
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
+    for (const p of emptyParts) p.dispose();
     for (const p of guestParts.values()) p.dispose();
     for (const p of corridorParts.values()) p.dispose();
     signPart?.dispose();
     signPart = null;
+    axes?.dispose();
+    axes = null;
+    emptyParts = [];
     facade?.dispose();
     facade = null;
     roomParts = new Map();
@@ -260,26 +273,34 @@ export function createHotel(
     camera,
     loadLevel(level: LevelSchema): void {
       disposeParts();
-      // The building spans at least a 2 by 2 grid and every Room slot, so empty slots read as closed windows.
-      let columns = 2;
-      let floors = 2;
+      // One Slot per Grid Cell: a Room part where a Room is bound, a furnished unlit Empty_Slot otherwise.
+      const columns = Math.max(1, level.grid.columns);
+      const floors = Math.max(1, level.grid.rows);
+      const byCell = new Map<string, (typeof level.rooms)[number]>();
+      for (const room of level.rooms) byCell.set(room.cell, room);
       const occupied = new Set<string>();
-      for (const room of level.rooms) {
-        columns = Math.max(columns, room.position.col + 1);
-        floors = Math.max(floors, room.position.floor + 1);
-        occupied.add(`${room.position.col},${room.position.floor}`);
-      }
+      for (const slot of allSlots(level.grid)) occupied.add(`${slot.col},${slot.floor}`);
       facade = createFacadePart(building, { columns, floors, occupied });
       facade.setReducedMotion(reducedMotion);
-      for (const room of level.rooms) {
-        const pos = roomWorldPosition(room.position.col, room.position.floor);
-        roomPositions.set(room.id, pos);
-        const part = createRoomPart(building, room.id, pos, {
-          cellName: room.cell,
-          variant: variantForSlot(room.position.col, room.position.floor),
-        });
-        part.setReducedMotion(reducedMotion);
-        roomParts.set(room.id, part);
+      axes = createAxesPart(building, { columns, rows: floors }, SLOT_INNER_HEIGHT / 2);
+      for (const slot of allSlots(level.grid)) {
+        const room = byCell.get(slot.cell);
+        const pos = slotWorldCenter(slot);
+        const variant = variantForSlot(slot.col, slot.floor);
+        if (room) {
+          roomPositions.set(room.id, pos);
+          const part = createRoomPart(building, room.id, pos, { cellName: room.cell, variant });
+          part.setReducedMotion(reducedMotion);
+          roomParts.set(room.id, part);
+        } else {
+          const part = createRoomPart(building, `empty-${slot.cell}`, pos, {
+            cellName: slot.cell,
+            variant,
+            empty: true,
+          });
+          part.setReducedMotion(reducedMotion);
+          emptyParts.push(part);
+        }
       }
       buildingCentreX = (facade.bounds.min.x + facade.bounds.max.x) / 2;
       pivot.position.set(buildingCentreX, 0, 0);

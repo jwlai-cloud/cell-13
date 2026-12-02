@@ -42,13 +42,7 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
       id: wordArb,
       name: wordArb,
       initialCells: fc.dictionary(addressArb, cellTextArb, { maxKeys: 36, noNullPrototype: true }),
-      rooms: fc.array(
-        fc.record({
-          cell: addressArb,
-          position: fc.record({ col: fc.nat({ max: 20 }), floor: fc.nat({ max: 20 }) }, { noNullPrototype: true }),
-        }),
-        { maxLength: 6 },
-      ),
+      rooms: fc.array(fc.record({ cell: addressArb }), { maxLength: 6 }),
       guestSeeds: fc.array(
         fc.record({ pick: fc.nat(), trait: traitArb, wish: fc.option(labelArb, { nil: undefined }) }),
         { maxLength: 4 },
@@ -67,7 +61,12 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
       notes: fc.record({ opening: wordArb, hint: wordArb, solved: wordArb }, { noNullPrototype: true }),
     })
     .map((seed): LevelSchema => {
-      const rooms = seed.rooms.map((room, i) => ({ id: `room-${i}`, ...room }));
+      const rooms = seed.rooms.map((room, i) => ({
+        id: `room-${i}`,
+        cell: room.cell,
+        // The validator requires the position the cell implies (column letter, row minus 1).
+        position: { col: room.cell.charCodeAt(0) - 65, floor: Number(room.cell.slice(1)) - 1 },
+      }));
       const guests =
         rooms.length === 0
           ? []

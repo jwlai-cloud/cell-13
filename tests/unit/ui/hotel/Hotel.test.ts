@@ -5,6 +5,27 @@ import { CAMERA_ELEVATION_DEG } from '../../../../src/ui/hotel/palette';
 import { MAX_VIGNETTE, VignetteShader } from '../../../../src/ui/hotel/vignette';
 import { BLOOM_STRENGTH, BLOOM_THRESHOLD } from '../../../../src/ui/hotel/Hotel';
 import source from '../../../../src/ui/layout/Layout.ts?raw';
+import hotelSource from '../../../../src/ui/hotel/Hotel.ts?raw';
+import { allSlots } from '../../../../src/ui/hotel/slots';
+import level1Text from '../../../../levels/level-1.json?raw';
+import sandboxText from '../../../../levels/sandbox.json?raw';
+
+describe('Hotel Slots (Charm 7.1, 7.3)', () => {
+  // The Hotel needs WebGL, so the layout is checked through the pure slot list it is built from and
+  // through its source: one part per Slot, taken from the Level's Grid and not from the Rooms.
+  it('has one Slot per Grid Cell: 9 for a 3 by 3 Level and 36 for the sandbox', () => {
+    const level1 = JSON.parse(level1Text) as { grid: { columns: number; rows: number } };
+    const sandbox = JSON.parse(sandboxText) as { grid: { columns: number; rows: number } };
+    expect(allSlots(level1.grid)).toHaveLength(9);
+    expect(allSlots(sandbox.grid)).toHaveLength(36);
+  });
+
+  it('builds a Room part or an Empty_Slot part for every Slot of the Grid, plus axis labels', () => {
+    expect(hotelSource).toContain('allSlots(level.grid)');
+    expect(hotelSource).toContain('empty: true');
+    expect(hotelSource).toContain('createAxesPart');
+  });
+});
 
 describe('Hotel camera and palette', () => {
   it('places the camera about 40 degrees above the target', () => {

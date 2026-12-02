@@ -95,7 +95,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 9.5, 9.6, 9.7, 21.7_
 
-- [ ] 9. Slot mapping, position rule and dollhouse layout
+- [x] 9. Slot mapping, position rule and dollhouse layout
   - Create `src/ui/hotel/slots.ts` (pure): `cellToSlot`, `slotToCell`, `allSlots`, `slotWorldCenter`, with `SLOT_WIDTH = 6` and `SLOT_HEIGHT = 5`.
   - Add the validator rule that `rooms[i].position` equals the cell-implied position (path `rooms[i].position`); fix any position that differs in `levels/level-1.json`, `level-2.json` and `sandbox.json`; update the level round-trip generator.
   - In `Hotel.ts`, build one Slot per Grid Cell: Room parts for Rooms, furnished unlit Empty_Slots otherwise (muted Cell address). Add `parts/axes.ts` with column letters along the bottom and floor numbers up the side (canvas textures, self-hosted font). Keep every Room visible; keep the Cell address painted on each floor.

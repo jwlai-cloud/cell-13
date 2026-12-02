@@ -94,6 +94,16 @@ function checkRooms(data: Obj, grid: GridShape): LevelFailure | Set<string> {
         return fail(`${at}.position.${key}`, `position.${key} must be a whole number of 0 or more`);
       }
     }
+    // The Room must sit in the Slot its Cell implies: column letter (A is 0) and row minus 1.
+    const cell = /^([A-F])([1-9][0-9]*)$/.exec(room.cell as string);
+    const impliedCol = cell ? (cell[1] as string).charCodeAt(0) - 65 : -1;
+    const impliedFloor = cell ? Number(cell[2]) - 1 : -1;
+    if (position.col !== impliedCol || position.floor !== impliedFloor) {
+      return fail(
+        at + '.position',
+        `position must match cell ${String(room.cell)}: col ${impliedCol} and floor ${impliedFloor}`,
+      );
+    }
   }
   return ids;
 }
