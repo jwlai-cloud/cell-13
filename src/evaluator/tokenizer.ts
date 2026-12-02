@@ -7,6 +7,9 @@ export type Token =
   | { kind: 'number'; raw: string } // a run of decimal digits
   | { kind: 'equals' }
   | { kind: 'identifier'; raw: string } // letters then optional digits, e.g. "A1"
+  | { kind: 'lparen' }
+  | { kind: 'rparen' }
+  | { kind: 'colon' }
   | { kind: 'eof' }
   | { kind: 'invalid'; raw: string }; // a run of characters that fit no other token
 
@@ -19,7 +22,7 @@ function isLetter(ch: string): boolean {
 }
 
 function startsToken(ch: string): boolean {
-  return ch === '=' || isDigit(ch) || isLetter(ch);
+  return ch === '=' || ch === '(' || ch === ')' || ch === ':' || isDigit(ch) || isLetter(ch);
 }
 
 /**
@@ -37,6 +40,15 @@ export function tokenize(text: string): Token[] {
 
     if (ch === '=') {
       tokens.push({ kind: 'equals' });
+      i += 1;
+    } else if (ch === '(') {
+      tokens.push({ kind: 'lparen' });
+      i += 1;
+    } else if (ch === ')') {
+      tokens.push({ kind: 'rparen' });
+      i += 1;
+    } else if (ch === ':') {
+      tokens.push({ kind: 'colon' });
       i += 1;
     } else if (isDigit(ch)) {
       const start = i;

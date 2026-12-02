@@ -50,6 +50,33 @@ describe('tokenize', () => {
     expect(tokens).toEqual([{ kind: 'number', raw: '7'.repeat(64) }, { kind: 'eof' }]);
   });
 
+  it('reads =SUM(A1:C1) as equals, identifier, lparen, identifier, colon, identifier, rparen', () => {
+    expect(tokenize('=SUM(A1:C1)')).toEqual([
+      { kind: 'equals' },
+      { kind: 'identifier', raw: 'SUM' },
+      { kind: 'lparen' },
+      { kind: 'identifier', raw: 'A1' },
+      { kind: 'colon' },
+      { kind: 'identifier', raw: 'C1' },
+      { kind: 'rparen' },
+      { kind: 'eof' },
+    ]);
+  });
+
+  it('reads ( ) and : on their own as single tokens', () => {
+    expect(tokenize('()')).toEqual([{ kind: 'lparen' }, { kind: 'rparen' }, { kind: 'eof' }]);
+    expect(tokenize(':')).toEqual([{ kind: 'colon' }, { kind: 'eof' }]);
+  });
+
+  it('keeps other characters as invalid runs next to the new tokens', () => {
+    expect(tokenize('(+)')).toEqual([
+      { kind: 'lparen' },
+      { kind: 'invalid', raw: '+' },
+      { kind: 'rparen' },
+      { kind: 'eof' },
+    ]);
+  });
+
   it('does not throw on non-string input', () => {
     expect(tokenize(undefined as unknown as string)).toEqual([{ kind: 'eof' }]);
   });

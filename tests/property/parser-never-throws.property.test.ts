@@ -66,6 +66,20 @@ function assertWellFormed(outcome: ParseOutcome, grid: GridShape, address: strin
         }
         break;
       }
+      case 'sum': {
+        const from = /^([A-Z])([1-9][0-9]*)$/.exec(expr.from);
+        const to = /^([A-Z])([1-9][0-9]*)$/.exec(expr.to);
+        expect(from).not.toBeNull();
+        expect(to).not.toBeNull();
+        if (from && to) {
+          expect(columnNumber(from[1] ?? '')).toBeLessThanOrEqual(columnNumber(to[1] ?? ''));
+          expect(Number(from[2])).toBeLessThanOrEqual(Number(to[2]));
+          expect(columnNumber(to[1] ?? '')).toBeLessThanOrEqual(grid.columns);
+          expect(Number(to[2])).toBeLessThanOrEqual(grid.rows);
+          expect(from[1] === to[1] || from[2] === to[2]).toBe(true);
+        }
+        break;
+      }
       default:
         throw new Error(`unknown expression type ${JSON.stringify(expr)}`);
     }

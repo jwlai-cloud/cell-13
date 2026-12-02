@@ -11,5 +11,7 @@ export function print(expr: Expr): string {
       return String(expr.value);
     case 'reference':
       return `=${expr.address}`;
+    case 'sum':
+      return `=SUM(${expr.from}:${expr.to})`;
   }
 }

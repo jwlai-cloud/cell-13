@@ -208,7 +208,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 5: Level 3 with SUM
 
-- [ ] 24. SUM tokens, range helper, parser and printer
+- [x] 24. SUM tokens, range helper, parser and printer
   - Add `lparen`, `rparen` and `colon` tokens to `src/evaluator/tokenizer.ts`; add `{ type: 'sum'; from; to }` to `Expr`; create `src/evaluator/range.ts` (`normaliseRange`, `rangeCells`); parse `=SUM(<from>:<to>)` per the grammar table (case-insensitive, normalised order, row or column only, grid checks via the existing reference parser, the listed diagnostics); print `=SUM(A1:C1)` in `printer.ts`.
   - Tests: `tokenizer`, `range`, `parser` and `printer` unit tests covering every row of the grammar table; Property 16 (SUM round trip and no throw with `(`, `)` and `:`), extending the Property 3 generator.
   - Commit.

@@ -66,6 +66,49 @@ describe('parse', () => {
     }
   });
 
+  it('parses =SUM(A1:C1) and lower-case =sum(c1:a1) as the same normalised sum', () => {
+    const expected = { ok: true, expr: { type: 'sum', from: 'A1', to: 'C1' } };
+    expect(parse('=SUM(A1:C1)', grid)).toEqual(expected);
+    expect(parse('=sum(c1:a1)', grid)).toEqual(expected);
+  });
+
+  it('normalises a reversed column range and accepts a single-Cell range', () => {
+    expect(parse('=SUM(B4:B2)', grid)).toEqual({ ok: true, expr: { type: 'sum', from: 'B2', to: 'B4' } });
+    expect(parse('=SUM(A1:A1)', grid)).toEqual({ ok: true, expr: { type: 'sum', from: 'A1', to: 'A1' } });
+  });
+
+  it('rejects a block range with a parse diagnostic about one row or one column', () => {
+    const d = diagnosticOf('=SUM(A1:B2)', 'D4');
+    expect(d).toMatchObject({ address: 'D4', kind: 'parse' });
+    expect(d.reason).toContain('one row or one column');
+  });
+
+  it('rejects ranges that leave the Grid with a range diagnostic', () => {
+    for (const text of ['=SUM(A1:G1)', '=SUM(A1:A9)']) {
+      const d = diagnosticOf(text, 'C4');
+      expect(d).toMatchObject({ address: 'C4', kind: 'range' });
+      expect(d.reason).toContain('outside the Grid');
+    }
+  });
+
+  it('rejects a malformed SUM with the "write SUM like" message', () => {
+    for (const text of ['=SUM(A1)', '=SUM()', '=SUM(A1:C1', '=SUM(A1:C1)x', '=SUM(A1:)', '=SUM(:C1)']) {
+      const d = diagnosticOf(text);
+      expect(d.kind).toBe('parse');
+      expect(d.reason).toContain('write SUM like =SUM(A1:C1)');
+    }
+  });
+
+  it('rejects other function names and suggests SUM', () => {
+    const d = diagnosticOf('=AVG(A1:C1)');
+    expect(d.kind).toBe('parse');
+    expect(d.reason).toBe('AVG is not a function this hotel knows yet; try SUM');
+  });
+
+  it('rejects a SUM written with a bad address using the reference messages', () => {
+    expect(diagnosticOf('=SUM(A0:C1)').kind).toBe('parse');
+  });
+
   it('uses an empty address when the caller supplies none', () => {
     const outcome = parse('1000', grid);
     expect(outcome.ok).toBe(false);

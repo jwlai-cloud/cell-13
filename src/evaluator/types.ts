@@ -17,7 +17,8 @@ export type Diagnostic = {
 export type Expr =
   | { type: 'empty' }
   | { type: 'literal'; value: number } // integer 0 to 999
-  | { type: 'reference'; address: CellAddress };
+  | { type: 'reference'; address: CellAddress }
+  | { type: 'sum'; from: CellAddress; to: CellAddress }; // normalised: from <= to, one row or one column
 
 /** The result of evaluating the whole Grid once. */
 export type Evaluation_Result = {

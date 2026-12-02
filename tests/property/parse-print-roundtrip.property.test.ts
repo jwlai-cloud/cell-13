@@ -44,8 +44,47 @@ function referenceArb(grid: GridShape): fc.Arbitrary<ValidText> {
     });
 }
 
+// In-bounds SUM over one row or one column, written in either order and either case.
+function sumArb(grid: GridShape): fc.Arbitrary<ValidText> {
+  const rowRange = fc
+    .tuple(
+      fc.integer({ min: 1, max: grid.rows }),
+      fc.integer({ min: 1, max: grid.columns }),
+      fc.integer({ min: 1, max: grid.columns }),
+    )
+    .map(([row, c1, c2]) => ({
+      a: `${COLUMNS.charAt(c1 - 1)}${row}`,
+      b: `${COLUMNS.charAt(c2 - 1)}${row}`,
+      from: `${COLUMNS.charAt(Math.min(c1, c2) - 1)}${row}`,
+      to: `${COLUMNS.charAt(Math.max(c1, c2) - 1)}${row}`,
+    }));
+  const columnRange = fc
+    .tuple(
+      fc.integer({ min: 1, max: grid.columns }),
+      fc.integer({ min: 1, max: grid.rows }),
+      fc.integer({ min: 1, max: grid.rows }),
+    )
+    .map(([column, r1, r2]) => ({
+      a: `${COLUMNS.charAt(column - 1)}${r1}`,
+      b: `${COLUMNS.charAt(column - 1)}${r2}`,
+      from: `${COLUMNS.charAt(column - 1)}${Math.min(r1, r2)}`,
+      to: `${COLUMNS.charAt(column - 1)}${Math.max(r1, r2)}`,
+    }));
+  return fc.tuple(fc.oneof(rowRange, columnRange), fc.boolean()).map(([range, lower]) => {
+    const name = lower ? 'sum' : 'SUM';
+    const a = lower ? range.a.toLowerCase() : range.a;
+    const b = lower ? range.b.toLowerCase() : range.b;
+    return { text: `=${name}(${a}:${b})`, canonical: `=SUM(${range.from}:${range.to})` };
+  });
+}
+
 function validTextArb(grid: GridShape): fc.Arbitrary<ValidText> {
-  return fc.oneof(fc.constant({ text: '', canonical: '' }), literalArb, referenceArb(grid));
+  return fc.oneof(
+    fc.constant({ text: '', canonical: '' }),
+    literalArb,
+    referenceArb(grid),
+    sumArb(grid),
+  );
 }
 
 const caseArb = gridArb.chain((grid) => validTextArb(grid).map((valid) => ({ grid, valid })));

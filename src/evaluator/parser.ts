@@ -1,7 +1,9 @@
 // Parser (design Component 2). Pure, never throws, bounded work.
-// Grammar in this spec: empty | integer(0..999) | "=" CellAddress (inside the Grid).
+// Grammar: empty | integer(0..999) | "=" CellAddress | "=" SUM "(" CellAddress ":" CellAddress ")"
+// (the SUM range is one row or one column; every address must be inside the Grid).
 
 import { tokenize, type Token } from './tokenizer';
+import { normaliseRange } from './range';
 import type { CellAddress, Diagnostic, Expr, GridShape } from './types';
 
 export type ParseOutcome =
@@ -53,6 +55,53 @@ function parseReference(raw: string, address: CellAddress, grid: GridShape): Par
   return { ok: true, expr: { type: 'reference', address: `${letters}${digits}` } };
 }
 
+/** `=NAME(` ...: only SUM is known. Pattern: equals, identifier, lparen, identifier, colon, identifier, rparen, eof. */
+function parseFunction(
+  tokens: Token[],
+  text: string,
+  address: CellAddress,
+  grid: GridShape,
+): ParseOutcome {
+  const name = tokens[1];
+  const nameRaw = name?.kind === 'identifier' ? name.raw : '';
+  if (nameRaw.toUpperCase() !== 'SUM') {
+    return fail(
+      address,
+      'parse',
+      `${nameRaw.toUpperCase()} is not a function this hotel knows yet; try SUM`,
+    );
+  }
+
+  const fromToken = tokens[3];
+  const colon = tokens[4];
+  const toToken = tokens[5];
+  const close = tokens[6];
+  const end = tokens[7];
+  if (
+    fromToken?.kind !== 'identifier' ||
+    colon?.kind !== 'colon' ||
+    toToken?.kind !== 'identifier' ||
+    close?.kind !== 'rparen' ||
+    end?.kind !== 'eof'
+  ) {
+    return fail(address, 'parse', `"${text}" is not a complete SUM; write SUM like =SUM(A1:C1)`);
+  }
+
+  const from = parseReference(fromToken.raw, address, grid);
+  if (!from.ok) return from;
+  const to = parseReference(toToken.raw, address, grid);
+  if (!to.ok) return to;
+  if (from.expr.type !== 'reference' || to.expr.type !== 'reference') {
+    return fail(address, 'parse', `"${text}" is not a complete SUM; write SUM like =SUM(A1:C1)`);
+  }
+
+  const range = normaliseRange(from.expr.address, to.expr.address);
+  if (range === null) {
+    return fail(address, 'parse', 'SUM takes one row or one column such as A1:C1');
+  }
+  return { ok: true, expr: { type: 'sum', from: range.from, to: range.to } };
+}
+
 function describeNonLiteral(tokens: Token[], text: string): string {
   const first = tokens[0];
   const second = tokens[1];
@@ -100,6 +149,9 @@ export function parse(text: string, grid: GridShape, address: CellAddress = ''):
     }
 
     if (first?.kind === 'equals') {
+      if (second?.kind === 'identifier' && third?.kind === 'lparen') {
+        return parseFunction(tokens, source, address, grid);
+      }
       if (second?.kind === 'identifier' && third?.kind === 'eof') {
         return parseReference(second.raw, address, grid);
       }

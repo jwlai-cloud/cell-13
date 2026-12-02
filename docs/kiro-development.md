@@ -476,3 +476,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: `controls.test.ts` (new controls, names, order, state fields) and `engine.test.ts` (volume, mute, music off with effects still playing).
 - Visual check: skipped; the new controls are plain native inputs and no browser check was run.
 - Result: `npm test` 71 files, 603 tests passed; `npx tsc --noEmit` and `npm run build` passed.
+
+### Charm task 24: SUM tokens, range helper, parser and printer (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. The tokenizer gained lparen, rparen and colon tokens. Expr gained a sum variant. New src/evaluator/range.ts has normaliseRange and rangeCells. The parser reads =SUM(from:to) case-insensitively with the range put in order, and gives the grammar-table diagnostics (block range, outside the Grid, malformed SUM, unknown function). The printer writes =SUM(A1:C1). Evaluation of SUM is task 25 and is not done yet.
+- Tests: new range unit tests, plus tokenizer, parser and printer unit tests for every grammar row. Property 16 is a new file, and the Property 3 generator and the Property 2 well-formed check now include sum.
+- Visual check: skipped, because this task changes no visible output.
+- Result: npm test 73 files, 627 tests passed; npx tsc --noEmit and npm run build passed.
