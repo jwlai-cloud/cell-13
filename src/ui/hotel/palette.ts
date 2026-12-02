@@ -11,4 +11,4 @@ export const PALETTE = {
 /** Fixed camera elevation above the horizontal, in degrees ("about 40 degrees"). */
 export const CAMERA_ELEVATION_DEG = 40;
 export const CAMERA_FOV_DEG = 30;
-export const CAMERA_DISTANCE = 26;
+export const CAMERA_DISTANCE = 14;

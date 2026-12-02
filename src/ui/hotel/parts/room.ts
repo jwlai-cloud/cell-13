@@ -98,13 +98,13 @@ export function createRoomPart(
   };
 
   const wallMat = track(
-    new THREE.MeshStandardMaterial({ color: 0x151d2a, roughness: 0.95, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ color: 0x24324a, emissive: 0x1a2a44, roughness: 0.95, metalness: 0 }),
   );
   const floorMat = track(
-    new THREE.MeshStandardMaterial({ color: 0x0d131c, roughness: 0.9, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ color: 0x16202e, emissive: 0x0e1828, roughness: 0.9, metalness: 0 }),
   );
   const frameMat = track(
-    new THREE.MeshStandardMaterial({ color: PALETTE.brass, roughness: 0.6, metalness: 0.3 }),
+    new THREE.MeshStandardMaterial({ color: PALETTE.brass, emissive: 0x3a2a14, roughness: 0.6, metalness: 0.3 }),
   );
   const addBox = (
     w: number,
@@ -130,7 +130,6 @@ export function createRoomPart(
   const hh = ROOM_HEIGHT / 2;
   const hd = ROOM_DEPTH / 2;
   addBox(ROOM_WIDTH, t, ROOM_DEPTH, 0, -hh + t / 2, 0, floorMat); // floor
-  addBox(ROOM_WIDTH, t, ROOM_DEPTH, 0, hh - t / 2, 0, wallMat); // ceiling
   addBox(ROOM_WIDTH, ROOM_HEIGHT, t, 0, 0, -hd + t / 2, wallMat); // back wall
   addBox(t, ROOM_HEIGHT, ROOM_DEPTH, -hw + t / 2, 0, 0, wallMat); // left wall
   addBox(t, ROOM_HEIGHT, ROOM_DEPTH, hw - t / 2, 0, 0, wallMat); // right wall
@@ -200,12 +199,12 @@ export function createRoomPart(
   // Visible from the first frame, so they are on screen well within 5 seconds of load.
   const eyes = new THREE.Group();
   eyes.name = `eyes:${roomId}`;
-  const eyeGeo = new THREE.SphereGeometry(0.07, 10, 8);
+  const eyeGeo = new THREE.SphereGeometry(0.1, 10, 8);
   geometries.push(eyeGeo);
   const eyeMat = track(new THREE.MeshBasicMaterial({ color: PALETTE.ghostCyan }));
   for (const x of [-0.16, 0.16]) {
     const eye = new THREE.Mesh(eyeGeo, eyeMat);
-    eye.position.set(x, -0.2, -hd + t + 0.3);
+    eye.position.set(x, -0.1, -hd + t + 0.5);
     eyes.add(eye);
   }
   group.add(eyes);

@@ -58,7 +58,7 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
   camera.lookAt(target);
 
   // Cold, dim base light so unlit Rooms stay near-black. Only the moon light casts shadows.
-  const ambient = new THREE.AmbientLight(0x2a3a55, 0.35);
+  const ambient = new THREE.AmbientLight(0x2a3a55, 0.8);
   scene.add(ambient);
   const moon = new THREE.DirectionalLight(0x6f8fc0, 0.5);
   moon.position.set(-6, 14, 10);
@@ -126,6 +126,14 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
         const part = createRoomPart(scene, room.id, pos, { cellName: room.cell });
         part.setReducedMotion(reducedMotion);
         roomParts.set(room.id, part);
+      }
+      // Frame the Rooms: aim the fixed camera at the centre of the Level's Room bounds.
+      if (roomPositions.size > 0) {
+        const box = new THREE.Box3();
+        for (const p of roomPositions.values()) box.expandByPoint(p);
+        box.getCenter(target);
+        camera.position.copy(cameraPositionFor(target));
+        camera.lookAt(target);
       }
       for (const guest of level.guests) {
         const part = createGuestPart(scene, guest.id);

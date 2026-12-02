@@ -216,7 +216,7 @@ Rules that apply to every sub-task below (not repeated in each one):
   - Run `npm test`; ensure all tests pass, ask the user if questions arise. Append a Dev_Log entry. Record any fast-check failing seeds as regression cases.
   - _Requirements: 17.3, 17.4_
 
-- [ ] 5. Visual quality anchor: one finished-looking room
+- [x] 5. Visual quality anchor: one finished-looking room
   - [x] 5.1 Vendor self-hosted fonts
     - After confirming no new npm dependency is needed, download JetBrains Mono, IM Fell English and Caveat `.woff2` files (SIL OFL) into `public/fonts/`, add `@font-face` rules, and record licence and source URL for each in `docs/asset-provenance.md`. No font or asset loads from a CDN or external URL.
     - Commit.
@@ -237,7 +237,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 12.3, 12.7, 12.8, 16.5, 16.14_
 
-  - [~] 5.5 Screenshot the first room and compare with `visual-design.md`
+  - [x] 5.5 Screenshot the first room and compare with `visual-design.md`
     - Add a temporary or permanent dev harness (the debug entry arrives in 7.3) that renders Level 1's Room dark and lit. Use chrome-devtools at 1280 by 720 to load the running Game and capture screenshots of both states. Compare against `visual-design.md` and `docs/reference/cell-13.png`, list mismatches, fix them, and re-capture until none remain. Log findings. If the Browser_Checker fails, report it to the user and log it.
     - Commit.
     - _Requirements: 16.2, 16.8, 19.3, 19.5_

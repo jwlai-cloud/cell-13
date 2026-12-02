@@ -5,5 +5,11 @@ import './ui/fonts.css';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (app) {
-  app.textContent = 'Cell 13';
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('harness') === 'room') {
+    // Dev harness for the first-room screenshots (task 5.5), replaced by the real wiring in 7.2.
+    void import('./state/roomHarness').then((m) => m.startRoomHarness(app, params));
+  } else {
+    app.textContent = 'Cell 13';
+  }
 }
