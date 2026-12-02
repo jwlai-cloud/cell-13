@@ -189,7 +189,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 13.2, 13.4**
     - Commit.
 
-  - [~] 3.19 Pitch mapper
+  - [x] 3.19 Pitch mapper
     - Implement `valueToFrequency` and `PENTATONIC_SEMITONES` in `src/audio/pitch.ts` (pure, no WebAudio): `step = floor(value*20/1000)`, degree and octave split, `root * 2^(semitone/12)`.
     - Write `tests/unit/audio/pitch.test.ts`: value 0 gives the root; value 50 is higher than 0; 999 is the highest step; every result is on the scale; mapping identical on repeat calls.
     - Commit.
