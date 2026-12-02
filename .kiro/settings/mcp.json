@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest", "--viewport", "1280x720", "--isolated", "--no-usage-statistics", "--no-performance-crux"],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
