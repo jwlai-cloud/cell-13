@@ -176,3 +176,7 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - This task ran in Kiro CLI. Added `src/audio/pitch.ts` (pure, no WebAudio) exporting `PENTATONIC_SEMITONES` (`[0, 3, 5, 7, 10]`), `ROOT_FREQUENCY` (110 Hz, A2) and `valueToFrequency(value, root)`. It computes `step = floor(value*20/1000)`, splits the step into degree and octave, and returns `root * 2^(semitone/12)`. Out-of-range values are clamped to 0 to 999. The spec did not fix a root, so I chose A2 for an A minor scale; the root is an optional argument.
 - Added `tests/unit/audio/pitch.test.ts`: value 0 gives the root, 50 is above 0, 999 is the highest step, every value from 0 to 999 is on the scale, the mapping never decreases, and repeat calls match.
 - Result: `npm test`: 22 files, 109 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.20 onward are not done.
+### Task 3.20: Property 10, pitch monotonic and on scale (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `tests/property/pitch-monotonic-on-scale.property.test.ts`, tagged Property 10, Validates Requirement 15.8. It runs 200 cases per property over values 0 to 999 and root frequencies from 20 to 2000 Hz.
+- Checks: for v1 <= v2 the frequency never decreases; the semitone offset implied by every frequency is a non-negative integer equal to a `PENTATONIC_SEMITONES` degree plus 12 per octave.
+- Result: `npm test`: 23 files, 111 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.21 onward are not done.

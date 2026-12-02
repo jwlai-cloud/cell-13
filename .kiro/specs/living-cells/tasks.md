@@ -195,7 +195,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 15.4, 15.8, 17.1_
 
-  - [~] 3.20 Property test: pitch monotonic and on scale
+  - [x] 3.20 Property test: pitch monotonic and on scale
     - `tests/property/pitch-monotonic-on-scale.property.test.ts`.
     - **Property 10: Pitch mapping is monotonic and always on the scale**
     - **Validates: Requirements 15.8**
