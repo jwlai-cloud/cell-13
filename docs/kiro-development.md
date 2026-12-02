@@ -134,3 +134,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Checks: the Cell has exactly one diagnostic with its own address, a non-empty reason, kind `parse` or `range`, and value 0; no other Cell is blamed. Six fixed examples are kept as regression anchors.
 - Surprise: my first out-of-grid generator built `fc.integer({min: 6, max: 5})` for 6-column Grids and threw. Fixed in the test by skipping the past-column case when the Grid is 6 wide. No source change.
 - Result: `npm test`: 13 files, 53 tests passed. `npx tsc --noEmit` passed.
+### Task 3.11: Level schema and validator (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `src/level/schema.ts` (`LevelSchema` types and the failure shape) and `src/level/validate.ts` (`validateLevel`, plus `loadLevelFromJson` for the load boundary).
+- Validation runs top-down (schemaVersion, id, name, grid, initialCells, rooms, guests, objectives, storedSolution, notes) and returns the first failure with an exact path such as `rooms[1].cell`. Objective kinds are `roomLit` and `guestReachesRoom`; traits are `hat`, `suitcase` or `monocle`. A JSON syntax error becomes a failure with an empty path and a "not valid JSON" reason. The module has no `three`, DOM or `window` use, and no randomness.
+- Beyond the spec text I also reject duplicate room and guest ids (the README says they are unique) and cell text over 64 characters.
+- Added `tests/unit/level/validate.test.ts` (valid fixture, missing and unsupported version, grid bounds, cell outside the grid, duplicate id, unknown room and guest references, bad trait, bad objective kind, top-down order, JSON syntax error).
+- Surprise: `noUncheckedIndexedAccess` made `tsc` fail on regex match groups and test array indexing. Fixed with guards in the source and `!` in the test.
+- Result: `npm test`: 14 files, 71 tests passed. `npx tsc --noEmit` passed.

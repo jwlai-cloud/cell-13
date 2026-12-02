@@ -141,7 +141,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 9.4, 9.5**
     - Commit.
 
-  - [~] 3.11 Level schema and validator
+  - [x] 3.11 Level schema and validator
     - Implement `LevelSchema` types in `src/level/schema.ts` and `validateLevel` in `src/level/validate.ts`: top-down validation (schema version, grid, initialCells, rooms, guests, objectives, storedSolution, notes), first failure returns a precise field path such as `rooms[1].cell`; supported objective kinds `roomLit` and `guestReachesRoom`; guest trait limited to hat, suitcase, monocle; no random values. A JSON syntax error converts to the same failure shape at the load boundary.
     - Write `tests/unit/level/validate.test.ts`: valid fixture passes; missing `schemaVersion`; unsupported version; Room Cell outside Grid; unknown `roomId` in an objective; bad trait; field paths are exact.
     - Commit.

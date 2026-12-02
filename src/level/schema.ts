@@ -1,0 +1,34 @@
+// Level types (design Component 6). Pure: no DOM or rendering imports.
+import type { CellAddress, GridShape } from '../evaluator/types';
+
+export type GuestTrait = 'hat' | 'suitcase' | 'monocle';
+
+export type Room = {
+  id: string;
+  cell: CellAddress;
+  position: { col: number; floor: number };
+};
+
+export type Guest = { id: string; roomId: string; trait: GuestTrait };
+
+export type Objective =
+  | { kind: 'roomLit'; roomId: string }
+  | { kind: 'guestReachesRoom'; guestId: string; sourceRoomId: string; targetRoomId: string };
+
+export type LevelSchema = {
+  schemaVersion: 1;
+  id: string;
+  name: string;
+  grid: GridShape;
+  initialCells: Record<CellAddress, string>;
+  rooms: Room[];
+  guests: Guest[];
+  objectives: Objective[];
+  storedSolution: Array<{ cell: CellAddress; text: string }>;
+  notes: { opening: string; hint: string; solved: string };
+};
+
+/** The failure shape for an invalid Level. `fieldPath` is exact, such as `rooms[1].cell`. */
+export type LevelFailure = { ok: false; fieldPath: string; reason: string };
+
+export type LevelValidation = { ok: true; level: LevelSchema } | LevelFailure;
