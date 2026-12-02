@@ -500,3 +500,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: levels.test.ts covers Level 3 and the 120-character note limit; debugQuery tests cover level=3 and applying its stored solution; the Property 6 test picks up level-3.json automatically. The old test that treated level=3 as invalid now uses level=4.
 - Visual check: skipped, because the widened dining room and seating come in task 28.
 - Result: npm test 78 files, 677 tests passed; npx tsc --noEmit and npm run build passed.
+
+### Charm task 28: Dining room widens and seats the guests (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. deriveSceneState now sets seats on the dining Room (the length of the dining Cell dependency list, capped at span) and seat on each Guest of a summed Room once roomSumsRooms is met, ordered like the dependency list. room.ts gained setWidthSlots (eased 0.7 s widen, reduced motion applies it at once), seatPosition(index), setHidden and widthNow. Hotel.ts widens the dining Room, hides the Empty_Slots it covers, and glides each Guest along its Ribbon to its Seat.
+- Tests: Room widen at t=0, mid and t=1, seat positions inside the widened Room, a seats block in the deriveSceneState tests, new Property 23 (seats-unique-in-range), Hotel source checks for the Level 3 solve, and Level 3 playing through to the Complete_Card and then the End_Card in the gameState test. The Hotel cannot create WebGL in tests, so its diff test checks source and SceneState, not rendered output.
+- Visual check: the built game loaded at 1280x720 with ?title=0&level=3&solved=1 and showed no console errors besides one 404 resource. The screenshot output was truncated, so I did not inspect the widened room and seats in detail. No fix rounds were run.
+- Result: npm test 79 files, 691 tests passed; npx tsc --noEmit and npm run build passed.

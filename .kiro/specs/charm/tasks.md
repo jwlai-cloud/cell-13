@@ -234,7 +234,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 20.1, 20.2, 20.3, 20.6, 20.10, 20.11, 20.12, 20.13, 20.14, 22.10_
 
-- [ ] 28. Dining room widens and seats the guests
+- [x] 28. Dining room widens and seats the guests
   - In `deriveSceneState` set `seats` from the dining Cell's dependencies and `seat` for each Guest of a summed Room when `roomSumsRooms` is met; update its tests and Property 23 (seats are unique, in range and ordered like the dependency list).
   - In `parts/room.ts` add `setWidthSlots` (eased widen to `span` Slots, hiding the covered Empty_Slots) and `seatPosition(index)`; in `Hotel.ts` glide each Guest along its Ribbon to its Seat. Under reduced motion show the widened Room with seated Guests at once.
   - Tests: Room widen at t = 0 and 1, seat positions inside the widened Room, Hotel diff test for a Level 3 solve, Level 3 plays through to the Complete_Card and then the End_Card in a game-state test.

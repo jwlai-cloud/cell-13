@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import level1 from '../../../levels/level-1.json?raw';
 import level2 from '../../../levels/level-2.json?raw';
+import level3 from '../../../levels/level-3.json?raw';
 import sandbox from '../../../levels/sandbox.json?raw';
 import {
   createGameState,
@@ -542,3 +543,39 @@ describe('invalid commits (Charm 13)', () => {
   });
 });
 
+
+
+describe('Level 3 plays through to the Complete_Card and the End_Card (Charm 20.8, 20.13)', () => {
+  it('seats the three Guests on =SUM(A1:C1), completes, then ends after the last Level', () => {
+    const fakes = makeFakes();
+    const created = createGameState([level1, level2, level3], fakes.renderers, { sandboxText: sandbox });
+    if (!created.ok) throw new Error(`level rejected at ${created.fieldPath}`);
+    const game = created.game as GameState;
+    game.commit('B2', '5');
+    game.completeLevel();
+    expect(game.next()).toEqual({ ok: true });
+    game.commit('B1', '=A1');
+    game.completeLevel();
+    expect(game.next()).toEqual({ ok: true });
+    expect(game.getSnapshot().level.id).toBe('level-3');
+
+    // A plain number equal to the total widens nothing and seats nobody.
+    game.commit('B2', '20');
+    let s = game.getSnapshot();
+    expect(s.scene.levelComplete).toBe(false);
+    expect(s.scene.guests.every((g) => g.seat === -1)).toBe(true);
+    expect(s.scene.rooms.find((r) => r.roomId === 'dining')!.seats).toBe(0);
+
+    game.commit('B2', '=SUM(A1:C1)');
+    s = game.getSnapshot();
+    expect(s.scene.levelComplete).toBe(true);
+    expect(s.scene.rooms.find((r) => r.roomId === 'dining')).toMatchObject({ lit: true, value: 20, seats: 3 });
+    expect(s.scene.guests.map((g) => [g.roomId, g.seat])).toEqual([['dining', 0], ['dining', 1], ['dining', 2]]);
+
+    game.completeLevel();
+    expect(game.getSnapshot().phase).toBe('complete');
+    expect(game.next()).toEqual({ ok: true });
+    expect(game.getSnapshot().phase).toBe('end');
+    expect(game.getSnapshot().level.id).toBe('level-3');
+  });
+});

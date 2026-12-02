@@ -31,6 +31,20 @@ export type RoomPart = {
   setHighlight(on: boolean): void;
   /** True while the selection frame shows. */
   readonly highlighted: boolean;
+  /**
+   * Widen the Room to `slots` Slots (1 is the normal width). Eases over WIDEN_SECONDS; under reduced motion
+   * the end state shows at once. Spreads the Props and moves the side walls, so nothing is stretched.
+   */
+  setWidthSlots(slots: number): void;
+  /** The Slot count the Room is widening toward (or has reached). */
+  readonly targetSlots: number;
+  /** The animated Slot count right now (1 to targetSlots while widening). */
+  readonly widthNow: number;
+  /** World position of Seat `index` in the widened Room (the Room centre when it is one Slot wide). */
+  seatPosition(index: number): THREE.Vector3;
+  /** Hide or show the whole part (an Empty_Slot covered by a widened Room). */
+  setHidden(on: boolean): void;
+  readonly hidden: boolean;
   /** Invisible plane over the open front, used for pointer hover. `userData.cell` holds the Cell address. */
   readonly hit: THREE.Mesh;
   dispose(): void;
@@ -50,6 +64,13 @@ export const GLOW_MAX = 2;
 export const GLOW_EASE_SECONDS = 0.4;
 export const BOUNCE_SECONDS = 0.5;
 export const POP_SECONDS = 0.5;
+/** Seconds a Room takes to widen to its span. */
+export const WIDEN_SECONDS = 0.7;
+
+/** World width of a Room that is `slots` Slots wide (slots 1 is ROOM_WIDTH). */
+export function roomWidthForSlots(slots: number): number {
+  return ROOM_WIDTH + (Math.max(1, slots) - 1) * ROOM_SPACING_X;
+}
 
 /** World centre of a Room from its Level position. Floor 0 sits on the ground. */
 export function roomWorldPosition(col: number, floor: number): THREE.Vector3 {
@@ -183,6 +204,7 @@ export function createRoomPart(
     z: number,
     mat: THREE.Material,
     outline = false,
+    parent: THREE.Object3D = group,
   ): THREE.Mesh => {
     const radius = Math.min(0.04, w / 2.2, h / 2.2, d / 2.2);
     const g = new RoundedBoxGeometry(w, h, d, 2, radius);
@@ -192,7 +214,7 @@ export function createRoomPart(
     m.castShadow = false;
     m.receiveShadow = true;
     if (outline) createOutline(m, 0.025);
-    group.add(m);
+    parent.add(m);
     return m;
   };
 
@@ -201,17 +223,26 @@ export function createRoomPart(
   const hh = ROOM_HEIGHT / 2;
   const hd = ROOM_DEPTH / 2;
   const FY = -hh + t; // top of the floor
-  addBox(ROOM_WIDTH, t, ROOM_DEPTH, 0, -hh + t / 2, 0, floorMat, true); // floor
-  addBox(ROOM_WIDTH, ROOM_HEIGHT, t, 0, 0, -hd + t / 2, wallMat); // back wall (Wallpaper)
-  addBox(t, ROOM_HEIGHT, ROOM_DEPTH, -hw + t / 2, 0, 0, wallMat); // left wall
-  addBox(t, ROOM_HEIGHT, ROOM_DEPTH, hw - t / 2, 0, 0, wallMat); // right wall
+  // `shell` holds the parts that stretch sideways when the Room widens (floor, back wall, front strips,
+  // skirting, rug). The side walls and the upright front strips move instead, so they keep their shape.
+  const shell = new THREE.Group();
+  shell.name = 'shell';
+  group.add(shell);
+  addBox(ROOM_WIDTH, t, ROOM_DEPTH, 0, -hh + t / 2, 0, floorMat, true, shell); // floor
+  addBox(ROOM_WIDTH, ROOM_HEIGHT, t, 0, 0, -hd + t / 2, wallMat, false, shell); // back wall (Wallpaper)
+  const sideWalls = [
+    { mesh: addBox(t, ROOM_HEIGHT, ROOM_DEPTH, -hw + t / 2, 0, 0, wallMat), sign: -1, inset: t / 2 }, // left wall
+    { mesh: addBox(t, ROOM_HEIGHT, ROOM_DEPTH, hw - t / 2, 0, 0, wallMat), sign: 1, inset: t / 2 }, // right wall
+  ];
   // Gold edge strips along the open front so the cutaway reads as a dollhouse.
-  addBox(ROOM_WIDTH, 0.08, 0.08, 0, -hh + 0.04, hd, frameMat);
-  addBox(ROOM_WIDTH, 0.08, 0.08, 0, hh - 0.04, hd, frameMat);
-  addBox(0.08, ROOM_HEIGHT, 0.08, -hw + 0.04, 0, hd, frameMat);
-  addBox(0.08, ROOM_HEIGHT, 0.08, hw - 0.04, 0, hd, frameMat);
+  addBox(ROOM_WIDTH, 0.08, 0.08, 0, -hh + 0.04, hd, frameMat, false, shell);
+  addBox(ROOM_WIDTH, 0.08, 0.08, 0, hh - 0.04, hd, frameMat, false, shell);
+  sideWalls.push(
+    { mesh: addBox(0.08, ROOM_HEIGHT, 0.08, -hw + 0.04, 0, hd, frameMat), sign: -1, inset: 0.04 },
+    { mesh: addBox(0.08, ROOM_HEIGHT, 0.08, hw - 0.04, 0, hd, frameMat), sign: 1, inset: 0.04 },
+  );
   // Skirting board along the back wall.
-  addBox(ROOM_WIDTH - 2 * t, 0.12, 0.05, 0, FY + 0.06, -hd + t + 0.025, frameMat);
+  addBox(ROOM_WIDTH - 2 * t, 0.12, 0.05, 0, FY + 0.06, -hd + t + 0.025, frameMat, false, shell);
 
   // Round rug under the Props.
   {
@@ -219,7 +250,7 @@ export function createRoomPart(
     geometries.push(g);
     const rug = new THREE.Mesh(g, rugMat);
     rug.position.set(0, FY + 0.01, 0.15);
-    group.add(rug);
+    shell.add(rug);
   }
 
   // Window on the back wall. Its emissive colour drives the bloom pass when the Room is lit.
@@ -243,6 +274,7 @@ export function createRoomPart(
       ? ([[-0.85, -0.05], [0, -0.55], [0.85, -0.05]] as const)
       : ([[-0.62, -0.1], [0.62, -0.1]] as const);
   const scale = count === 3 ? 0.75 : 0.9;
+  const propBaseX: number[] = [];
   variant.props.forEach((kind, i) => {
     const prop = createProp(kind);
     const [x, z] = layout[i]!;
@@ -250,6 +282,7 @@ export function createRoomPart(
     prop.object.scale.setScalar(scale);
     group.add(prop.object);
     props.push(prop);
+    propBaseX.push(x);
   });
   const glowMats = props.flatMap((p) => p.glow);
 
@@ -298,13 +331,16 @@ export function createRoomPart(
       fog: false,
     }),
   );
+  const wideGroup = new THREE.Group();
+  wideGroup.name = 'wide';
+  group.add(wideGroup);
   const spillGeo = new THREE.PlaneGeometry(4.4, 3.6);
   geometries.push(spillGeo);
   const spill = new THREE.Mesh(spillGeo, glowMat);
   spill.name = 'spill';
   spill.position.set(0, 0, hd + 0.2);
   spill.renderOrder = 5;
-  group.add(spill);
+  wideGroup.add(spill);
   if (position.y < ROOM_SPACING_Y) {
     const fogGeo = new THREE.PlaneGeometry(5.5, 3.2);
     geometries.push(fogGeo);
@@ -312,7 +348,7 @@ export function createRoomPart(
     pool.rotation.x = -Math.PI / 2;
     pool.position.set(0, -position.y + 0.18, hd + 1.1);
     pool.renderOrder = 5;
-    group.add(pool);
+    wideGroup.add(pool);
   }
 
   scene.add(group);
@@ -323,6 +359,8 @@ export function createRoomPart(
   const highlight = new THREE.Group();
   highlight.name = 'slot-highlight';
   highlight.visible = false;
+  const hBars: THREE.Mesh[] = [];
+  const vBars: Array<{ mesh: THREE.Mesh; sign: number; bar: number }> = [];
   {
     const fw = ROOM_WIDTH + 0.34;
     const fh = ROOM_HEIGHT + 0.34;
@@ -339,6 +377,8 @@ export function createRoomPart(
       const m = new THREE.Mesh(g, highlightMat);
       m.position.set(x, y, hd + 0.16);
       highlight.add(m);
+      if (h === bar) hBars.push(m);
+      else vBars.push({ mesh: m, sign: Math.sign(x), bar });
     }
   }
   group.add(highlight);
@@ -352,7 +392,25 @@ export function createRoomPart(
   hit.name = `slot-hit:${options.cellName}`;
   hit.userData['cell'] = options.cellName;
   hit.position.set(0, 0, hd);
-  group.add(hit);
+  wideGroup.add(hit);
+
+  // ---- Widening (Level 3): the Room grows to `span` Slots wide when its Cell holds a SUM. ----
+  let slotsTarget = 1;
+  let slotsNow = 1;
+  let widen: { from: number; to: number; start: number | null } | null = null;
+  const applyWidth = (slots: number): void => {
+    slotsNow = slots;
+    const W = roomWidthForSlots(slots);
+    const f = W / ROOM_WIDTH;
+    shell.scale.x = f;
+    wideGroup.scale.x = f;
+    for (const w of sideWalls) w.mesh.position.x = w.sign * (W / 2 - w.inset);
+    // Spread the Props over the wider floor (their own size is kept).
+    props.forEach((p, i) => p.object.position.setX(propBaseX[i]! * f));
+    const fw = W + 0.34;
+    for (const m of hBars) m.scale.x = fw / (ROOM_WIDTH + 0.34);
+    for (const v of vBars) v.mesh.position.x = v.sign * (fw / 2 - v.bar / 2);
+  };
 
   let baseIntensity = 0;
   // Glow easing toward a new brightness while the Room stays lit. `start` is set on the first tick.
@@ -398,6 +456,33 @@ export function createRoomPart(
       return highlighted;
     },
     hit,
+    setWidthSlots(slots: number): void {
+      const next = Math.max(1, slots);
+      if (next === slotsTarget) return;
+      slotsTarget = next;
+      if (reducedMotion) {
+        widen = null;
+        applyWidth(next);
+      } else {
+        widen = { from: slotsNow, to: next, start: null };
+      }
+    },
+    get targetSlots(): number {
+      return slotsTarget;
+    },
+    get widthNow(): number {
+      return slotsNow;
+    },
+    seatPosition(index: number): THREE.Vector3 {
+      const i = Math.max(0, Math.min(Math.round(index), Math.max(0, Math.round(slotsTarget) - 1)));
+      return new THREE.Vector3(position.x + (i - (slotsTarget - 1) / 2) * ROOM_SPACING_X, position.y, position.z);
+    },
+    setHidden(on: boolean): void {
+      group.visible = !on;
+    },
+    get hidden(): boolean {
+      return !group.visible;
+    },
     update(state: RoomSceneState): void {
       const lit = state.lit && state.value > 0;
       const target = lit ? glowIntensity(state.value) : 0;
@@ -418,6 +503,12 @@ export function createRoomPart(
     },
     tick(timeSec: number, lightScale = 1): void {
       if (reducedMotion) return;
+      if (widen) {
+        if (widen.start === null) widen.start = timeSec;
+        const k = (timeSec - widen.start) / WIDEN_SECONDS;
+        applyWidth(widen.from + (widen.to - widen.from) * easeOutCubic(k));
+        if (k >= 1) widen = null;
+      }
       if (ease) {
         if (ease.start === null) ease.start = timeSec;
         const k = (timeSec - ease.start) / GLOW_EASE_SECONDS;
@@ -455,6 +546,8 @@ export function createRoomPart(
         ease = null;
         bounceAnim = null;
         popAnim = null;
+        if (widen || slotsNow !== slotsTarget) applyWidth(slotsTarget);
+        widen = null;
         group.scale.set(1, 1, 1);
         spill.scale.set(1, 1, 1);
         apply(1);

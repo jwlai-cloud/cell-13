@@ -5,7 +5,13 @@ import type { ObjectiveReport } from '../level/objectives';
 import { guestWishes } from '../level/goals';
 import type { GuestTrait, LevelSchema } from '../level/schema';
 
-export type RoomSceneState = { roomId: string; lit: boolean; value: number };
+export type RoomSceneState = {
+  roomId: string;
+  lit: boolean;
+  value: number;
+  /** Seats at the table: the number of summed Cells (capped at the Room's span), 0 when the Cell is not a SUM. */
+  seats: number;
+};
 
 export type CorridorSceneState = { fromRoomId: string; toRoomId: string };
 
@@ -13,6 +19,8 @@ export type GuestSceneState = {
   guestId: string;
   roomId: string;
   trait: GuestTrait;
+  /** Seat index at the dining table (dependency order), or -1 while the Guest is not seated. */
+  seat: number;
   /** The Wish for the Speech_Bubble while the Guest's objective is unmet, or null. */
   wish: string | null;
 };
@@ -55,7 +63,11 @@ export function deriveSceneState(
 
   const rooms = level.rooms.map((room): RoomSceneState => {
     const value = result.values.get(room.cell) ?? 0;
-    return { roomId: room.id, lit: value > 0, value };
+    const deps = result.dependencies.get(room.cell) ?? [];
+    const span = room.span ?? 1;
+    // A Room that can widen and reads at least two Cells (a SUM over a range) has one Seat per Cell.
+    const seats = span > 1 && deps.length >= 2 ? Math.min(deps.length, span) : 0;
+    return { roomId: room.id, lit: value > 0, value, seats };
   });
 
   // One Corridor per dependency edge between two Room-bound Cells. Objectives are not consulted.
@@ -76,14 +88,29 @@ export function deriveSceneState(
   const wishes = new Map(guestWishes(level, objectives).map((w) => [w.guestId, w.wish] as const));
   const guests = level.guests.map((guest): GuestSceneState => {
     let roomId = guest.roomId;
+    let seat = -1;
     for (const status of objectives.statuses) {
       const o = status.objective;
-      if (status.met && o.kind === 'guestReachesRoom' && o.guestId === guest.id) {
+      if (!status.met) continue;
+      if (o.kind === 'guestReachesRoom' && o.guestId === guest.id) {
         roomId = o.targetRoomId;
         break;
       }
+      // A met roomSumsRooms seats the Guest of each summed Room at the table, in dependency order.
+      if (o.kind === 'roomSumsRooms' && o.sourceRoomIds.includes(guest.roomId)) {
+        const dining = level.rooms.find((r) => r.id === o.roomId);
+        const homeCell = level.rooms.find((r) => r.id === guest.roomId)?.cell;
+        if (!dining || homeCell === undefined) continue;
+        const index = (result.dependencies.get(dining.cell) ?? []).indexOf(homeCell);
+        const seats = rooms.find((r) => r.roomId === dining.id)?.seats ?? 0;
+        if (index >= 0 && index < seats) {
+          roomId = dining.id;
+          seat = index;
+          break;
+        }
+      }
     }
-    return { guestId: guest.id, roomId, trait: guest.trait, wish: wishes.get(guest.id) ?? null };
+    return { guestId: guest.id, roomId, trait: guest.trait, seat, wish: wishes.get(guest.id) ?? null };
   });
 
   return {

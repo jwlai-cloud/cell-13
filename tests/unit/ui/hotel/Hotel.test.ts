@@ -69,3 +69,21 @@ describe('Layout frame', () => {
     expect(source).not.toContain('#101923');
   });
 });
+
+describe('Hotel Level 3 solve (Charm 20.8, 20.9)', () => {
+  it('widens a Room from SceneState seats and hides the Empty_Slots it covers', () => {
+    expect(hotelSource).toContain('setWidthSlots(r.seats > 0 ? wide.span : 1)');
+    expect(hotelSource).toContain('setHidden(');
+    expect(hotelSource).toContain('emptyPartsByCell');
+  });
+
+  it('sends a seated Guest to its Seat and glides it along the Ribbon', () => {
+    expect(hotelSource).toContain('g.seat >= 0');
+    expect(hotelSource).toContain('seatPosition(g.seat)');
+    expect(hotelSource).toContain('part.moveAlong(');
+  });
+
+  it('does not hit-test hidden Empty_Slots', () => {
+    expect(hotelSource).toContain('.filter((p) => !p.hidden)');
+  });
+});

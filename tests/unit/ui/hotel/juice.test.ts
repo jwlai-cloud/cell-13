@@ -6,13 +6,13 @@ import hotelSource from '../../../../src/ui/hotel/Hotel.ts?raw';
 function scene(over: Partial<SceneState> = {}): SceneState {
   return {
     rooms: [
-      { roomId: 'a', lit: false, value: 0 },
-      { roomId: 'b', lit: false, value: 0 },
+      { roomId: 'a', lit: false, value: 0, seats: 0 },
+      { roomId: 'b', lit: false, value: 0, seats: 0 },
     ],
     corridors: [],
     guests: [
-      { guestId: 'g1', roomId: 'a', trait: 'hat', wish: null },
-      { guestId: 'g2', roomId: 'b', trait: 'suitcase', wish: null },
+      { guestId: 'g1', roomId: 'a', trait: 'hat', seat: -1, wish: null },
+      { guestId: 'g2', roomId: 'b', trait: 'suitcase', seat: -1, wish: null },
     ],
     levelComplete: false,
     easterEggFlickerTick: 0,
@@ -24,7 +24,7 @@ function scene(over: Partial<SceneState> = {}): SceneState {
 }
 
 const withRoomA = (lit: boolean, value: number): SceneState =>
-  scene({ rooms: [{ roomId: 'a', lit, value }, { roomId: 'b', lit: false, value: 0 }] });
+  scene({ rooms: [{ roomId: 'a', lit, value, seats: 0 }, { roomId: 'b', lit: false, value: 0, seats: 0 }] });
 
 describe('diffJuice (Charm 13)', () => {
   it('answers nothing for the first state after a Level loads', () => {
@@ -56,7 +56,7 @@ describe('diffJuice (Charm 13)', () => {
 
   it('shrugs the first Guest when the Cell has no Room or the Room has no Guest', () => {
     expect(diffJuice(scene(), scene({ invalid: { tick: 1, roomId: null } }))).toEqual([{ kind: 'shrug', guestId: 'g1' }]);
-    const empty = scene({ guests: [{ guestId: 'g1', roomId: 'a', trait: 'hat', wish: null }], invalid: { tick: 1, roomId: 'b' } });
+    const empty = scene({ guests: [{ guestId: 'g1', roomId: 'a', trait: 'hat', seat: -1, wish: null }], invalid: { tick: 1, roomId: 'b' } });
     expect(diffJuice(scene(), empty)).toEqual([{ kind: 'shrug', guestId: 'g1' }]);
   });
 

@@ -12,6 +12,9 @@ import {
   ROOM_DEPTH,
   ROOM_SPACING_X,
   ROOM_SPACING_Y,
+  ROOM_WIDTH,
+  WIDEN_SECONDS,
+  roomWidthForSlots,
 } from '../../../../../src/ui/hotel/parts/room';
 import { PALETTE, relativeLuminance } from '../../../../../src/ui/hotel/palette';
 import { createFakeDocument, type Painted } from '../fakeCanvas';
@@ -91,7 +94,7 @@ describe('createRoomPart', () => {
     vi.unstubAllGlobals();
   });
 
-  const unlit = { roomId: 'r', lit: false, value: 0 };
+  const unlit = { roomId: 'r', lit: false, value: 0, seats: 0 };
 
   it('adds a group at the given position and paints the cell name with the self-hosted font', () => {
     const scene = new THREE.Scene();
@@ -178,7 +181,7 @@ describe('createRoomPart', () => {
     expect(walls.length).toBeGreaterThan(0);
     expect(walls[0]!.color.getHex()).toBe(duskColor(variant.wallpaper).getHex());
     expect(walls.every((m) => m.emissiveIntensity === 0)).toBe(true);
-    part.update({ roomId: 'r', lit: true, value: 50 });
+    part.update({ roomId: 'r', lit: true, value: 50, seats: 0 });
     expect(walls.every((m) => m.emissiveIntensity > 0)).toBe(true);
     expect(walls[0]!.color.getHex()).toBe(variant.wallpaper);
     part.update(unlit);
@@ -203,10 +206,10 @@ describe('createRoomPart', () => {
     });
     expect(glows.length).toBeGreaterThan(0);
     expect(glows.every((g) => g.opacity === 0)).toBe(true);
-    part.update({ roomId: 'r', lit: true, value: 1 });
+    part.update({ roomId: 'r', lit: true, value: 1, seats: 0 });
     const low = glows[0]!.opacity;
     expect(low).toBeGreaterThan(0);
-    part.update({ roomId: 'r', lit: true, value: 999 });
+    part.update({ roomId: 'r', lit: true, value: 999, seats: 0 });
     expect(glows[0]!.opacity).toBeGreaterThan(low);
     part.update(unlit);
     expect(glows.every((g) => g.opacity === 0)).toBe(true);
@@ -220,10 +223,10 @@ describe('createRoomPart', () => {
       toonMaterials(scene).filter((m) => m.emissive.getHex() === PALETTE.litOrange || m.emissive.getHex() === PALETTE.litPink);
     expect(glowing().length).toBeGreaterThan(0);
     expect(glowing().every((m) => m.emissiveIntensity === 0)).toBe(true);
-    part.update({ roomId: 'r', lit: true, value: 1 });
+    part.update({ roomId: 'r', lit: true, value: 1, seats: 0 });
     const low = Math.max(...glowing().map((m) => m.emissiveIntensity));
     expect(low).toBeGreaterThan(0);
-    part.update({ roomId: 'r', lit: true, value: 999 });
+    part.update({ roomId: 'r', lit: true, value: 999, seats: 0 });
     expect(Math.max(...glowing().map((m) => m.emissiveIntensity))).toBeGreaterThan(low);
     part.update(unlit);
     expect(glowing().every((m) => m.emissiveIntensity === 0)).toBe(true);
@@ -239,7 +242,7 @@ describe('createRoomPart', () => {
   it('flickers while lit and holds steady under reduced motion', () => {
     const scene = new THREE.Scene();
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
-    part.update({ roomId: 'r', lit: true, value: 50 });
+    part.update({ roomId: 'r', lit: true, value: 50, seats: 0 });
     const total = (): number => toonMaterials(scene).reduce((sum, m) => sum + m.emissiveIntensity, 0);
     const base = total();
     const seen = new Set<number>();
@@ -295,7 +298,7 @@ describe('createRoomPart', () => {
   });
 
   describe('value and invalid-input answers (Charm 13)', () => {
-    const lit = (value: number) => ({ roomId: 'r', lit: true, value });
+    const lit = (value: number) => ({ roomId: 'r', lit: true, value, seats: 0 });
     const glowTotal = (scene: THREE.Scene): number => toonMaterials(scene).reduce((sum, m) => sum + m.emissiveIntensity, 0);
 
     it('bounces on the next tick and settles back to scale 1 within 0.5 s, keeping volume', () => {
@@ -359,6 +362,77 @@ describe('createRoomPart', () => {
       const before = glowTotal(scene);
       part.update(lit(999));
       expect(glowTotal(scene)).toBeGreaterThan(before);
+    });
+  });
+
+  describe('widening for a SUM (Charm 20.8)', () => {
+    const sideWalls = (scene: THREE.Scene): number[] => {
+      const group = scene.getObjectByName('room:r')!;
+      return group.children
+        .filter((c) => (c as THREE.Mesh).isMesh && Math.abs(c.position.x) > 1)
+        .map((c) => c.position.x);
+    };
+
+    it('is one Slot wide at first and widens to the span at t = 1', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(1, 1), { cellName: 'B2' });
+      expect(part.widthNow).toBe(1);
+      part.setWidthSlots(3);
+      expect(part.targetSlots).toBe(3);
+      part.tick(10); // t = 0: the animation starts, nothing has moved
+      expect(part.widthNow).toBeCloseTo(1, 6);
+      part.tick(10 + 0.35);
+      expect(part.widthNow).toBeGreaterThan(1);
+      expect(part.widthNow).toBeLessThan(3);
+      part.tick(10 + WIDEN_SECONDS);
+      expect(part.widthNow).toBeCloseTo(3, 6);
+      expect(roomWidthForSlots(3)).toBeCloseTo(ROOM_WIDTH + 2 * ROOM_SPACING_X, 9);
+      const walls = sideWalls(scene);
+      expect(Math.max(...walls)).toBeCloseTo(roomWidthForSlots(3) / 2 - 0.04, 6);
+    });
+
+    it('narrows back to one Slot', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(1, 1), { cellName: 'B2' });
+      part.setWidthSlots(3);
+      part.tick(1);
+      part.tick(1 + WIDEN_SECONDS);
+      part.setWidthSlots(1);
+      part.tick(5);
+      part.tick(5 + WIDEN_SECONDS);
+      expect(part.widthNow).toBeCloseTo(1, 6);
+    });
+
+    it('shows the widened Room at once under reduced motion', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(1, 1), { cellName: 'B2' });
+      part.setReducedMotion(true);
+      part.setWidthSlots(3);
+      expect(part.widthNow).toBe(3);
+    });
+
+    it('puts every seat inside the widened Room, left to right, spaced one Slot apart', () => {
+      const scene = new THREE.Scene();
+      const pos = roomWorldPosition(1, 1);
+      const part = createRoomPart(scene, 'r', pos, { cellName: 'B2' });
+      expect(part.seatPosition(0).equals(pos)).toBe(true);
+      part.setWidthSlots(3);
+      const seats = [0, 1, 2].map((i) => part.seatPosition(i));
+      const half = roomWidthForSlots(3) / 2;
+      for (const seat of seats) expect(Math.abs(seat.x - pos.x)).toBeLessThan(half);
+      expect(seats[0]!.x).toBeLessThan(seats[1]!.x);
+      expect(seats[1]!.x).toBeLessThan(seats[2]!.x);
+      expect(seats[1]!.x).toBeCloseTo(pos.x, 9);
+      expect(seats[2]!.x - seats[1]!.x).toBeCloseTo(ROOM_SPACING_X, 9);
+    });
+
+    it('can hide and show a covered Empty_Slot', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'e', roomWorldPosition(0, 1), { cellName: 'A2', empty: true });
+      expect(part.hidden).toBe(false);
+      part.setHidden(true);
+      expect(part.hidden).toBe(true);
+      expect(scene.getObjectByName('room:e')!.visible).toBe(false);
     });
   });
 });

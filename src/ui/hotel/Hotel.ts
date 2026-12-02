@@ -12,7 +12,7 @@ import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
 import { VignetteShader } from './vignette';
 import { createRoomPart, slotIndex, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
-import { allSlots, slotWorldCenter, SLOT_INNER_HEIGHT } from './slots';
+import { allSlots, cellToSlot, slotToCell, slotWorldCenter, SLOT_INNER_HEIGHT } from './slots';
 import { createAxesPart, type AxesPart } from './parts/axes';
 import { createFacadePart, type FacadePart } from './parts/facade';
 import { createBackdropPart, MOON_POSITION } from './parts/backdrop';
@@ -213,6 +213,8 @@ export function createHotel(
   // Parts owned by the root. One Guest part per guestId; Room parts never create Guests.
   let roomParts = new Map<string, RoomPart>();
   let roomPositions = new Map<string, THREE.Vector3>();
+  // Rooms that widen (`span` above 1): the Slots they cover, nearest first, for hiding Empty_Slots.
+  let wideRooms = new Map<string, { span: number; covered: Array<{ part: RoomPart; distance: number }> }>();
   // World centre of every Slot by Cell address (Rooms and Empty_Slots), for ghost pupils.
   const slotPositions = new Map<string, THREE.Vector3>();
   let guestParts = new Map<string, GuestPart>();
@@ -260,6 +262,7 @@ export function createHotel(
     corridorParts = new Map();
     guestRoomIds.clear();
     roomPositions = new Map();
+    wideRooms = new Map();
     slotPositions.clear();
     slotParts.clear();
     highlightedCell = null;
@@ -294,6 +297,11 @@ export function createHotel(
     celebration?.tick(dt);
     const lightScale = eggScale * (celebration?.lightScale ?? 1);
     for (const p of roomParts.values()) p.tick(now, lightScale);
+    // An Empty_Slot disappears once the widening Room reaches it, and comes back when the Room narrows.
+    for (const [roomId, wide] of wideRooms) {
+      const now2 = roomParts.get(roomId)?.widthNow ?? 1;
+      for (const c of wide.covered) c.part.setHidden(now2 >= 2 * c.distance + 0.2);
+    }
     for (const p of guestParts.values()) p.tick(now);
     for (const p of corridorParts.values()) p.tick(now);
     signPart?.tick(now, eggScale);
@@ -318,6 +326,7 @@ export function createHotel(
       const floors = Math.max(1, level.grid.rows);
       const byCell = new Map<string, (typeof level.rooms)[number]>();
       for (const room of level.rooms) byCell.set(room.cell, room);
+      const emptyPartsByCell = new Map<string, RoomPart>();
       const occupied = new Set<string>();
       for (const slot of allSlots(level.grid)) occupied.add(`${slot.col},${slot.floor}`);
       facade = createFacadePart(building, { columns, floors, occupied });
@@ -342,8 +351,22 @@ export function createHotel(
           });
           part.setReducedMotion(reducedMotion);
           emptyParts.push(part);
+          emptyPartsByCell.set(slot.cell, part);
           slotParts.set(slot.cell, part);
         }
+      }
+      for (const room of level.rooms) {
+        const span = room.span ?? 1;
+        if (span <= 1) continue;
+        const here = cellToSlot(room.cell);
+        const covered: Array<{ part: RoomPart; distance: number }> = [];
+        for (let d = 1; d <= (span - 1) / 2; d++) {
+          for (const col of [here.col - d, here.col + d]) {
+            const part = emptyPartsByCell.get(slotToCell({ col, floor: here.floor }));
+            if (part) covered.push({ part, distance: d });
+          }
+        }
+        wideRooms.set(room.id, { span, covered });
       }
       buildingCentreX = (facade.bounds.min.x + facade.bounds.max.x) / 2;
       pivot.position.set(buildingCentreX, 0, 0);
@@ -382,7 +405,11 @@ export function createHotel(
       const lit = new Map<string, boolean>();
       for (const r of state.rooms) {
         lit.set(r.roomId, r.lit && r.value > 0);
-        roomParts.get(r.roomId)?.update(r);
+        const part = roomParts.get(r.roomId);
+        part?.update(r);
+        // A Room that sums a range widens to its span; any other Cell text brings it back to one Slot.
+        const wide = wideRooms.get(r.roomId);
+        if (part && wide) part.setWidthSlots(r.seats > 0 ? wide.span : 1);
       }
       // Diff corridors[] against the tracked parts: create on appear, dispose on disappear.
       const wanted = new Set<string>();
@@ -422,8 +449,11 @@ export function createHotel(
       }
       for (const g of state.guests) {
         const part = guestParts.get(g.guestId);
-        const pos = roomPositions.get(g.roomId);
-        if (!part || !pos) continue;
+        const room = roomParts.get(g.roomId);
+        const base = roomPositions.get(g.roomId);
+        if (!part || !base) continue;
+        // A seated Guest stands at its Seat in the widened Room; otherwise at the Room centre.
+        const pos = g.seat >= 0 && room ? room.seatPosition(g.seat) : base;
         // A Guest that changes Room glides along the Ribbon between the two Rooms (either direction).
         const prevRoom = guestRoomIds.get(g.guestId);
         if (prevRoom !== undefined && prevRoom !== g.roomId && !reducedMotion) {
@@ -435,7 +465,8 @@ export function createHotel(
             options.onGlideStart?.();
           }
         }
-        guestRoomIds.set(g.guestId, g.roomId);        // Every Guest is always shown: drowsy in an unlit Room, awake (already standing there) once lit.
+        guestRoomIds.set(g.guestId, g.roomId);
+        // Every Guest is always shown: drowsy in an unlit Room, awake (already standing there) once lit.
         part.update({
           visible: true,
           lit: lit.get(g.roomId) === true,
@@ -483,7 +514,7 @@ export function createHotel(
       slotHover = createSlotHover(
         renderer.domElement,
         () => camera,
-        () => [...slotParts.values()].map((p) => p.hit),
+        () => [...slotParts.values()].filter((p) => !p.hidden).map((p) => p.hit),
         cb,
       );
     },
