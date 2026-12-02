@@ -81,7 +81,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 2: Dollhouse layout, camera, palette and toon look
 
-- [ ] 7. Palette, sky and post-processing
+- [x] 7. Palette, sky and post-processing
   - Rewrite `src/ui/hotel/palette.ts` to the design's Palette table (remove midnight blue, loop magenta and oxblood from Hotel use; keep ink red for the Ledger).
   - Rework `backdrop.ts`: violet-to-indigo gradient plane, twinkling stars, a large cream moon. Rename `vignetteGrain.ts` to `vignette.ts` and remove the grain uniform; light vignette (at most 25% corner darkening); bloom strength 0.3, threshold 0.85; remove the CSS blur bands from `Layout.ts`; make the frame and letterbox background a Palette colour.
   - Tests: `tests/unit/ui/hotel/palette.test.ts` (luminance of every large-surface colour at least 0.03) and an update to `Hotel.test.ts` for the removed grain and blur bands.

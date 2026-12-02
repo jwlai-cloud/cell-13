@@ -17,6 +17,7 @@ import { createCompleteCard } from './ui/cards/completeCard';
 import { createEndCard } from './ui/cards/endCard';
 import { createTitleCard } from './ui/cards/titleCard';
 import { createHotel } from './ui/hotel/Hotel';
+import { PALETTE, cssHex } from './ui/hotel/palette';
 import { createLedger } from './ui/ledger/Ledger';
 import { createControls, initialReducedMotion } from './ui/ledger/controls';
 import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from './ui/layout/Layout';
@@ -30,7 +31,7 @@ function showLevelError(target: HTMLElement, fieldPath: string, reason: string):
 
 if (app) {
   document.body.style.margin = '0';
-  document.body.style.background = '#000';
+  document.body.style.background = cssHex(PALETTE.skyBottom);
   const layout = createLayout(app);
 
   let game: GameState | null = null;

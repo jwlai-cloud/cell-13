@@ -81,7 +81,7 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
   face.position.z = 0.05;
   group.add(face);
 
-  const glow = new THREE.PointLight(PALETTE.warmAmber, 1.2, 6, 2);
+  const glow = new THREE.PointLight(PALETTE.litOrange, 1.2, 6, 2);
   glow.position.set(0, 0, 0.8);
   group.add(glow);
 

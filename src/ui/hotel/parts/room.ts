@@ -149,7 +149,7 @@ export function createRoomPart(
     }),
   );
   const frameMat = track(
-    new THREE.MeshStandardMaterial({ color: PALETTE.brass, emissive: 0x3a2a14, roughness: 0.6, metalness: 0.3 }),
+    new THREE.MeshStandardMaterial({ color: PALETTE.trimGold, emissive: 0x3a2a14, roughness: 0.6, metalness: 0.3 }),
   );
   const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.7 }));
   const fabricMat = track(
@@ -163,7 +163,7 @@ export function createRoomPart(
   const shadeMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xe8d4a8,
-      emissive: new THREE.Color(PALETTE.warmAmber),
+      emissive: new THREE.Color(PALETTE.litOrange),
       emissiveIntensity: 0,
       roughness: 0.9,
     }),
@@ -228,7 +228,7 @@ export function createRoomPart(
   const windowMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x0a0f16,
-      emissive: new THREE.Color(PALETTE.warmAmber),
+      emissive: new THREE.Color(PALETTE.litOrange),
       emissiveIntensity: 0,
       roughness: 0.4,
     }),
@@ -354,7 +354,7 @@ export function createRoomPart(
   group.add(label);
 
   // Warm light, off while unlit. No shadows: the moon is the only shadow-casting light.
-  const light = new THREE.PointLight(PALETTE.warmAmber, 0, 9, 1.6);
+  const light = new THREE.PointLight(PALETTE.litOrange, 0, 9, 1.6);
   light.position.set(0, 0.4, 0.2);
   light.castShadow = false;
   group.add(light);
@@ -366,7 +366,7 @@ export function createRoomPart(
   const glowMat = track(
     new THREE.MeshBasicMaterial({
       map: glowTexture,
-      color: PALETTE.warmAmber,
+      color: PALETTE.litOrange,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { cameraPositionFor } from '../../../../src/ui/hotel/Hotel';
-import { CAMERA_ELEVATION_DEG, PALETTE } from '../../../../src/ui/hotel/palette';
-import { VignetteGrainShader } from '../../../../src/ui/hotel/vignetteGrain';
+import { CAMERA_ELEVATION_DEG } from '../../../../src/ui/hotel/palette';
+import { MAX_VIGNETTE, VignetteShader } from '../../../../src/ui/hotel/vignette';
+import { BLOOM_STRENGTH, BLOOM_THRESHOLD } from '../../../../src/ui/hotel/Hotel';
+import source from '../../../../src/ui/layout/Layout.ts?raw';
 
 describe('Hotel camera and palette', () => {
   it('places the camera about 40 degrees above the target', () => {
@@ -19,16 +21,30 @@ describe('Hotel camera and palette', () => {
     expect(cameraPositionFor(t).equals(cameraPositionFor(t))).toBe(true);
   });
 
-  it('uses the palette from visual-design.md', () => {
-    expect(PALETTE.midnightBlue).toBe(0x101923);
-    expect(PALETTE.brass).toBe(0xb58a51);
-    expect(PALETTE.ghostCyan).toBe(0x68d9cb);
-    expect(PALETTE.loopMagenta).toBe(0xe25cac);
+  it('has a light vignette with no grain (Charm 9.10, 9.11)', () => {
+    expect(VignetteShader.uniforms.vignetteStrength.value).toBe(MAX_VIGNETTE);
+    expect(MAX_VIGNETTE).toBeLessThanOrEqual(0.25);
+    expect(VignetteShader.fragmentShader).toContain('vignetteStrength');
+    expect(VignetteShader.fragmentShader).not.toContain('grain');
+    expect(VignetteShader.fragmentShader).not.toContain('hash');
+    expect('time' in VignetteShader.uniforms).toBe(false);
   });
 
-  it('defines a vignette and grain shader with a time uniform', () => {
-    expect(VignetteGrainShader.uniforms.time.value).toBe(0);
-    expect(VignetteGrainShader.fragmentShader).toContain('vignetteStrength');
-    expect(VignetteGrainShader.fragmentShader).toContain('grainStrength');
+  it('uses bloom strength 0.3 and threshold 0.85 (Charm 9.12)', () => {
+    expect(BLOOM_STRENGTH).toBe(0.3);
+    expect(BLOOM_THRESHOLD).toBe(0.85);
+  });
+});
+
+describe('Layout frame', () => {
+
+  it('has no CSS blur bands (Charm 9.13)', () => {
+    expect(source).not.toContain('blur');
+  });
+
+  it('paints the frame and letterbox with a Palette colour, not black or midnight blue (Charm 9.13)', () => {
+    expect(source).toContain('PALETTE.skyBottom');
+    expect(source).not.toContain('#000;');
+    expect(source).not.toContain('#101923');
   });
 });

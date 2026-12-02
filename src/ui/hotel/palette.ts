@@ -1,12 +1,49 @@
-// Palette from visual-design.md. Colour is never the only signal; shapes and text carry the same state.
+// Cosy-spooky palette (Charm design, Palette table). Colour is never the only signal; shapes and text
+// carry the same state. The Outline colour is thin only and never a large surface.
 export const PALETTE = {
-  midnightBlue: 0x101923,
-  brass: 0xb58a51,
-  ghostCyan: 0x68d9cb,
-  loopMagenta: 0xe25cac,
-  oxbloodRed: 0x5a1a1a,
-  warmAmber: 0xffa94d,
+  skyTop: 0x3b1e7a,
+  skyBottom: 0x2b3a9c,
+  moonCream: 0xfff3c4,
+  wallPlum: 0x8a4a9e,
+  wallTeal: 0x2fb5a8,
+  trimGold: 0xf2c14e,
+  litOrange: 0xff9f43,
+  litPink: 0xff7eb6,
+  unlitDusk: 0x5b5aa6,
+  ghostMint: 0xe6fff5,
+  ghostCyan: 0x5ff0ff,
+  candyPink: 0xff5fa2,
+  lime: 0xb6f24a,
+  outline: 0x3b1d5a,
+  paper: 0xf6ecd2,
+  inkRed: 0x8c1c13,
 } as const;
+
+/** Palette colours that cover large surfaces. Each must keep a relative luminance of at least 0.03. */
+export const LARGE_SURFACE_COLORS: readonly number[] = [
+  PALETTE.skyTop,
+  PALETTE.skyBottom,
+  PALETTE.wallPlum,
+  PALETTE.wallTeal,
+  PALETTE.unlitDusk,
+];
+
+/** `#rrggbb` for CSS and canvas drawing. */
+export function cssHex(color: number): string {
+  return `#${color.toString(16).padStart(6, '0')}`;
+}
+
+/** WCAG relative luminance of a 0xRRGGBB colour (0 is black, 1 is white). */
+export function relativeLuminance(color: number): number {
+  const channel = (v: number): number => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const r = channel((color >> 16) & 0xff);
+  const g = channel((color >> 8) & 0xff);
+  const b = channel(color & 0xff);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
 
 /** Fixed camera elevation above the horizontal, in degrees ("about 40 degrees"). */
 export const CAMERA_ELEVATION_DEG = 40;

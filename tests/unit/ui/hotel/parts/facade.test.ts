@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createFacadePart, lanternFlicker } from '../../../../../src/ui/hotel/parts/facade';
-import { createBackdropPart } from '../../../../../src/ui/hotel/parts/backdrop';
+import { createBackdropPart, STAR_COUNT } from '../../../../../src/ui/hotel/parts/backdrop';
 import { fitCameraDistance, FILL_HEIGHT, BUILDING_TILT } from '../../../../../src/ui/hotel/Hotel';
 import { CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG } from '../../../../../src/ui/hotel/palette';
 import { cameraPositionFor } from '../../../../../src/ui/hotel/Hotel';
@@ -72,44 +72,42 @@ describe('createFacadePart', () => {
 });
 
 describe('createBackdropPart', () => {
-  it('adds a sky, a bright moon, two silhouette rows and fog, and removes them on dispose', () => {
+  it('adds a sky, a cream moon and twinkling stars, and removes them on dispose', () => {
     const scene = new THREE.Scene();
     const part = createBackdropPart(scene);
     const group = scene.getObjectByName('backdrop')!;
-    let bright = 0;
-    let transparentPlanes = 0;
+    const stars = group.getObjectByName('stars') as THREE.Points;
+    expect(stars).toBeDefined();
+    expect(stars.geometry.getAttribute('position').count).toBe(STAR_COUNT);
+    expect(stars.geometry.getAttribute('phase').count).toBe(STAR_COUNT);
+    const moon = group.getObjectByName('moon') as THREE.Mesh;
+    expect(moon).toBeDefined();
+    // A large moon: at least 6 world units across.
+    expect((moon.geometry as THREE.PlaneGeometry).parameters.width).toBeGreaterThanOrEqual(6);
+    let silhouetteOrFog = 0;
     group.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      const mat = m.material as THREE.MeshBasicMaterial;
-      if (mat.color && mat.color.r > 1) bright++;
-      if (mat.transparent && m.geometry.type === 'PlaneGeometry') transparentPlanes++;
+      if (m.isMesh && (m.material as THREE.Material).opacity < 1) silhouetteOrFog++;
     });
-    expect(bright).toBe(1); // the moon
-    expect(transparentPlanes).toBeGreaterThanOrEqual(1 + 2 + 4); // moon, two skylines, four fog bands
+    expect(silhouetteOrFog).toBe(0); // no dark silhouettes, no fog bands
     part.dispose();
     expect(scene.getObjectByName('backdrop')).toBeUndefined();
   });
 
-  it('drifts the fog and holds it still under reduced motion', () => {
+  it('twinkles the stars and holds them still under reduced motion', () => {
     const scene = new THREE.Scene();
     const part = createBackdropPart(scene);
-    const xs = (): number[] => {
-      const out: number[] = [];
-      scene.getObjectByName('backdrop')!.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh && (m.material as THREE.Material).opacity < 1) out.push(m.position.x);
-      });
-      return out;
-    };
+    const stars = scene.getObjectByName('stars') as THREE.Points;
+    const time = (): number => (stars.material as THREE.ShaderMaterial).uniforms['uTime']!.value as number;
     part.tick(0);
-    const a = xs();
+    expect(time()).toBe(0);
     part.tick(10);
-    expect(xs()).not.toEqual(a);
+    expect(time()).toBe(10);
     part.setReducedMotion(true);
-    const b = xs();
+    const frozen = time();
     part.tick(25);
-    expect(xs()).toEqual(b);
+    expect(time()).toBe(frozen);
+    part.dispose();
   });
 });
 

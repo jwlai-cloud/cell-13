@@ -104,7 +104,7 @@ export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPa
   );
   const darkMat = track(new THREE.MeshBasicMaterial({ color: 0x050a10 }));
   const traitMat = track(
-    new THREE.MeshStandardMaterial({ color: PALETTE.brass, roughness: 0.6, metalness: 0.3 }),
+    new THREE.MeshStandardMaterial({ color: PALETTE.trimGold, roughness: 0.6, metalness: 0.3 }),
   );
   const addMesh = (
     geo: THREE.BufferGeometry,

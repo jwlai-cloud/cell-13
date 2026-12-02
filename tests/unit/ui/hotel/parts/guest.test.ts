@@ -63,7 +63,7 @@ describe('createGuestPart', () => {
     let cyanLights = 0;
     scene.traverse((o) => {
       if (o.name === 'guest-eye') eyes++;
-      if (o instanceof THREE.PointLight && o.color.getHex() === 0x68d9cb) cyanLights++;
+      if (o instanceof THREE.PointLight && o.color.getHex() === 0x5ff0ff) cyanLights++;
       if (o instanceof THREE.Mesh) {
         const m = o.material as THREE.MeshStandardMaterial;
         if (m.transparent && m.opacity === GUEST_OPACITY) transparent = true;

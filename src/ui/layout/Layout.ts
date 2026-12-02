@@ -1,6 +1,7 @@
 // Layout root: a fixed logical 1280x720 (16:9) frame, Ledger left 30% and Hotel right 70%,
 // scaled uniformly to fit the window and centred, with solid letterbox bars around it.
 // This is the only place that does scale-and-letterbox maths. No modals, no menus.
+import { PALETTE, cssHex } from '../hotel/palette';
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
@@ -37,20 +38,12 @@ export interface Layout {
 }
 
 const LAYOUT_CSS = `
-.c13-viewport { position: fixed; inset: 0; background: #000; overflow: hidden; }
+.c13-viewport { position: fixed; inset: 0; background: ${cssHex(PALETTE.skyBottom)}; overflow: hidden; }
 .c13-frame { position: absolute; left: 0; top: 0; width: ${LOGICAL_WIDTH}px; height: ${LOGICAL_HEIGHT}px;
-  transform-origin: 0 0; display: flex; background: #101923; overflow: hidden; }
+  transform-origin: 0 0; display: flex; background: ${cssHex(PALETTE.skyBottom)}; overflow: hidden; }
 .c13-ledger-slot { position: relative; flex: 0 0 ${LEDGER_WIDTH}px; width: ${LEDGER_WIDTH}px; height: 100%; overflow: hidden; }
 .c13-hotel-slot { position: relative; flex: 0 0 ${HOTEL_WIDTH}px; width: ${HOTEL_WIDTH}px; height: 100%; overflow: hidden; }
 .c13-hotel-slot > canvas { display: block; }
-.c13-blur-band { position: absolute; left: 0; right: 0; height: 15%; pointer-events: none; z-index: 2;
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.c13-blur-top { top: 0;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%); }
-.c13-blur-bottom { bottom: 0;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 0%, transparent 100%); }
 `;
 
 export function createLayout(parent: HTMLElement): Layout {
@@ -67,15 +60,6 @@ export function createLayout(parent: HTMLElement): Layout {
   const hotelSlot = document.createElement('div');
   hotelSlot.className = 'c13-hotel-slot';
 
-  const top = document.createElement('div');
-  top.className = 'c13-blur-band c13-blur-top';
-  top.setAttribute('aria-hidden', 'true');
-  const bottom = document.createElement('div');
-  bottom.className = 'c13-blur-band c13-blur-bottom';
-  bottom.setAttribute('aria-hidden', 'true');
-
-  // Bands sit after the canvas in DOM order and above it by z-index, over the Hotel only.
-  hotelSlot.append(top, bottom);
   frame.append(ledgerSlot, hotelSlot);
   viewport.appendChild(frame);
   parent.appendChild(viewport);

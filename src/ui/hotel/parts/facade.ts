@@ -61,14 +61,14 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const roofMat = track(new THREE.MeshStandardMaterial({ map: shingles, color: 0xb8c4e0, roughness: 0.85 }));
   const brickMat = track(new THREE.MeshStandardMaterial({ color: 0x3a2424, roughness: 1 }));
   const brassMat = track(
-    new THREE.MeshStandardMaterial({ color: PALETTE.brass, emissive: 0x2a1e0e, roughness: 0.6, metalness: 0.3 }),
+    new THREE.MeshStandardMaterial({ color: PALETTE.trimGold, emissive: 0x2a1e0e, roughness: 0.6, metalness: 0.3 }),
   );
   const darkWood = track(new THREE.MeshStandardMaterial({ color: 0x1c2230, roughness: 0.9 }));
   const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x07101c, emissive: 0x0a1626, roughness: 0.3 }));
   const lanternMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x3a2a14,
-      emissive: new THREE.Color(PALETTE.warmAmber),
+      emissive: new THREE.Color(PALETTE.litOrange),
       emissiveIntensity: 1.6,
       roughness: 0.6,
     }),
@@ -227,7 +227,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   cap.position.set(0, 0.25, 0);
   cap.rotation.y = Math.PI / 4;
   lantern.add(cap);
-  const lanternLight = new THREE.PointLight(PALETTE.warmAmber, 1.1, 7, 2);
+  const lanternLight = new THREE.PointLight(PALETTE.litOrange, 1.1, 7, 2);
   lanternLight.position.set(0, 0, 0.25);
   lanternLight.castShadow = false;
   lantern.add(lanternLight);

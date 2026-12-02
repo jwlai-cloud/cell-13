@@ -55,7 +55,7 @@ export function createCorridorPart(
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x2c3c58, emissive: 0x1f2f4c, roughness: 0.95 });
   const floorMat = new THREE.MeshStandardMaterial({
     color: 0x1c2a3e,
-    emissive: new THREE.Color(PALETTE.brass),
+    emissive: new THREE.Color(PALETTE.trimGold),
     emissiveIntensity: 0.35,
     roughness: 0.8,
   });
@@ -72,7 +72,7 @@ export function createCorridorPart(
   addBox(length, t, CORRIDOR_DEPTH, 0, -CORRIDOR_HEIGHT / 2 + t / 2, 0, floorMat);
   addBox(length, CORRIDOR_HEIGHT, t, 0, 0, -CORRIDOR_DEPTH / 2 + t / 2, wallMat);
   addBox(length, CORRIDOR_HEIGHT, t, 0, 0, CORRIDOR_DEPTH / 2 - t / 2, wallMat);
-  const railMat = new THREE.MeshStandardMaterial({ color: PALETTE.brass, roughness: 0.6, metalness: 0.3 });
+  const railMat = new THREE.MeshStandardMaterial({ color: PALETTE.trimGold, roughness: 0.6, metalness: 0.3 });
   materials.push(railMat);
   addBox(length, 0.06, 0.06, 0, CORRIDOR_HEIGHT / 2 - 0.03, CORRIDOR_DEPTH / 2, railMat);
 

@@ -10,7 +10,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
-import { VignetteGrainShader } from './vignetteGrain';
+import { VignetteShader } from './vignette';
 import { createRoomPart, roomWorldPosition, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
 import { createFacadePart, type FacadePart } from './parts/facade';
 import { createBackdropPart } from './parts/backdrop';
@@ -52,6 +52,9 @@ export function cameraPositionFor(
 
 /** Share of the panel height the whole building should fill, and the widest share it may take. */
 export const FILL_HEIGHT = 0.7;
+/** Bloom settings (Charm: soft glow, never a haze over the whole picture). */
+export const BLOOM_STRENGTH = 0.3;
+export const BLOOM_THRESHOLD = 0.85;
 export const FILL_WIDTH_MAX = 0.9;
 
 /**
@@ -120,18 +123,17 @@ export function createHotel(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(PALETTE.midnightBlue);
-  scene.fog = new THREE.FogExp2(PALETTE.midnightBlue, 0.025);
+  scene.background = new THREE.Color(PALETTE.skyBottom);
 
   const target = new THREE.Vector3(2, 2, 0);
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, width / height, 0.1, 200);
   camera.position.copy(cameraPositionFor(target));
   camera.lookAt(target);
 
-  // Cold, dim base light so unlit Rooms stay near-black. Only the moon light casts shadows.
-  const ambient = new THREE.AmbientLight(0x3a4e72, 1.3);
+  // Bright, soft base light so unlit Rooms stay readable dusk colours. Only the moon light casts shadows.
+  const ambient = new THREE.AmbientLight(0xc9c2ff, 2.2);
   scene.add(ambient);
-  const moon = new THREE.DirectionalLight(0x8aa8d8, 0.9);
+  const moon = new THREE.DirectionalLight(PALETTE.moonCream, 1.1);
   moon.position.set(-6, 14, 10);
   moon.castShadow = true;
   moon.shadow.mapSize.set(1024, 1024);
@@ -160,10 +162,9 @@ export function createHotel(
   const composer = new EffectComposer(renderer);
   composer.setSize(width, height);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), 0.7, 0.6, 0.85);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), BLOOM_STRENGTH, 0.6, BLOOM_THRESHOLD);
   composer.addPass(bloom);
-  const grain = new ShaderPass(VignetteGrainShader);
-  composer.addPass(grain);
+  composer.addPass(new ShaderPass(VignetteShader));
   composer.addPass(new OutputPass());
 
   let reducedMotion = false;
@@ -174,7 +175,7 @@ export function createHotel(
   const WARM_SECONDS = 1.5;
   let warmLeft = 0;
   const ambientBase = ambient.color.clone();
-  const ambientWarm = new THREE.Color(PALETTE.warmAmber);
+  const ambientWarm = new THREE.Color(PALETTE.litOrange);
   let running = true;
   let frame = 0;
   const clock = new THREE.Clock();
@@ -240,7 +241,7 @@ export function createHotel(
       warmLeft = Math.max(0, warmLeft - dt);
       const k = warmLeft === 0 ? 0 : Math.sin((warmLeft / WARM_SECONDS) * Math.PI);
       ambient.color.copy(ambientBase).lerp(ambientWarm, 0.6 * k);
-      ambient.intensity = 1.3 + 1.2 * k;
+      ambient.intensity = 2.2 + 1.0 * k;
     }
     for (const p of roomParts.values()) p.tick(now, eggScale);
     for (const p of guestParts.values()) p.tick(now);
@@ -250,10 +251,6 @@ export function createHotel(
     backdrop.tick(now);
     backdrop.setFlash(lightning.intensity);
     lightning.tick(dt * 1000, reducedMotion);
-    // Static noise frame under reduced motion: `time` stays fixed.
-    if (!reducedMotion) {
-      grain.uniforms['time']!.value = ((grain.uniforms['time']!.value as number) + dt) % 1000;
-    }
     composer.render(dt);
   };
   frame = requestAnimationFrame(loop);
