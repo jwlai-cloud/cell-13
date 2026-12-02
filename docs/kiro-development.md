@@ -103,3 +103,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Surprise: the first draft computed cycle taint while finishing each node and then re-propagated afterwards. Both passes were not needed, so the in-loop check was removed and only the post-pass kept.
 - Surprise: the `execute_bash` hang recurred on `ls`, `grep` and `date`. The `/tmp` background-script workaround worked again.
 - Not pushed: pushing waits for the user's approval.
+### Task 3.6: Property 1, evaluation terminates (2026-12-02)
+- Added `tests/property/evaluate-terminates.property.test.ts`, tagged Property 1, Validates Requirements 10.4 and 17.2. It runs 500 cases (the minimum is 100).
+- Inputs: a random Grid from 1x1 to 6x6. Each in-grid Cell is either absent from the map or gets text that is mostly a reference to an in-grid Cell (`=B2`, ` = b2 `), so chains, self-references and cycles are common. The rest are out-of-grid references (`=G7`, `=A0`), two addresses glued together (`=A1B2`), numbers (including negatives, `1.5`, `1e3`, `007`), empty text, any-code-point strings and grammar-character strings, all at most 64 characters. Up to four keys outside the Grid are added to check that they are ignored.
+- Checks: `evaluate` does not throw; `values` and `dependencies` have exactly the in-grid addresses in reading order; every value is an integer 0 to 999; every dependencies entry is an array of at most 36 in-grid addresses; every diagnostic has exactly `address`, `kind` and `reason`, names an in-grid Cell, has kind `parse`, `range` or `cycle` and a non-empty reason; at most one diagnostic per Cell, and a Cell with a diagnostic has value 0.
+- Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 42 tests in 9 files passed. `npx tsc --noEmit` passed.
+- Surprise: the `execute_bash` hang recurred on a plain `ls`/`cat`/`grep` chain. The `/tmp` background-script workaround worked again.
+- Not pushed: pushing waits for the user's approval.
