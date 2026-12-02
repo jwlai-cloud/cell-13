@@ -53,7 +53,7 @@ export function cameraPositionFor(
 }
 
 /** Share of the panel height the whole building should fill, and the widest share it may take. */
-export const FILL_HEIGHT = 0.7;
+export const FILL_HEIGHT = 0.85;
 /** Bloom settings (Charm: soft glow, never a haze over the whole picture). */
 export const BLOOM_STRENGTH = 0.3;
 export const BLOOM_THRESHOLD = 0.85;
@@ -98,6 +98,30 @@ export function fitCameraDistance(box: THREE.Box3, aspect: number): number {
     else hi = mid;
   }
   return hi;
+}
+
+/**
+ * Projected width in pixels of one Slot at the fitted camera distance. `panelPx` is the panel width in
+ * pixels and `aspect` its width over height. Pure: the Slot is measured at the box centre, facing the camera.
+ */
+export function slotPixelWidth(
+  box: THREE.Box3,
+  aspect: number,
+  panelPx: number,
+  slotWorldWidth: number,
+): number {
+  const target = box.getCenter(new THREE.Vector3());
+  const d = fitCameraDistance(box, aspect);
+  const cam = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, aspect, 0.1, 400);
+  cam.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
+  cam.lookAt(target);
+  cam.updateMatrixWorld(true);
+  cam.updateProjectionMatrix();
+  // Measure on the Slot's front plane (the room cut-out opening), which faces the camera.
+  const front = target.clone().setZ(ROOM_DEPTH / 2);
+  const left = front.clone().add(new THREE.Vector3(-slotWorldWidth / 2, 0, 0)).project(cam);
+  const right = front.clone().add(new THREE.Vector3(slotWorldWidth / 2, 0, 0)).project(cam);
+  return ((right.x - left.x) / 2) * panelPx;
 }
 
 export type HotelOptions = {

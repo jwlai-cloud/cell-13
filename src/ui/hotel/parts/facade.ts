@@ -235,8 +235,8 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   scene.add(group);
 
   const bounds = new THREE.Box3(
-    new THREE.Vector3(xL - 0.7, -0.85, -DEPTH / 2), // room below the ground for the column letters
-    new THREE.Vector3(xR + 0.3, signPosition.y + 0.6, DEPTH / 2 + 0.2),
+    new THREE.Vector3(xL - 0.7, -0.75, -DEPTH / 2), // room below the ground for the column letters
+    new THREE.Vector3(xR + 0.3, signPosition.y + 0.45, DEPTH / 2 + 0.05),
   );
 
   let reducedMotion = false;

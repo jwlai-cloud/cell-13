@@ -103,7 +103,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.8, 7.9, 22.1_
 
-- [ ] 10. Fixed front-on camera and 85% fit
+- [x] 10. Fixed front-on camera and 85% fit
   - In `Hotel.ts` and `palette.ts` set `CAMERA_ELEVATION_DEG` to 8 and `FILL_HEIGHT` to 0.85 (width cap 0.9). Export a pure `slotPixelWidth(box, aspect, panelPx, slotWorldWidth)`.
   - Confirm the camera is fixed and has no Player control.
   - Tests: `tests/unit/ui/hotel/camera.test.ts`: the larger of the height and width share is between 0.8 and 0.9 for a 3 by 3 and a 6 by 6 Grid; projected Slot width is at least 140 px (3 by 3) and 100 px (6 by 6) on the 896 by 720 panel.

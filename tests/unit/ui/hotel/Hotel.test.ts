@@ -28,13 +28,13 @@ describe('Hotel Slots (Charm 7.1, 7.3)', () => {
 });
 
 describe('Hotel camera and palette', () => {
-  it('places the camera about 40 degrees above the target', () => {
+  it('places the camera 8 degrees above the target (front-on)', () => {
     const target = new THREE.Vector3(2, 2, 0);
     const pos = cameraPositionFor(target);
     const d = pos.clone().sub(target);
     const elevation = (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
-    expect(CAMERA_ELEVATION_DEG).toBe(40);
-    expect(elevation).toBeCloseTo(40, 6);
+    expect(CAMERA_ELEVATION_DEG).toBe(8);
+    expect(elevation).toBeCloseTo(8, 6);
   });
 
   it('is deterministic: same inputs give the same position', () => {

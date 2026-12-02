@@ -45,7 +45,7 @@ export function relativeLuminance(color: number): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Fixed camera elevation above the horizontal, in degrees ("about 40 degrees"). */
-export const CAMERA_ELEVATION_DEG = 40;
+/** Fixed front-on camera elevation above the horizontal, in degrees (Charm 8.1). No Player control. */
+export const CAMERA_ELEVATION_DEG = 8;
 export const CAMERA_FOV_DEG = 30;
 export const CAMERA_DISTANCE = 14;

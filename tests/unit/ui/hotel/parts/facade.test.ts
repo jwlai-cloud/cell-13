@@ -112,7 +112,7 @@ describe('createBackdropPart', () => {
 });
 
 describe('fitCameraDistance', () => {
-  it('frames the building to about 70% of the view height at the fixed elevation', () => {
+  it('frames the building to about 85% of the view height at the fixed elevation', () => {
     const box = new THREE.Box3(new THREE.Vector3(-1.9, -0.2, -1.5), new THREE.Vector3(5.1, 7.6, 1.7));
     const aspect = 896 / 720;
     const d = fitCameraDistance(box, aspect);
