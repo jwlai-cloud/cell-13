@@ -147,7 +147,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 11.1, 11.2, 11.3, 11.7, 11.8, 17.1_
 
-  - [~] 3.12 Property test: Level round trip
+  - [x] 3.12 Property test: Level round trip
     - `tests/property/level-roundtrip.property.test.ts` with a `LevelSchema` generator: stringify, parse, validate gives an equal Level.
     - **Property 4: Level save/load round trip**
     - **Validates: Requirements 11.6, 17.2**

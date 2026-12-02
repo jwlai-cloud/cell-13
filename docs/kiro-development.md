@@ -141,3 +141,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Added `tests/unit/level/validate.test.ts` (valid fixture, missing and unsupported version, grid bounds, cell outside the grid, duplicate id, unknown room and guest references, bad trait, bad objective kind, top-down order, JSON syntax error).
 - Surprise: `noUncheckedIndexedAccess` made `tsc` fail on regex match groups and test array indexing. Fixed with guards in the source and `!` in the test.
 - Result: `npm test`: 14 files, 71 tests passed. `npx tsc --noEmit` passed.
+### Task 3.12: Property 4, Level round trip (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `tests/property/level-roundtrip.property.test.ts`, tagged Property 4, Validates Requirements 11.6 and 17.2. It runs 300 cases (the minimum is 100), plus one fixed example.
+- Inputs: a `LevelSchema` generator with a random Grid from 1x1 to 6x6, `initialCells`, 0 to 6 Rooms on in-grid Cells, Guests placed in existing Rooms with any trait, `roomLit` and `guestReachesRoom` objectives that name existing Rooms and Guests, a stored solution and notes. Strings are any code points. No `Math.random` is used.
+- Checks: the generated Level passes `validateLevel`; after `JSON.stringify`, `JSON.parse` and `validateLevel`, the Level is `toStrictEqual` to the original.
+- Surprise: the first run failed with a counterexample that looked identical. fast-check 4 records can have a null prototype, which `toStrictEqual` tells apart from `JSON.parse` output. Fixed in the test with `noNullPrototype: true` on every record and dictionary. No source change.
+- Result: `npm test`: 15 files, 73 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.13 onward are not done.

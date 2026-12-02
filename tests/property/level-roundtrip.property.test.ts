@@ -1,0 +1,140 @@
+// Property 4: Level save/load round trip
+// **Validates: Requirements 11.6, 17.2**
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { validateLevel } from '../../src/level/validate';
+import type { GuestTrait, LevelSchema, Objective } from '../../src/level/schema';
+import type { CellAddress, GridShape } from '../../src/evaluator/types';
+
+const COLUMNS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+function inGridAddresses(grid: GridShape): CellAddress[] {
+  const addresses: CellAddress[] = [];
+  for (let row = 1; row <= grid.rows; row += 1) {
+    for (let column = 0; column < grid.columns; column += 1) {
+      addresses.push(`${COLUMNS[column]}${row}`);
+    }
+  }
+  return addresses;
+}
+
+// fast-check records may have a null prototype, which toStrictEqual tells apart from JSON.parse output.
+const gridArb: fc.Arbitrary<GridShape> = fc.record(
+  {
+    columns: fc.integer({ min: 1, max: 6 }),
+    rows: fc.integer({ min: 1, max: 6 }),
+  },
+  { noNullPrototype: true },
+);
+
+// Any code point, at most 64 UTF-16 characters (the validator's cell text limit).
+const cellTextArb = fc.string({ unit: 'binary', maxLength: 32 }).map((s) => s.slice(0, 64));
+const wordArb = fc.string({ unit: 'binary', minLength: 1, maxLength: 40 }).filter((s) => s.trim().length > 0);
+const traitArb: fc.Arbitrary<GuestTrait> = fc.constantFrom('hat', 'suitcase', 'monocle');
+
+const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
+  const addresses = inGridAddresses(grid);
+  const addressArb = fc.constantFrom(...addresses);
+  return fc
+    .record({
+      id: wordArb,
+      name: wordArb,
+      initialCells: fc.dictionary(addressArb, cellTextArb, { maxKeys: 36, noNullPrototype: true }),
+      rooms: fc.array(
+        fc.record({
+          cell: addressArb,
+          position: fc.record({ col: fc.nat({ max: 20 }), floor: fc.nat({ max: 20 }) }, { noNullPrototype: true }),
+        }),
+        { maxLength: 6 },
+      ),
+      guestSeeds: fc.array(fc.record({ pick: fc.nat(), trait: traitArb }), { maxLength: 4 }),
+      objectiveSeeds: fc.array(
+        fc.record({
+          lit: fc.boolean(),
+          a: fc.nat(),
+          b: fc.nat(),
+          c: fc.nat(),
+        }),
+        { maxLength: 4 },
+      ),
+      storedSolution: fc.array(fc.record({ cell: addressArb, text: cellTextArb }, { noNullPrototype: true }), { maxLength: 6 }),
+      notes: fc.record({ opening: wordArb, hint: wordArb, solved: wordArb }, { noNullPrototype: true }),
+    })
+    .map((seed): LevelSchema => {
+      const rooms = seed.rooms.map((room, i) => ({ id: `room-${i}`, ...room }));
+      const guests =
+        rooms.length === 0
+          ? []
+          : seed.guestSeeds.map((g, i) => ({
+              id: `guest-${i}`,
+              roomId: rooms[g.pick % rooms.length]!.id,
+              trait: g.trait,
+            }));
+      const objectives: Objective[] = [];
+      if (rooms.length > 0) {
+        for (const o of seed.objectiveSeeds) {
+          if (o.lit || guests.length === 0) {
+            objectives.push({ kind: 'roomLit', roomId: rooms[o.a % rooms.length]!.id });
+          } else {
+            objectives.push({
+              kind: 'guestReachesRoom',
+              guestId: guests[o.a % guests.length]!.id,
+              sourceRoomId: rooms[o.b % rooms.length]!.id,
+              targetRoomId: rooms[o.c % rooms.length]!.id,
+            });
+          }
+        }
+      }
+      return {
+        schemaVersion: 1,
+        id: seed.id,
+        name: seed.name,
+        grid,
+        initialCells: seed.initialCells,
+        rooms,
+        guests,
+        objectives,
+        storedSolution: seed.storedSolution,
+        notes: seed.notes,
+      };
+    });
+});
+
+describe('Property 4: Level save/load round trip', () => {
+  it('stringify, parse and validate gives an equal Level', () => {
+    fc.assert(
+      fc.property(levelArb, (level) => {
+        const generated = validateLevel(level);
+        expect(generated.ok).toBe(true);
+
+        const loaded = validateLevel(JSON.parse(JSON.stringify(level)) as unknown);
+        expect(loaded.ok).toBe(true);
+        if (loaded.ok) expect(loaded.level).toStrictEqual(level);
+      }),
+      { numRuns: 300 },
+    );
+  });
+
+  it('keeps a fixed example equal after a round trip', () => {
+    const level: LevelSchema = {
+      schemaVersion: 1,
+      id: 'level-fixed',
+      name: 'The Corridor',
+      grid: { columns: 3, rows: 3 },
+      initialCells: { A1: '7' },
+      rooms: [
+        { id: 'lobby', cell: 'A1', position: { col: 0, floor: 0 } },
+        { id: 'annex', cell: 'B1', position: { col: 1, floor: 0 } },
+      ],
+      guests: [{ id: 'porter', roomId: 'lobby', trait: 'suitcase' }],
+      objectives: [
+        { kind: 'roomLit', roomId: 'lobby' },
+        { kind: 'guestReachesRoom', guestId: 'porter', sourceRoomId: 'lobby', targetRoomId: 'annex' },
+      ],
+      storedSolution: [{ cell: 'B1', text: '=A1' }],
+      notes: { opening: 'Open.', hint: 'Hint.', solved: 'Done.' },
+    };
+    const loaded = validateLevel(JSON.parse(JSON.stringify(level)) as unknown);
+    expect(loaded).toStrictEqual({ ok: true, level });
+  });
+});
