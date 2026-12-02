@@ -321,4 +321,54 @@ describe('audio engine', () => {
     engine.update({ scene: withTick(1), evaluation: {}, muted: false });
     expect(bonks()).toBe(1);
   });
+
+  it('sets master gain to MASTER_GAIN * volume, and zero while muted', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    expect(engine.getVolume()).toBe(0.6);
+    await engine.start();
+    const master = fake.gains[0]!;
+    expect(master.gain.value).toBeCloseTo(0.5 * 0.6, 10);
+    engine.setVolume(1);
+    expect(master.gain.value).toBeCloseTo(0.5, 10);
+    engine.setVolume(0.2);
+    expect(master.gain.value).toBeCloseTo(0.1, 10);
+    engine.setMuted(true);
+    expect(master.gain.value).toBe(0);
+    engine.setVolume(0.8);
+    expect(master.gain.value).toBe(0);
+    engine.setMuted(false);
+    expect(master.gain.value).toBeCloseTo(0.4, 10);
+    engine.setVolume(5);
+    expect(engine.getVolume()).toBe(1);
+    engine.setVolume(-1);
+    expect(engine.getVolume()).toBe(0);
+  });
+
+  it('takes music and volume from update()', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx, fakeTimers());
+    await engine.start();
+    engine.update({ scene: scene([]), evaluation: {}, muted: false, musicOn: false, volume: 0.5 });
+    expect(engine.isMusicEnabled()).toBe(false);
+    expect(engine.getVolume()).toBe(0.5);
+    expect(fake.gains[0]!.gain.value).toBeCloseTo(0.25, 10);
+  });
+
+  it('turning music off keeps effects playing, and turning it on again works', async () => {
+    const fake = makeFake();
+    const timers = fakeTimers();
+    const engine = createAudioEngine(() => fake.ctx, timers);
+    await engine.start();
+    engine.setMusicEnabled(false);
+    // Past the 0.5 s fade, every music node has been told to stop.
+    (fake.ctx as { currentTime: number }).currentTime += 3;
+    for (let i = 0; i < 10; i += 1) timers.fire();
+    for (const o of fake.oscillators) expect(o.stopped).toBeGreaterThan(0);
+    const before = fake.oscillators.length;
+    engine.playSfx('pop');
+    expect(fake.oscillators.length).toBe(before + 1);
+    engine.setMusicEnabled(true);
+    expect(engine.isMusicEnabled()).toBe(true);
+  });
 });

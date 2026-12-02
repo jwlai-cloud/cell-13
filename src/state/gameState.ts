@@ -43,6 +43,10 @@ export type Snapshot = {
   note: string;
   reducedMotion: boolean;
   muted: boolean;
+  /** Background music on or off. */
+  musicOn: boolean;
+  /** Volume from 0 to 100. */
+  volume: number;
 };
 
 /** Anything that reacts to a new Snapshot. Ledger, Hotel, Audio and Auditor adapters implement it. */
@@ -66,6 +70,9 @@ export type GameState = {
   touch(address: CellAddress): void;
   setReducedMotion(on: boolean): void;
   setMuted(on: boolean): void;
+  setMusic(on: boolean): void;
+  /** Volume from 0 to 100; out-of-range values are clamped and non-numbers ignored. */
+  setVolume(volume: number): void;
   /**
    * Move to the next Level with no menu: validate it, reset the cells to its `initialCells`, select
    * B2 and show its opening note. Returns `{ ok: false }` when already on the last Level (the
@@ -104,6 +111,14 @@ export function levelStampText(fieldPath: string, reason: string): string {
   return `Level rejected at ${fieldPath || '(file)'}: ${reason}`;
 }
 
+/** Default volume on the 0 to 100 slider. */
+export const DEFAULT_VOLUME = 60;
+
+function clampVolume(v: number): number {
+  if (!Number.isFinite(v)) return DEFAULT_VOLUME;
+  return Math.min(100, Math.max(0, Math.round(v)));
+}
+
 export type CreateGameResult = { ok: true; game: GameState } | LevelFailure;
 
 function inGrid(level: LevelSchema, address: CellAddress): boolean {
@@ -124,6 +139,8 @@ export function createGameState(
   options: {
     reducedMotion?: boolean;
     muted?: boolean;
+    musicOn?: boolean;
+    volume?: number;
     /** Debug entry: 0-based Level to start on. Out-of-range values fall back to 0. */
     startLevelIndex?: number;
     /** Debug entry: apply the Level's Stored_Solution before the first render. */
@@ -152,6 +169,8 @@ export function createGameState(
   let selection: CellAddress = START_SELECTION;
   let reducedMotion = options.reducedMotion ?? false;
   let muted = options.muted ?? false;
+  let musicOn = options.musicOn ?? true;
+  let volume = clampVolume(options.volume ?? DEFAULT_VOLUME);
   let phase: Phase = options.startPhase ?? 'playing';
   let flickerTick = 0;
   let invalidTick = 0;
@@ -202,6 +221,8 @@ export function createGameState(
       note,
       reducedMotion,
       muted,
+      musicOn,
+      volume,
     };
   }
 
@@ -331,6 +352,17 @@ export function createGameState(
     setMuted(on) {
       muted = on;
       snapshot = { ...snapshot, muted };
+      notify();
+    },
+    setMusic(on) {
+      musicOn = on;
+      snapshot = { ...snapshot, musicOn };
+      notify();
+    },
+    setVolume(next) {
+      if (!Number.isFinite(next)) return;
+      volume = clampVolume(next);
+      snapshot = { ...snapshot, volume };
       notify();
     },
   };

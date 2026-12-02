@@ -199,7 +199,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 1.2, 13.5, 14.4, 15.3, 18.1, 18.2, 18.3, 18.9, 18.10_
 
-- [ ] 23. Music button, volume slider and mute
+- [x] 23. Music button, volume slider and mute
   - In `src/ui/ledger/controls.ts` add the Music_Button (`aria-pressed`) and the Volume_Slider (`range`, 0 to 100, default 60, accessible name) beside the Mute_Button and Reduced-motion switch. Add `musicOn` and `volume` to `Snapshot` and `GameState` (`setMusic`, `setVolume`).
   - In the engine, master gain is `muted ? 0 : MASTER_GAIN * volume`; turning music off fades the music within 0.5 s and stops its nodes while effects continue; unmuting restores the volume.
   - Tests: `tests/unit/ui/controls.test.ts` (new controls, keyboard reachable, names), engine tests for volume, mute and music off.

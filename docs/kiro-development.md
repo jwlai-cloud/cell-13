@@ -470,3 +470,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: engine tests for every name (exists, peak cap, scheduled stop, no square or sawtooth, silent before a gesture) and for the pop and bonk wiring. The existing chime test now reads gains[2] because the pop takes gains[1].
 - Visual check: skipped, because this task changes no visible output.
 - Result: `npm test` 71 files, 596 tests passed; `npx tsc --noEmit` and `npm run build` passed.
+
+### Charm task 23: Music button, volume slider and mute (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. `controls.ts` now has a Music button (`aria-pressed`) and a Volume range slider (0 to 100, default 60, name "Volume") beside Mute and Reduced motion. `Snapshot` and `GameState` gained `musicOn`, `volume`, `setMusic` and `setVolume` (volume clamped, non-numbers ignored). The engine master gain is `muted ? 0 : MASTER_GAIN * volume`; `setVolume`/`getVolume` were added, and `update()` takes optional `musicOn` and `volume`. Music off uses the scheduler 0.5 s fade and stop, and effects keep playing. `main.ts` wires the controls.
+- Tests: `controls.test.ts` (new controls, names, order, state fields) and `engine.test.ts` (volume, mute, music off with effects still playing).
+- Visual check: skipped; the new controls are plain native inputs and no browser check was run.
+- Result: `npm test` 71 files, 603 tests passed; `npx tsc --noEmit` and `npm run build` passed.

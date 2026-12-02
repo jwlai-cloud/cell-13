@@ -14,6 +14,11 @@ export function initialReducedMotion(matchMedia: MatchMediaLike | undefined): bo
 
 export type ControlsDeps = {
   initialMuted: boolean;
+  initialMusicOn: boolean;
+  /** Slider start value, 0 to 100. */
+  initialVolume: number;
+  onMusicChange: (on: boolean) => void;
+  onVolumeChange: (volume: number) => void;
   initialReducedMotion: boolean;
   onMuteChange: (muted: boolean) => void;
   onReducedMotionChange: (on: boolean) => void;
@@ -22,6 +27,8 @@ export type ControlsDeps = {
 export type Controls = {
   readonly element: HTMLElement;
   readonly muteButton: HTMLButtonElement;
+  readonly musicButton: HTMLButtonElement;
+  readonly volumeSlider: HTMLInputElement;
   readonly reducedMotionSwitch: HTMLButtonElement;
 };
 
@@ -67,6 +74,34 @@ export function createControls(deps: ControlsDeps): Controls {
   });
   drawSwitch();
 
-  element.append(muteButton, reducedMotionSwitch);
-  return { element, muteButton, reducedMotionSwitch };
+  const musicButton = document.createElement('button');
+  musicButton.type = 'button';
+  musicButton.style.cssText = BUTTON_CSS;
+  let musicOn = deps.initialMusicOn;
+  const drawMusic = (): void => {
+    musicButton.textContent = musicOn ? '♪ Music: on' : '♪ Music: off';
+    musicButton.setAttribute('aria-pressed', String(musicOn));
+    musicButton.setAttribute('aria-label', 'Music');
+  };
+  musicButton.addEventListener('click', () => {
+    musicOn = !musicOn;
+    drawMusic();
+    deps.onMusicChange(musicOn);
+  });
+  drawMusic();
+
+  const volumeSlider = document.createElement('input');
+  volumeSlider.type = 'range';
+  volumeSlider.min = '0';
+  volumeSlider.max = '100';
+  volumeSlider.step = '1';
+  volumeSlider.value = String(deps.initialVolume);
+  volumeSlider.setAttribute('aria-label', 'Volume');
+  volumeSlider.style.cssText = 'width:90px;accent-color:#7b4fd6;cursor:pointer;';
+  volumeSlider.addEventListener('input', () => {
+    deps.onVolumeChange(Number(volumeSlider.value));
+  });
+
+  element.append(muteButton, musicButton, volumeSlider, reducedMotionSwitch);
+  return { element, muteButton, musicButton, volumeSlider, reducedMotionSwitch };
 }

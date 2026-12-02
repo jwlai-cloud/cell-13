@@ -11,7 +11,7 @@ import sandboxText from '../levels/sandbox.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
-import { createGameState, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
+import { createGameState, DEFAULT_VOLUME, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { COMPLETE_CARD, END_CARD, TITLE_CARD } from './auditor/uiCopy';
 import { createCompleteCard } from './ui/cards/completeCard';
 import { createEndCard } from './ui/cards/endCard';
@@ -90,7 +90,7 @@ if (app) {
       })
     : null;
   const audio: Renderer = {
-    render: (s: Snapshot) => engine?.update({ scene: s.scene, evaluation: s.result, muted: s.muted }),
+    render: (s: Snapshot) => engine?.update({ scene: s.scene, evaluation: s.result, muted: s.muted, musicOn: s.musicOn, volume: s.volume / 100 }),
   };
   playSfxByName = (name) => engine?.playSfx(name);
   const playSolvedChord = (): void => {
@@ -114,6 +114,10 @@ if (app) {
   const reducedMotion = initialReducedMotion(window.matchMedia?.bind(window));
   const controls = createControls({
     initialMuted: false,
+    initialMusicOn: true,
+    initialVolume: DEFAULT_VOLUME,
+    onMusicChange: (on) => game?.setMusic(on),
+    onVolumeChange: (v) => game?.setVolume(v),
     initialReducedMotion: reducedMotion,
     onMuteChange: (muted) => game?.setMuted(muted),
     onReducedMotionChange: (on) => game?.setReducedMotion(on),

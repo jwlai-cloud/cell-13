@@ -58,17 +58,53 @@ describe('initialReducedMotion (Requirement 20.5)', () => {
 
 describe('controls (Requirements 13.7, 20.5)', () => {
   function make(initialReduced: boolean) {
-    const calls = { mute: [] as boolean[], reduced: [] as boolean[] };
+    const calls = { mute: [] as boolean[], reduced: [] as boolean[], music: [] as boolean[], volume: [] as number[] };
     const controls = createControls({
       initialMuted: false,
+      initialMusicOn: true,
+      initialVolume: 60,
+      onMusicChange: (m) => calls.music.push(m),
+      onVolumeChange: (v) => calls.volume.push(v),
       initialReducedMotion: initialReduced,
       onMuteChange: (m) => calls.mute.push(m),
       onReducedMotionChange: (r) => calls.reduced.push(r),
     });
     const mute = controls.muteButton as unknown as FakeElement;
     const sw = controls.reducedMotionSwitch as unknown as FakeElement;
-    return { calls, mute, sw };
+    const music = controls.musicButton as unknown as FakeElement;
+    const slider = controls.volumeSlider as unknown as FakeElement & { value: string; min: string; max: string };
+    return { calls, mute, sw, music, slider, controls };
   }
+
+  it('has a Music button with aria-pressed that toggles and reports', () => {
+    const { calls, music } = make(false);
+    expect(music.type).toBe('button');
+    expect(music.getAttribute('aria-label')).toBe('Music');
+    expect(music.getAttribute('aria-pressed')).toBe('true');
+    music.click();
+    expect(music.getAttribute('aria-pressed')).toBe('false');
+    music.click();
+    expect(calls.music).toEqual([false, true]);
+  });
+
+  it('has a Volume range slider, 0 to 100, default 60, with an accessible name', () => {
+    const { calls, slider } = make(false);
+    expect(slider.type).toBe('range');
+    expect(slider.min).toBe('0');
+    expect(slider.max).toBe('100');
+    expect(slider.value).toBe('60');
+    expect(slider.getAttribute('aria-label')).toBe('Volume');
+    slider.value = '25';
+    slider.click();
+    expect(calls.volume).toEqual([25]);
+  });
+
+  it('uses only natively focusable controls in order, so Tab reaches each one', () => {
+    const { controls } = make(false);
+    const kids = (controls.element as unknown as FakeElement).children;
+    expect(kids.map((k) => k.type)).toEqual(['button', 'button', 'range', 'button']);
+    for (const k of kids) expect(k.getAttribute('tabindex')).not.toBe('-1');
+  });
 
   it('builds real buttons with accessible names', () => {
     const { mute, sw } = make(false);
@@ -120,5 +156,24 @@ describe('reduced motion reaches the renderers', () => {
     created.game.setReducedMotion(false);
     expect(created.game.getSnapshot().reducedMotion).toBe(false);
     expect(seen).toEqual([true, false]);
+  });
+
+  it('carries music and volume in the snapshot', () => {
+    const renderers: Renderers = {
+      ledger: { render: () => undefined },
+      hotel: { render: () => undefined },
+      audio: { render: () => undefined },
+      auditor: { render: () => undefined },
+    };
+    const created = createGameState([level1], renderers);
+    if (!created.ok) throw new Error('level rejected');
+    expect(created.game.getSnapshot().musicOn).toBe(true);
+    expect(created.game.getSnapshot().volume).toBe(60);
+    created.game.setMusic(false);
+    created.game.setVolume(130);
+    expect(created.game.getSnapshot().musicOn).toBe(false);
+    expect(created.game.getSnapshot().volume).toBe(100);
+    created.game.setVolume(Number.NaN);
+    expect(created.game.getSnapshot().volume).toBe(100);
   });
 });

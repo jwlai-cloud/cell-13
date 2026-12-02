@@ -31,7 +31,15 @@ export type AudioContextLike = {
   createGain(): GainLike;
 };
 
-export type EngineInput = { scene: SceneState; evaluation: unknown; muted: boolean };
+export type EngineInput = {
+  scene: SceneState;
+  evaluation: unknown;
+  muted: boolean;
+  /** Music on or off. Left alone when omitted. */
+  musicOn?: boolean;
+  /** Volume from 0 to 1. Left alone when omitted. */
+  volume?: number;
+};
 
 export type SfxName = 'pop' | 'whoosh' | 'sparkle' | 'bonk' | 'fanfare' | 'nudge';
 export const SFX_NAMES: readonly SfxName[] = ['pop', 'whoosh', 'sparkle', 'bonk', 'fanfare', 'nudge'];
@@ -44,6 +52,9 @@ export type AudioEngine = {
   start(): Promise<boolean>;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
+  /** Set the volume from 0 to 1 (clamped). Master gain is `muted ? 0 : MASTER_GAIN * volume`. */
+  setVolume(volume: number): void;
+  getVolume(): number;
   setMusicEnabled(on: boolean): void;
   isMusicEnabled(): boolean;
   /** React to a new snapshot: lit values go to the music layers, a chime plays when a room lights or its value changes. */
@@ -79,6 +90,7 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
   let musicEnabled = true;
   let litValues: number[] = [];
   let muted = false;
+  let volume = 0.6;
   const chimed = new Map<string, number>();
   let lastInvalidTick = 0;
 
@@ -141,7 +153,18 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
   }
 
   function applyMute(): void {
-    if (ctx && master) master.gain.setValueAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime);
+    if (ctx && master) master.gain.setValueAtTime(masterTarget(), ctx.currentTime);
+  }
+
+  function masterTarget(): number {
+    return muted ? 0 : MASTER_GAIN * volume;
+  }
+
+  function setVolume(next: number): void {
+    const clamped = Number.isFinite(next) ? Math.min(1, Math.max(0, next)) : volume;
+    if (clamped === volume) return;
+    volume = clamped;
+    applyMute();
   }
 
   function setMuted(next: boolean): void {
@@ -155,7 +178,7 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
       if (!ctx) {
         ctx = createContext();
         master = ctx.createGain();
-        master.gain.value = muted ? 0 : MASTER_GAIN;
+        master.gain.value = masterTarget();
         master.connect(ctx.destination);
         if (timers) {
           const c = ctx;
@@ -184,13 +207,21 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
     },
     setMuted,
     isMuted: () => muted,
+    setVolume,
+    getVolume: () => volume,
     setMusicEnabled(on) {
+      if (on === musicEnabled) return;
       musicEnabled = on;
       music?.setEnabled(on);
     },
     isMusicEnabled: () => musicEnabled,
-    update({ scene, muted: wantMuted }) {
+    update({ scene, muted: wantMuted, musicOn, volume: wantVolume }) {
       setMuted(wantMuted);
+      if (wantVolume !== undefined) setVolume(wantVolume);
+      if (musicOn !== undefined && musicOn !== musicEnabled) {
+        musicEnabled = musicOn;
+        music?.setEnabled(musicOn);
+      }
       const c = ctx;
       const out = master;
       litValues = scene.rooms.filter((r) => r.lit).map((r) => r.value);
