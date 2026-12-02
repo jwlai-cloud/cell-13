@@ -57,3 +57,13 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Check: `curl` of https://jwlai-cloud.github.io/cell-13/ returned HTTP 200 with the built `index.html`, and its script `/cell-13/assets/index-DJKJnuYi.js` returned HTTP 200, so the base path is right. The page is still the scaffold; the Game itself comes in later tasks.
 - README's "Play online" placeholder now holds the live URL.
 - Surprise: the `execute_bash` hang recurred for most commands. Also, an inline chain of `curl`, `grep` and `gh` commands inside a backgrounded subshell was mangled by the shell (arguments ran as hostnames). Putting the commands in a small script file and running it with `bash` worked.
+
+### Task 3.1: shared types and tokenizer
+
+- Added `src/evaluator/types.ts` (`CellAddress`, `GridShape`, `Diagnostic`, `Expr`, `Evaluation_Result`, as in design Components 1 to 5) and `src/evaluator/tokenizer.ts` (`tokenize`).
+- Decision: `tokenize` emits `number` for a digit run, `equals` for `=`, `identifier` for letters followed by optional digits, and groups each run of other characters (including spaces, `-` and `.`) into one `invalid` token. It always ends with `eof`. Rejecting `-1`, `1.5` and `1000` is left to the parser in task 3.2. The tokenizer only splits text.
+- Decision: input is sliced to 64 characters inside `tokenize`, and non-string input is treated as empty, so it never throws.
+- Added `tests/unit/evaluator/tokenizer.test.ts` (7 tests: empty string, digit runs, `=` prefix, letters, mixed garbage, 64-character slice, non-string input). `npm test`: 9 tests passed. `tsc --noEmit` passed.
+- Bug caught: the first version indexed the string with `source[i]`. Vitest passed, but `tsc --noEmit` failed, because strict settings type an index read as `string | undefined`. Switched to `source.charAt(i)`. Vitest does not type-check, so `tsc` only catches this in the CI build step.
+- Check: a grep of `src/evaluator/` for `eval(`, `Function(`, `import(`, `three`, `window.` and `document.` found nothing.
+- Surprise: the `execute_bash` hang recurred, including for a plain `grep` and a `sed`. Running a script under `/tmp` in the background with output to a file worked again.
