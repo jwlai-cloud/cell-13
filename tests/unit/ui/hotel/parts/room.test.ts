@@ -101,14 +101,14 @@ describe('createRoomPart', () => {
     part.dispose();
   });
 
-  it('uses no TextGeometry, only box and plane geometry', () => {
+  it('uses no TextGeometry, only box, plane and sphere (eyes) geometry', () => {
     const scene = new THREE.Scene();
     createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
     const types = new Set<string>();
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh) types.add(o.geometry.type);
     });
-    expect([...types].sort()).toEqual(['BoxGeometry', 'PlaneGeometry']);
+    expect([...types].sort()).toEqual(['BoxGeometry', 'PlaneGeometry', 'SphereGeometry']);
   });
 
   it('is dark while unlit and lit with a monotonic light when lit', () => {

@@ -232,7 +232,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 12.1, 12.2, 12.9, 16.2, 16.3, 16.14_
 
-  - [~] 5.4 Guest part with Eyes
+  - [x] 5.4 Guest part with Eyes
     - Implement `src/ui/hotel/parts/guest.ts` (`createGuestPart`): slightly see-through sheet, two eye dots, soft cyan glow, bobbing, hat/suitcase/monocle traits, no brand mark. In the Room part add the blinking Eyes shown only while unlit (visible within 5 seconds of start, removed when lit). Hotel root owns one Guest part per `guestId`.
     - Commit.
     - _Requirements: 12.3, 12.7, 12.8, 16.5, 16.14_

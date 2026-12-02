@@ -8,12 +8,17 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { SceneState } from '../../scene/deriveSceneState';
+import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
 import { VignetteGrainShader } from './vignetteGrain';
+import { createRoomPart, roomWorldPosition, type RoomPart } from './parts/room';
+import { createGuestPart, type GuestPart } from './parts/guest';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
+  /** Build Room parts and one Guest part per guestId from static Level geometry. */
+  loadLevel(level: LevelSchema): void;
   /** Receive a new SceneState. Parts diff against it as they are added. */
   update(state: SceneState): void;
   setReducedMotion(on: boolean): void;
@@ -83,10 +88,25 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
   let frame = 0;
   const clock = new THREE.Clock();
 
+  // Parts owned by the root. One Guest part per guestId; Room parts never create Guests.
+  let roomParts = new Map<string, RoomPart>();
+  let roomPositions = new Map<string, THREE.Vector3>();
+  let guestParts = new Map<string, GuestPart>();
+  const disposeParts = (): void => {
+    for (const p of roomParts.values()) p.dispose();
+    for (const p of guestParts.values()) p.dispose();
+    roomParts = new Map();
+    guestParts = new Map();
+    roomPositions = new Map();
+  };
+
   const loop = (): void => {
     if (!running) return;
     frame = requestAnimationFrame(loop);
     const dt = clock.getDelta();
+    const now = clock.elapsedTime;
+    for (const p of roomParts.values()) p.tick(now);
+    for (const p of guestParts.values()) p.tick(now);
     // Static noise frame under reduced motion: `time` stays fixed.
     if (!reducedMotion) {
       grain.uniforms['time']!.value = ((grain.uniforms['time']!.value as number) + dt) % 1000;
@@ -98,11 +118,39 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
   return {
     scene,
     camera,
-    update(_state: SceneState): void {
-      // Parts (room, guest, corridor, sign, lightning) subscribe here in tasks 5.3 onwards.
+    loadLevel(level: LevelSchema): void {
+      disposeParts();
+      for (const room of level.rooms) {
+        const pos = roomWorldPosition(room.position.col, room.position.floor);
+        roomPositions.set(room.id, pos);
+        const part = createRoomPart(scene, room.id, pos, { cellName: room.cell });
+        part.setReducedMotion(reducedMotion);
+        roomParts.set(room.id, part);
+      }
+      for (const guest of level.guests) {
+        const part = createGuestPart(scene, guest.id);
+        part.setReducedMotion(reducedMotion);
+        guestParts.set(guest.id, part);
+      }
+    },
+    update(state: SceneState): void {
+      const lit = new Map<string, boolean>();
+      for (const r of state.rooms) {
+        lit.set(r.roomId, r.lit && r.value > 0);
+        roomParts.get(r.roomId)?.update(r);
+      }
+      for (const g of state.guests) {
+        const part = guestParts.get(g.guestId);
+        const pos = roomPositions.get(g.roomId);
+        if (!part || !pos) continue;
+        // A Guest appears once its Room is lit, already standing in it.
+        part.update({ visible: lit.get(g.roomId) === true, trait: g.trait, position: pos });
+      }
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
+      for (const p of roomParts.values()) p.setReducedMotion(on);
+      for (const p of guestParts.values()) p.setReducedMotion(on);
     },
     resize(w: number, h: number): void {
       renderer.setSize(w, h);
@@ -113,6 +161,7 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
     dispose(): void {
       running = false;
       cancelAnimationFrame(frame);
+      disposeParts();
       composer.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();

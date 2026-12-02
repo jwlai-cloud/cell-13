@@ -49,6 +49,16 @@ export function flickerFactor(timeSec: number, phase: number): number {
   return 1 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 17.9 + 1.7) + 0.03 * Math.sin(t * 3.1);
 }
 
+/** Blink cycle length in seconds and how long the eyes stay shut within it. */
+export const BLINK_PERIOD = 3.4;
+export const BLINK_CLOSED = 0.18;
+
+/** Eye height scale: 1 open, 0.1 shut for a short moment each cycle. Deterministic. */
+export function eyeOpenness(timeSec: number, phase: number): number {
+  const t = (((timeSec + phase) % BLINK_PERIOD) + BLINK_PERIOD) % BLINK_PERIOD;
+  return t < BLINK_CLOSED ? 0.1 : 1;
+}
+
 const LABEL_FONT = "'JetBrains Mono', monospace";
 
 function drawLabel(canvas: HTMLCanvasElement, text: string, lit: boolean): void {
@@ -186,6 +196,20 @@ export function createRoomPart(
   light.castShadow = false;
   group.add(light);
 
+  // Eyes: two cyan dots that blink in the dark Room. Shown only while unlit, removed once lit.
+  // Visible from the first frame, so they are on screen well within 5 seconds of load.
+  const eyes = new THREE.Group();
+  eyes.name = `eyes:${roomId}`;
+  const eyeGeo = new THREE.SphereGeometry(0.07, 10, 8);
+  geometries.push(eyeGeo);
+  const eyeMat = track(new THREE.MeshBasicMaterial({ color: PALETTE.ghostCyan }));
+  for (const x of [-0.16, 0.16]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(x, -0.2, -hd + t + 0.3);
+    eyes.add(eye);
+  }
+  group.add(eyes);
+
   scene.add(group);
 
   let baseIntensity = 0;
@@ -208,15 +232,21 @@ export function createRoomPart(
         isLit = lit;
         redraw();
       }
+      eyes.visible = !lit;
       apply(1);
     },
     tick(timeSec: number): void {
-      if (reducedMotion || baseIntensity === 0) return;
+      if (reducedMotion) return;
+      eyes.scale.y = eyeOpenness(timeSec, phase);
+      if (baseIntensity === 0) return;
       apply(flickerFactor(timeSec, phase));
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
-      if (on) apply(1);
+      if (on) {
+        eyes.scale.y = 1; // eyes stay open and still
+        apply(1);
+      }
     },
     dispose(): void {
       disposed = true;
