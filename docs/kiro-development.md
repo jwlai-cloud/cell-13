@@ -186,3 +186,7 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Proved each assertion can fail: temporarily added files in `src/evaluator/` (`new Function(...)`), `src/level/` (`three` import, `eval(`, `window.`) and `src/ui/ledger/` (value import of the evaluator). Each check failed with the file named. The files were then deleted. The tests also include synthetic-source cases for every rule.
 - Note: `src/ui/hotel/` and `src/ui/ledger/` do not exist yet, so those checks pass on an empty set until section 5.
 - Result: `npm test`: 25 files, 120 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.22 is not done.
+### Task 3.22: Evaluator benchmark (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `tests/performance/evaluate.perf.test.ts`, validating Requirement 10.7. It builds a full 6x6 Grid (36 Cells) with a 35-link reference chain, once in reading order (each Cell references the previous) and once reversed (each references the next, the worst order for a naive walk).
+- Checks: the result has 36 values, no diagnostics and every value is 42; the first (cold) `evaluate` call takes under 16 ms; the median of 50 further calls takes under 16 ms. It is a plain timed `.test.ts` so `npm test` runs it, since vitest only includes `tests/**/*.test.ts` and a `.bench.ts` file would be skipped.
+- Result: `npm test`: 26 files, 122 tests passed. `npx tsc --noEmit` passed. Parent section 3 is now complete and marked done.

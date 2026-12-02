@@ -80,7 +80,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 5.4, 5.5, 5.6_
 
-- [ ] 3. Pure logic with unit and property tests
+- [x] 3. Pure logic with unit and property tests
   - [x] 3.1 Shared types and tokenizer
     - Define `CellAddress`, `GridShape`, `Diagnostic`, `Expr` and `Evaluation_Result` types in `src/evaluator/`; implement `tokenize` in `src/evaluator/tokenizer.ts` (never throws, defensive 64-character slice, unclassifiable input becomes an `invalid` token).
     - Write `tests/unit/evaluator/tokenizer.test.ts`: digit runs, `=` prefix, letters, mixed garbage, empty string.
@@ -207,7 +207,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 9.7, 10.8, 17.6_
 
-  - [~] 3.22 Evaluator benchmark
+  - [x] 3.22 Evaluator benchmark
     - `tests/performance/evaluate.bench.ts` (or a timed test): full 36-Cell grid with a reference chain evaluates in under 16 ms; included in `npm test` as a timed assertion so it runs in the normal run.
     - Commit.
     - _Requirements: 10.7_
