@@ -315,7 +315,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 16.12_
 
-  - [~] 7.13 Easter egg
+  - [x] 7.13 Easter egg
     - On committing 13 to any Cell: flicker every Hotel light for 1 s, play the Auditor note containing "We do not say that number here.", keep accepting input and evaluate 13 as an ordinary number. Under reduced motion, skip the flicker.
     - Add a unit test that 13 evaluates normally and input remains accepted.
     - Commit.

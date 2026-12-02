@@ -6,7 +6,7 @@ import { PALETTE } from '../palette';
 
 export type SignPart = {
   /** Advance the flicker. `timeSec` is wall-clock seconds. Holds steady while reduced motion is on. */
-  tick(timeSec: number): void;
+  tick(timeSec: number, lightScale?: number): void;
   setReducedMotion(on: boolean): void;
   /** Current brightness multiplier, 0.1 to 1. Exposed for tests and for the Easter egg later. */
   readonly brightness: number;
@@ -98,9 +98,9 @@ export function createSignPart(scene: THREE.Scene, position: THREE.Vector3): Sig
   apply(signBrightness(0));
 
   return {
-    tick(timeSec: number): void {
+    tick(timeSec: number, lightScale = 1): void {
       if (reducedMotion) return;
-      apply(signBrightness(timeSec));
+      apply(signBrightness(timeSec) * lightScale);
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;

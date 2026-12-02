@@ -10,7 +10,7 @@ export type RoomPart = {
   /** Apply the evaluated state: lit flag and Cell value. */
   update(state: RoomSceneState): void;
   /** Advance the cosmetic flicker. `timeSec` is wall-clock seconds. No-op while reduced motion is on. */
-  tick(timeSec: number): void;
+  tick(timeSec: number, lightScale?: number): void;
   setReducedMotion(on: boolean): void;
   /** World position of the Room's centre (used by the Hotel root to place Guests). */
   readonly position: THREE.Vector3;
@@ -234,11 +234,11 @@ export function createRoomPart(
       eyes.visible = !lit;
       apply(1);
     },
-    tick(timeSec: number): void {
+    tick(timeSec: number, lightScale = 1): void {
       if (reducedMotion) return;
       eyes.scale.y = eyeOpenness(timeSec, phase);
       if (baseIntensity === 0) return;
-      apply(flickerFactor(timeSec, phase));
+      apply(flickerFactor(timeSec, phase) * lightScale);
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;

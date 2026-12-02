@@ -16,6 +16,7 @@ import { createSignPart, type SignPart } from './parts/sign';
 import { createGuestPart, type GuestPart } from './parts/guest';
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
 import { createLightningPart, type LightningPart } from './parts/lightning';
+import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -104,6 +105,9 @@ export function createHotel(
   composer.addPass(new OutputPass());
 
   let reducedMotion = false;
+  // Seconds since the Easter egg fired, or null when idle. `lastEggTick` detects a new egg in SceneState.
+  let eggElapsed: number | null = null;
+  let lastEggTick = 0;
   // Solved glow: seconds of clock time left, ramped as a short pulse on the ambient light.
   const WARM_SECONDS = 1.5;
   let warmLeft = 0;
@@ -145,16 +149,23 @@ export function createHotel(
     frame = requestAnimationFrame(loop);
     const dt = clock.getDelta();
     const now = clock.elapsedTime;
+    // Easter egg: every Hotel light stutters for 1 s. Never runs under reduced motion.
+    let eggScale = 1;
+    if (eggElapsed !== null) {
+      eggElapsed += dt;
+      if (eggElapsed >= EASTER_EGG_SECONDS || reducedMotion) eggElapsed = null;
+      else eggScale = easterEggLightScale(eggElapsed);
+    }
     if (warmLeft > 0) {
       warmLeft = Math.max(0, warmLeft - dt);
       const k = warmLeft === 0 ? 0 : reducedMotion ? 0.5 : Math.sin((warmLeft / WARM_SECONDS) * Math.PI);
       ambient.color.copy(ambientBase).lerp(ambientWarm, 0.6 * k);
       ambient.intensity = 0.8 + 1.2 * k;
     }
-    for (const p of roomParts.values()) p.tick(now);
+    for (const p of roomParts.values()) p.tick(now, eggScale);
     for (const p of guestParts.values()) p.tick(now);
     for (const p of corridorParts.values()) p.tick(now);
-    signPart?.tick(now);
+    signPart?.tick(now, eggScale);
     lightning.tick(dt * 1000, reducedMotion);
     // Static noise frame under reduced motion: `time` stays fixed.
     if (!reducedMotion) {
@@ -195,6 +206,10 @@ export function createHotel(
       }
     },
     update(state: SceneState): void {
+      if (state.easterEggFlickerTick > lastEggTick) {
+        lastEggTick = state.easterEggFlickerTick;
+        if (!reducedMotion) eggElapsed = 0;
+      }
       const lit = new Map<string, boolean>();
       for (const r of state.rooms) {
         lit.set(r.roomId, r.lit && r.value > 0);

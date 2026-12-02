@@ -11,6 +11,7 @@ import type { LevelFailure, LevelSchema } from '../level/schema';
 import { loadLevelFromJson } from '../level/validate';
 import { deriveSceneState, type SceneState } from '../scene/deriveSceneState';
 import { selectNote } from '../auditor/selectNote';
+import { EASTER_EGG_VALUE } from '../auditor/rules';
 
 /** The Cell selected when a Level starts. */
 export const START_SELECTION: CellAddress = 'B2';
@@ -122,10 +123,12 @@ export function createGameState(
   // A Level started already solved (debug entry) does not fire the solved hook.
   solvedFired = snapshot.objectives.allMet;
 
-  function build(): Snapshot {
+  function build(justCommittedEasterEgg = false): Snapshot {
     const result = evaluate(cellTexts, level.grid);
     const objectives = checkObjectives(level, result);
-    const scene = deriveSceneState(level, result, objectives, flickerTick, false);
+    const scene = deriveSceneState(level, result, objectives, flickerTick, justCommittedEasterEgg);
+    // The tick only ever grows, one step per committed 13, so the Hotel can tell a new egg from a re-render.
+    flickerTick = scene.easterEggFlickerTick;
     return { level, levelIndex: currentIndex, selection, result, objectives, scene, note, reducedMotion, muted };
   }
 
@@ -143,7 +146,7 @@ export function createGameState(
       if (!inGrid(level, address)) return;
       if (text === '') cellTexts.delete(address);
       else cellTexts.set(address, text);
-      snapshot = build();
+      snapshot = build(text.trim() === EASTER_EGG_VALUE);
       note = selectNote({
         event: 'edit',
         notes: level.notes,
