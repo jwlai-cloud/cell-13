@@ -147,6 +147,28 @@ describe('Property 4: Level save/load round trip', () => {
     expect(loaded).toStrictEqual({ ok: true, level });
   });
 
+  it('keeps span and a roomSumsRooms objective through a round trip', () => {
+    const level: LevelSchema = {
+      schemaVersion: 1,
+      id: 'level-sum',
+      name: 'Sum',
+      grid: { columns: 3, rows: 2 },
+      initialCells: { A1: '4', B1: '7', C1: '9' },
+      rooms: [
+        { id: 'a', cell: 'A1', position: { col: 0, floor: 0 } },
+        { id: 'b', cell: 'B1', position: { col: 1, floor: 0 } },
+        { id: 'c', cell: 'C1', position: { col: 2, floor: 0 } },
+        { id: 'dining', cell: 'B2', position: { col: 1, floor: 1 }, span: 3 },
+      ],
+      guests: [{ id: 'g', roomId: 'a', trait: 'hat' }],
+      objectives: [{ kind: 'roomSumsRooms', roomId: 'dining', sourceRoomIds: ['a', 'b', 'c'], label: 'Fill it' }],
+      storedSolution: [{ cell: 'B2', text: '=SUM(A1:C1)' }],
+      notes: { opening: 'Open.', hint: 'Hint.', solved: 'Done.' },
+    };
+    const loaded = validateLevel(JSON.parse(JSON.stringify(level)) as unknown);
+    expect(loaded).toStrictEqual({ ok: true, level });
+  });
+
   it('keeps the optional label and wish fields through a round trip', () => {
     const level: LevelSchema = {
       schemaVersion: 1,

@@ -105,6 +105,28 @@ function checkRooms(data: Obj, grid: GridShape): LevelFailure | Set<string> {
       );
     }
   }
+  // A widened Room covers `span` Slots centred on its own: they must lie in the Grid and be free.
+  for (let i = 0; i < rooms.length; i++) {
+    const room = rooms[i] as Obj;
+    if (!('span' in room) || room.span === undefined) continue;
+    const at = `rooms[${i}].span`;
+    const span = room.span;
+    if (!isInt(span) || span < 1 || span % 2 === 0 || span > grid.columns) {
+      return fail(at, `span must be an odd whole number from 1 to ${grid.columns}`);
+    }
+    const position = room.position as { col: number; floor: number };
+    const reach = (span - 1) / 2;
+    for (let col = position.col - reach; col <= position.col + reach; col++) {
+      if (col < 0 || col >= grid.columns) return fail(at, `span ${span} reaches outside the grid`);
+      if (col === position.col) continue;
+      const taken = rooms.some((other, j) => {
+        const o = other as Obj;
+        const p = o.position as { col: number; floor: number };
+        return j !== i && p.col === col && p.floor === position.floor;
+      });
+      if (taken) return fail(at, `span ${span} covers a slot that another room already uses`);
+    }
+  }
   return ids;
 }
 
@@ -151,8 +173,19 @@ function checkObjectives(data: Obj, roomIds: Set<string>, guestIds: Set<string>)
       if (!needs(objective.targetRoomId, roomIds)) {
         return fail(`${at}.targetRoomId`, 'targetRoomId must name a room in rooms');
       }
+    } else if (objective.kind === 'roomSumsRooms') {
+      if (!needs(objective.roomId, roomIds)) return fail(`${at}.roomId`, 'roomId must name a room in rooms');
+      const sources = objective.sourceRoomIds;
+      if (!Array.isArray(sources) || sources.length === 0) {
+        return fail(`${at}.sourceRoomIds`, 'sourceRoomIds must be a non-empty array of room ids');
+      }
+      for (let s = 0; s < sources.length; s++) {
+        if (!needs(sources[s], roomIds)) {
+          return fail(`${at}.sourceRoomIds[${s}]`, 'sourceRoomIds must name rooms in rooms');
+        }
+      }
     } else {
-      return fail(`${at}.kind`, 'kind must be roomLit or guestReachesRoom');
+      return fail(`${at}.kind`, 'kind must be roomLit, guestReachesRoom or roomSumsRooms');
     }
   }
   return null;

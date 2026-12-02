@@ -33,7 +33,8 @@ describe('Property 18: The target Cell is an unmet objective Room Cell', () => {
           expect(target).toBeNull();
           return;
         }
-        const roomId = unmet.objective.kind === 'roomLit' ? unmet.objective.roomId : unmet.objective.targetRoomId;
+        const objective = unmet.objective;
+        const roomId = objective.kind === 'guestReachesRoom' ? objective.targetRoomId : objective.roomId;
         const expected = level.rooms.find((r) => r.id === roomId)!.cell;
         if (touched.has(expected)) {
           expect(target).toBeNull();

@@ -488,3 +488,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: new SUM cases in the `evaluate` and `graph` unit tests (total, clamp, nested, empty Cells, self-range cycle, order), new Properties 13, 14 and 15, SUM Cells added to the generators of Properties 1, 5, 7 and 9, and a SUM grid in the 36-Cell performance test. The no-dynamic-code static test still passes.
 - Visual check: skipped, because this task changes no visible output.
 - Result: npm test 76 files, 645 tests passed; npx tsc --noEmit and npm run build passed.
+
+### Charm task 26: Level schema for SUM rooms and widened rooms (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added optional span on Room and the roomSumsRooms objective (roomId, sourceRoomIds, optional label) to schema.ts. The validator checks span (odd, 1 to the column count, covered Slots inside the Grid and free; path rooms[i].span) and sourceRoomIds (non-empty, naming Rooms; paths objectives[i].sourceRoomIds and objectives[i].sourceRoomIds[j]). checkObjectives meets roomSumsRooms only when every source Room is lit, the dining Cell depends on every source Cell and its value is above 0, so a plain number never counts. nextTargetCell targets the dining Cell; guestWishes lists the Guests of the source Rooms; GOAL_DEFAULTS gained a roomSumsRooms sentence.
+- Tests: new unit file sumObjective.test.ts (validator, objective met/unmet/plain number, goals), new Property 19, a span and roomSumsRooms round trip, and Property 18 updated for the new kind.
+- Visual check: skipped, because this task changes no visible output.
+- Result: npm test 78 files, 669 tests passed; npx tsc --noEmit and npm run build passed.

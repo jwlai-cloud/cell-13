@@ -17,6 +17,18 @@ export function checkObjectives(level: LevelSchema, result: Evaluation_Result): 
     if (objective.kind === 'roomLit') {
       return { objective, met: isLit(objective.roomId) };
     }
+    if (objective.kind === 'roomSumsRooms') {
+      const diningCell = roomCell(objective.roomId);
+      const deps = diningCell === undefined ? [] : (result.dependencies.get(diningCell) ?? []);
+      const met =
+        diningCell !== undefined &&
+        (result.values.get(diningCell) ?? 0) > 0 &&
+        objective.sourceRoomIds.every((id) => {
+          const cell = roomCell(id);
+          return cell !== undefined && isLit(id) && deps.includes(cell);
+        });
+      return { objective, met };
+    }
     // guestReachesRoom: the source is lit, the target depends directly on the source,
     // and the target value is above 0. A plain number in the target does not count.
     const sourceCell = roomCell(objective.sourceRoomId);

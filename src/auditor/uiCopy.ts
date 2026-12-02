@@ -5,6 +5,7 @@
 export const GOAL_DEFAULTS = {
   roomLit: 'Light up room {cell}',
   guestReachesRoom: 'Send the guest from {source} to {target}',
+  roomSumsRooms: 'Add up the rooms into {cell}',
 } as const;
 
 export const TITLE_CARD = {

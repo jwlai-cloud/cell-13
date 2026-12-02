@@ -29,6 +29,9 @@ function defaultText(level: LevelSchema, objective: Objective, defaults: GoalDef
   if (objective.kind === 'roomLit') {
     return fill(defaults.roomLit, { cell: roomCell(level, objective.roomId) ?? objective.roomId });
   }
+  if (objective.kind === 'roomSumsRooms') {
+    return fill(defaults.roomSumsRooms, { cell: roomCell(level, objective.roomId) ?? objective.roomId });
+  }
   return fill(defaults.guestReachesRoom, {
     source: roomCell(level, objective.sourceRoomId) ?? objective.sourceRoomId,
     target: roomCell(level, objective.targetRoomId) ?? objective.targetRoomId,
@@ -68,7 +71,7 @@ export function nextTargetCell(
   const unmet = report.statuses.find((status) => !status.met);
   if (!unmet) return null;
   const objective = unmet.objective;
-  const roomId = objective.kind === 'roomLit' ? objective.roomId : objective.targetRoomId;
+  const roomId = objective.kind === 'guestReachesRoom' ? objective.targetRoomId : objective.roomId;
   const cell = roomCell(level, roomId);
   if (cell === undefined || touched.has(cell)) return null;
   return cell;
@@ -90,6 +93,10 @@ export function guestWishes(level: LevelSchema, report: ObjectiveReport): Array<
     const objective = status.objective;
     if (objective.kind === 'guestReachesRoom') {
       add(objective.guestId);
+    } else if (objective.kind === 'roomSumsRooms') {
+      for (const guest of level.guests) {
+        if (objective.sourceRoomIds.includes(guest.roomId)) add(guest.id);
+      }
     } else {
       for (const guest of level.guests) {
         if (guest.roomId === objective.roomId) add(guest.id);

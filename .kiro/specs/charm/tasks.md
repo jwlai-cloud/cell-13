@@ -220,7 +220,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 19.6, 19.7, 19.8, 19.9, 19.10, 19.13, 19.14, 22.1, 22.2, 22.4_
 
-- [ ] 26. Level schema for SUM rooms and widened rooms
+- [x] 26. Level schema for SUM rooms and widened rooms
   - Add `span?: number` to `Room` and the objective kind `roomSumsRooms` (`roomId`, `sourceRoomIds`, optional `label`) to `src/level/schema.ts`; validate them with exact field paths (odd `span` from 1 to the column count, covered Slots in the Grid and free; non-empty `sourceRoomIds` naming Rooms); add the `roomSumsRooms` check to `src/level/objectives.ts`, `nextTargetCell` and `guestWishes`.
   - Tests: validator and objective unit tests (met, unmet, plain number does not meet it), Property 19, level round-trip with the new fields.
   - Commit.

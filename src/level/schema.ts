@@ -7,6 +7,8 @@ export type Room = {
   id: string;
   cell: CellAddress;
   position: { col: number; floor: number };
+  /** Optional odd number of Slots the Room covers when it holds a SUM. Default 1. */
+  span?: number;
 };
 
 /** `wish` is an optional speech-bubble line of at most 80 characters. */
@@ -15,7 +17,8 @@ export type Guest = { id: string; roomId: string; trait: GuestTrait; wish?: stri
 /** `label` is an optional plain-words goal sentence of at most 80 characters. */
 export type Objective =
   | { kind: 'roomLit'; roomId: string; label?: string }
-  | { kind: 'guestReachesRoom'; guestId: string; sourceRoomId: string; targetRoomId: string; label?: string };
+  | { kind: 'guestReachesRoom'; guestId: string; sourceRoomId: string; targetRoomId: string; label?: string }
+  | { kind: 'roomSumsRooms'; roomId: string; sourceRoomIds: string[]; label?: string };
 
 export type LevelSchema = {
   schemaVersion: 1;
