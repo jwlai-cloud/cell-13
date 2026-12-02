@@ -513,3 +513,32 @@ describe('target pulse, hint and restart (Requirements 4.1 to 4.4, 6.12)', () =>
     expect(game.getSnapshot().targetCell).toBeNull();
   });
 });
+
+describe('invalid commits (Charm 13)', () => {
+  it('raises the invalid tick and names the Room when a commit leaves a parse diagnostic on the Cell', () => {
+    const { game } = start();
+    expect(game.getSnapshot().scene.invalid).toEqual({ tick: 0, roomId: null });
+    game.commit('B2', 'abc');
+    const roomId = game.getSnapshot().level.rooms.find((r) => r.cell === 'B2')?.id ?? null;
+    expect(game.getSnapshot().scene.invalid).toEqual({ tick: 1, roomId });
+    game.commit('B2', '-4');
+    expect(game.getSnapshot().scene.invalid.tick).toBe(2);
+  });
+
+  it('raises the tick for a range diagnostic and gives roomId null for a Cell without a Room', () => {
+    const { game } = start();
+    game.commit('A1', '=Z9');
+    expect(game.getSnapshot().scene.invalid).toEqual({ tick: 1, roomId: null });
+  });
+
+  it('keeps the tick for valid commits, empty commits, selecting and restarting', () => {
+    const { game } = start();
+    game.commit('B2', 'abc');
+    game.commit('B2', '5');
+    game.commit('B2', '');
+    game.select('A1');
+    game.restart();
+    expect(game.getSnapshot().scene.invalid.tick).toBe(1);
+  });
+});
+

@@ -224,3 +224,34 @@ export function stampFor(address: CellAddress, diagnostics: readonly Diagnostic[
   const found = diagnostics.find((d) => d.address === address);
   return found ? { label: STAMP_LABELS[found.kind], reason: found.reason } : null;
 }
+
+/** How long a Cell shakes after invalid input, in milliseconds (Charm 13.4: at most 0.4 s). */
+export const SHAKE_MS = 400;
+
+/** Stable key of a parse or range diagnostic, so a repeat of the same problem is not "new". */
+function problemKey(d: Diagnostic): string {
+  return `${d.address}|${d.kind}|${d.reason}`;
+}
+
+/**
+ * Cells that should shake after a render. A Cell shakes when it carries a parse or range diagnostic that
+ * was not there before, or when the invalid tick rose and the selected Cell (the one just committed)
+ * still carries such a diagnostic. Returns the keys to remember for the next render. Pure.
+ */
+export function shakeTargets(
+  previousKeys: ReadonlySet<string>,
+  diagnostics: readonly Diagnostic[],
+  invalidTickRose: boolean,
+  selection: CellAddress,
+): { cells: CellAddress[]; keys: Set<string> } {
+  const keys = new Set<string>();
+  const cells: CellAddress[] = [];
+  for (const d of diagnostics) {
+    if (d.kind === 'cycle') continue;
+    const key = problemKey(d);
+    keys.add(key);
+    const isNew = !previousKeys.has(key);
+    if ((isNew || (invalidTickRose && d.address === selection)) && !cells.includes(d.address)) cells.push(d.address);
+  }
+  return { cells, keys };
+}

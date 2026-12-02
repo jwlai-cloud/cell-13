@@ -20,6 +20,8 @@ export type SceneState = {
   selectedRoomId: string | null;
   /** The selected Cell (for the Empty_Slot highlight and for ghost pupils). */
   selectedCell: CellAddress;
+  /** Rises by one on every commit that leaves a parse or range diagnostic on the committed Cell. */
+  invalid: { tick: number; roomId: string | null };
 };
 
 /** The selection part of SceneState for a Level and a selected Cell. Pure. */
@@ -38,6 +40,8 @@ export function deriveSceneState(
   prevFlickerTick: number,
   justCommittedEasterEgg: boolean,
   selection: CellAddress,
+  prev: { invalidTick: number } = { invalidTick: 0 },
+  flags: { invalidCell: CellAddress | null } = { invalidCell: null },
 ): SceneState {
   const roomByCell = new Map<string, string>();
   for (const room of level.rooms) roomByCell.set(room.cell, room.id);
@@ -80,6 +84,10 @@ export function deriveSceneState(
     guests,
     levelComplete: objectives.allMet,
     easterEggFlickerTick: prevFlickerTick + (justCommittedEasterEgg ? 1 : 0),
+    invalid: {
+      tick: prev.invalidTick + (flags.invalidCell !== null ? 1 : 0),
+      roomId: flags.invalidCell !== null ? (roomByCell.get(flags.invalidCell) ?? null) : null,
+    },
     ...selectionState(level, selection),
   };
 }

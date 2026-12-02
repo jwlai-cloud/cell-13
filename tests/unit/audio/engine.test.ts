@@ -77,7 +77,7 @@ function makeFake(initialState = 'suspended') {
 }
 
 function scene(rooms: Array<{ roomId: string; lit: boolean; value: number }>): SceneState {
-  return { rooms, corridors: [], guests: [], levelComplete: false, easterEggFlickerTick: 0, selectedRoomId: null, selectedCell: 'B2' };
+  return { rooms, corridors: [], guests: [], levelComplete: false, easterEggFlickerTick: 0, selectedRoomId: null, selectedCell: 'B2', invalid: { tick: 0, roomId: null } };
 }
 
 /** Advance the clock 2 s past an event and assert every oscillator has been told to stop by then. */

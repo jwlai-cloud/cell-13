@@ -273,3 +273,49 @@ describe('bobOffset', () => {
     }
   });
 });
+
+describe('cheer and shrug (Charm 13)', () => {
+  const standing = () => {
+    const scene = new THREE.Scene();
+    const part = createGuestPart(scene, 'g');
+    part.update({ visible: true, trait: 'hat', position: POS, lit: true });
+    return { part, body: scene.getObjectByName('guest:g')!.getObjectByName('body')! };
+  };
+
+  it('cheer jumps and spins, then settles upright', () => {
+    const { part, body } = standing();
+    part.cheer();
+    part.tick(10);
+    part.tick(10.3);
+    expect(body.position.y).toBeGreaterThan(BOB_AMPLITUDE);
+    expect(body.rotation.y).toBeGreaterThan(0);
+    part.tick(11);
+    expect(body.rotation.y).toBe(0);
+    expect(Math.abs(body.position.y)).toBeLessThanOrEqual(BOB_AMPLITUDE + 1e-9);
+  });
+
+  it('shrug squashes and tilts side to side, then settles', () => {
+    const { part, body } = standing();
+    part.shrug();
+    part.tick(5);
+    part.tick(5.15);
+    expect(body.scale.y).toBeLessThan(1);
+    expect(body.rotation.z).not.toBe(0);
+    part.tick(6);
+    expect(body.scale.toArray()).toEqual([1, 1, 1]);
+    expect(body.rotation.z).toBe(0);
+  });
+
+  it('shows no jump, spin, squash or tilt under reduced motion', () => {
+    const { part, body } = standing();
+    part.setReducedMotion(true);
+    part.cheer();
+    part.shrug();
+    part.tick(3);
+    part.tick(3.2);
+    expect(body.position.y).toBe(0);
+    expect(body.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
+    expect(body.scale.toArray()).toEqual([1, 1, 1]);
+  });
+});
+

@@ -21,6 +21,8 @@ import { createRoofPart, type RoofPart } from './parts/roof';
 import { createGuestPart, type GuestPart } from './parts/guest';
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
 import { createLightningPart, type LightningPart } from './parts/lightning';
+import { createParticlePool, type ParticlePool } from './parts/particles';
+import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
 
 export type Hotel = {
@@ -217,6 +219,10 @@ export function createHotel(
   // The shooting star and warm brightening come every 20 to 40 s. One per Hotel, never under reduced motion.
   const lightning: LightningPart = createLightningPart(building);
   if (options.forceFlash) lightning.forceFlash();
+  // Sparkles and confetti: one fixed pool for the whole Hotel.
+  const particles: ParticlePool = createParticlePool(building);
+  // The SceneState last answered, so the next one can be diffed into bounces, pops, cheers and shrugs.
+  let prevScene: SceneState | null = null;
   let facade: FacadePart | null = null;
   let roofPart: RoofPart | null = null;
   let axes: AxesPart | null = null;
@@ -241,6 +247,7 @@ export function createHotel(
     corridorParts = new Map();
     roomPositions = new Map();
     slotPositions.clear();
+    prevScene = null;
   };
 
   // Frame the whole building with a small margin: about 70% of the panel height, fixed elevation.
@@ -283,6 +290,7 @@ export function createHotel(
     backdrop.tick(now);
     backdrop.setFlash(lightning.intensity);
     lightning.tick(dt * 1000, reducedMotion);
+    particles.tick(dt);
     composer.render(dt);
   };
   frame = requestAnimationFrame(loop);
@@ -377,6 +385,18 @@ export function createHotel(
         part.dispose();
         corridorParts.delete(key);
       }
+      // Juice: answer what changed since the last state (bounce, lamp pop and sparkles, cheer, shrug).
+      const answer = (action: JuiceAction): void => {
+        if (action.kind === 'bounce') roomParts.get(action.roomId)?.bounce();
+        else if (action.kind === 'popLamp') {
+          roomParts.get(action.roomId)?.popLamp();
+          const at = roomPositions.get(action.roomId);
+          if (at) particles.emit('sparkle', { x: at.x, y: at.y, z: at.z + 1.2 }, 24);
+        } else if (action.kind === 'cheer') guestParts.get(action.guestId)?.cheer();
+        else guestParts.get(action.guestId)?.shrug();
+      };
+      if (!reducedMotion) for (const action of diffJuice(prevScene, state)) answer(action);
+      prevScene = state;
       for (const g of state.guests) {
         const part = guestParts.get(g.guestId);
         const pos = roomPositions.get(g.roomId);
@@ -399,6 +419,7 @@ export function createHotel(
       roofPart?.setReducedMotion(on);
       facade?.setReducedMotion(on);
       backdrop.setReducedMotion(on);
+      particles.setReducedMotion(on);
     },
     warm(): void {
       // Reduced motion skips the level-warm transition.
@@ -431,6 +452,7 @@ export function createHotel(
       cancelAnimationFrame(frame);
       disposeParts();
       lightning.dispose();
+      particles.dispose();
       composer.dispose();
       backdrop.dispose();
       renderer.dispose();

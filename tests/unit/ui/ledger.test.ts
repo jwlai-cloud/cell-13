@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate } from '../../../src/evaluator/evaluate';
 import type { CellAddress } from '../../../src/evaluator/types';
+import ledgerSource from '../../../src/ui/ledger/Ledger.ts?raw';
 import { createLiveRegion } from '../../../src/ui/ledger/liveRegion';
 import {
   cellAriaLabel,
@@ -8,6 +9,8 @@ import {
   createLedgerModel,
   flashOrder,
   MAX_CELL_CHARS,
+  SHAKE_MS,
+  shakeTargets,
   stampFor,
   type KeyInfo,
   type LedgerModel,
@@ -304,5 +307,44 @@ describe('Ledger red-ink stamp', () => {
   it('gives no stamp to a healthy Cell', () => {
     const result = evaluate(new Map([['A1', '7']]), GRID);
     expect(stampFor('A1', result.diagnostics)).toBeNull();
+  });
+});
+
+describe('Ledger shake (Charm 13.4, 13.6, 13.7)', () => {
+  const parse = { address: 'B2', kind: 'parse' as const, reason: 'not a number' };
+  const range = { address: 'A1', kind: 'range' as const, reason: 'outside the grid' };
+  const cycle = { address: 'C3', kind: 'cycle' as const, reason: 'loops' };
+
+  it('shakes a Cell that gets a new parse or range diagnostic', () => {
+    const out = shakeTargets(new Set(), [parse, range], false, 'C1');
+    expect(out.cells).toEqual(['B2', 'A1']);
+    expect(out.keys.size).toBe(2);
+  });
+
+  it('does not shake a diagnostic that was already there, nor a cycle', () => {
+    const first = shakeTargets(new Set(), [parse, cycle], false, 'C1');
+    expect(shakeTargets(first.keys, [parse, cycle], false, 'C1').cells).toEqual([]);
+    expect(first.cells).toEqual(['B2']);
+  });
+
+  it('shakes the selected Cell again when the invalid tick rose with the same diagnostic', () => {
+    const first = shakeTargets(new Set(), [parse], false, 'B2');
+    expect(shakeTargets(first.keys, [parse], true, 'B2').cells).toEqual(['B2']);
+    expect(shakeTargets(first.keys, [parse], true, 'A1').cells).toEqual([]);
+  });
+
+  it('forgets a diagnostic once it is fixed, so the same mistake shakes again later', () => {
+    const first = shakeTargets(new Set(), [parse], false, 'B2');
+    const fixed = shakeTargets(first.keys, [], false, 'B2');
+    expect(fixed.keys.size).toBe(0);
+    expect(shakeTargets(fixed.keys, [parse], false, 'B2').cells).toEqual(['B2']);
+  });
+
+  it('lasts at most 0.4 s, is switched off under reduced motion and keeps the red-ink stamp', () => {
+    expect(SHAKE_MS).toBeLessThanOrEqual(400);
+    expect(ledgerSource).toContain('.c13-cell.c13-shake { animation: c13-shake 0.4s');
+    expect(ledgerSource).toContain('.c13-ledger.c13-reduced .c13-cell.c13-shake { animation: none; }');
+    expect(ledgerSource).toContain('if (sameLevel && !next.reducedMotion) shake(targets.cells)');
+    expect(ledgerSource).toContain("mark.className = 'c13-stamp'");
   });
 });

@@ -9,6 +9,7 @@ import type { GuestTrait } from '../../../level/schema';
 import { PALETTE } from '../palette';
 import { createOutline, toonMaterial } from '../toon';
 import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
+import { easeOutCubic, shakeOffset, squashStretch } from '../tween';
 
 export type GuestPartState = {
   visible: boolean;
@@ -27,6 +28,10 @@ export type GuestPart = {
   isWalking(): boolean;
   /** Call `cb` once the Guest is standing still. Runs at once when no walk is in progress. */
   whenSettled(cb: () => void): void;
+  /** A jump and a spin (a lit Room). Starts on the next tick. No-op under reduced motion. */
+  cheer(): void;
+  /** A squash and a side-to-side shake (invalid input). Starts on the next tick. No-op under reduced motion. */
+  shrug(): void;
   /** Advance the bobbing and blinking. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
@@ -50,6 +55,10 @@ export const BLINK_SECONDS = 0.16;
 /** Eye height scale while drowsy (half closed) and how far a pupil may move inside the eye. */
 export const DROWSY_EYE_SCALE = 0.35;
 export const PUPIL_RANGE = 0.035;
+/** Length of the cheer (jump and one full spin) and the shrug, in seconds, and the jump height. */
+export const CHEER_SECONDS = 0.9;
+export const SHRUG_SECONDS = 0.6;
+export const CHEER_JUMP = 0.4;
 /** Distance (world units) at which the pupils reach full range. */
 const PUPIL_FULL_DISTANCE = 3;
 
@@ -310,6 +319,12 @@ export function createGuestPart(
   const applyEyes = (blink: number): void => {
     eyes.scale.y = (awake ? 1 : DROWSY_EYE_SCALE) * blink;
   };
+  let cheerAnim: { start: number | null } | null = null;
+  let shrugAnim: { start: number | null } | null = null;
+  const resetPose = (): void => {
+    body.rotation.set(0, 0, 0);
+    body.scale.set(1, 1, 1);
+  };
   let phase = 0;
   for (let i = 0; i < guestId.length; i++) phase += guestId.charCodeAt(i) * (i + 1);
 
@@ -368,8 +383,38 @@ export function createGuestPart(
       if (walk === null) cb();
       else settledCallbacks.push(cb);
     },
+    cheer(): void {
+      if (!reducedMotion) cheerAnim = { start: null };
+    },
+    shrug(): void {
+      if (!reducedMotion) shrugAnim = { start: null };
+    },
     tick(timeSec: number): void {
       body.position.y = reducedMotion ? 0 : bobOffset(timeSec, phase);
+      if (cheerAnim) {
+        if (cheerAnim.start === null) cheerAnim.start = timeSec;
+        const k = (timeSec - cheerAnim.start) / CHEER_SECONDS;
+        if (k >= 1) {
+          cheerAnim = null;
+          body.rotation.y = 0;
+        } else {
+          body.position.y += CHEER_JUMP * Math.sin(Math.PI * k);
+          body.rotation.y = Math.PI * 2 * easeOutCubic(k);
+        }
+      }
+      if (shrugAnim) {
+        if (shrugAnim.start === null) shrugAnim.start = timeSec;
+        const k = (timeSec - shrugAnim.start) / SHRUG_SECONDS;
+        if (k >= 1) {
+          shrugAnim = null;
+          body.rotation.z = 0;
+          body.scale.set(1, 1, 1);
+        } else {
+          const sq = squashStretch(-0.3 * Math.sin(Math.PI * k));
+          body.scale.set(sq.sx, sq.sy, sq.sx);
+          body.rotation.z = 0.22 * shakeOffset(k);
+        }
+      }
       // Blink every 2 to 5 s while awake. Drowsy eyes stay half closed; reduced motion never blinks.
       let blink = 1;
       if (awake && !reducedMotion) {
@@ -414,6 +459,9 @@ export function createGuestPart(
       reducedMotion = on;
       if (on) {
         body.position.y = 0;
+        cheerAnim = null;
+        shrugAnim = null;
+        resetPose();
         applyEyes(1);
         for (const t of trail) t.mesh.visible = false;
         if (walk && placedRoom) {

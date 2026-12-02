@@ -11,6 +11,8 @@ import {
   FLASH_STEP_MS,
   flashOrder,
   gridAddresses,
+  SHAKE_MS,
+  shakeTargets,
   stampFor,
   type LedgerGrid,
 } from './cell';
@@ -68,6 +70,8 @@ const LEDGER_CSS = `
 .c13-cell.c13-editing { background: #fff; }
 .c13-cell.c13-editing .c13-draft::after { content: "\\258C"; animation: c13-caret 1s steps(1) infinite; }
 .c13-cell.c13-flash { animation: c13-flash 0.7s ease-out both; animation-delay: var(--c13-delay, 0ms); }
+.c13-cell.c13-shake { animation: c13-shake 0.4s ease-in-out both; }
+.c13-ledger.c13-reduced .c13-cell.c13-shake { animation: none; }
 .c13-stamp { position: absolute; right: 2px; top: 2px; transform: rotate(-8deg); padding: 0 3px; pointer-events: none;
   font: 700 8px "JetBrains Mono", monospace; letter-spacing: 0.08em; color: #8c1c13; border: 2px double #8c1c13;
   background: rgba(241, 232, 208, 0.9); }
@@ -86,6 +90,7 @@ const LEDGER_CSS = `
 .c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; }
 @keyframes c13-target-pulse { 0%, 100% { background: #ffe9a8; outline-color: #ff8a3d; } 50% { background: #fff6d6; outline-color: #ffc14d; } }
 @keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes c13-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-6px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } }
 @keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
 ${GOAL_BAR_CSS}
@@ -158,6 +163,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
   const cellEls = new Map<CellAddress, HTMLElement>();
   let lastTexts = new Map<CellAddress, string>();
   let lastLevelId = '';
+  let problemKeys = new Set<string>();
+  let lastInvalidTick = 0;
 
   const currentSelection = (): CellAddress => snapshot?.selection ?? 'B2';
 
@@ -264,6 +271,20 @@ export function createLedger(deps: LedgerDeps): Ledger {
     }
   }
 
+  /** Shake the Cells that just got a parse or range diagnostic (or were just re-committed invalid). */
+  function shake(cells: readonly CellAddress[]): void {
+    if (cells.length === 0) return;
+    for (const el of cellEls.values()) el.classList.remove('c13-shake');
+    // Force a restart so a repeated invalid commit replays the animation.
+    void root.offsetWidth;
+    for (const address of cells) {
+      const el = cellEls.get(address);
+      if (!el) continue;
+      el.classList.add('c13-shake');
+      window.setTimeout(() => el.classList.remove('c13-shake'), SHAKE_MS);
+    }
+  }
+
   function readTexts(grid: LedgerGrid): Map<CellAddress, string> {
     const texts = new Map<CellAddress, string>();
     for (const a of gridAddresses(grid)) {
@@ -304,6 +325,17 @@ export function createLedger(deps: LedgerDeps): Ledger {
           flash(flashOrder(changed, next.result.dependencies, next.level.grid), next.reducedMotion);
         }
       }
+      // Invalid input: shake the Cell. The red-ink stamp stays, so the shake is never the only signal.
+      const sameLevel = next.level.id === lastLevelId;
+      const targets = shakeTargets(
+        problemKeys,
+        next.result.diagnostics,
+        sameLevel && next.scene.invalid.tick > lastInvalidTick,
+        next.selection,
+      );
+      problemKeys = targets.keys;
+      lastInvalidTick = next.scene.invalid.tick;
+      if (sameLevel && !next.reducedMotion) shake(targets.cells);
       lastTexts = texts;
       lastLevelId = next.level.id;
     },

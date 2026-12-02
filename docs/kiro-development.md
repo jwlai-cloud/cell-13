@@ -411,3 +411,13 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: Property 24 (squash and stretch preserves volume, 200 runs), tween endpoint tests, particles unit tests (pool bound, lifetime, reuse, reduced motion).
 - Visual check skipped: nothing in the Hotel uses the pool or tweens yet (wiring is task 15), so there is nothing new to see.
 - Result: npm test 60 files, 497 tests passed; npx tsc --noEmit and npm run build passed. Section 3 stays open because task 15 is not done.
+
+### Charm task 15: Value and invalid-input answers (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. `SceneState` gained `invalid: { tick, roomId }`. `deriveSceneState` takes `flags.invalidCell` and `prev.invalidTick`. `gameState.commit` raises the tick only when the committed Cell has a parse or range diagnostic (a cycle diagnostic does not count); select, restart and valid commits keep it.
+- New pure `src/ui/hotel/juice.ts` (`diffJuice`) turns a scene diff into `bounce`, `popLamp`, `cheer` and `shrug` actions. `Hotel.ts` answers them with a Room `bounce()`, a `popLamp()` with Sparkles plus Guest `cheer()` when a Room lights, and Guest `shrug()` on an invalid tick (first Guest if the Cell has no Room). Nothing fires under reduced motion, and the baseline resets on level load. Room glow now eases over 0.4 s on a value change and snaps under reduced motion.
+- Ledger: new pure `shakeTargets` in `cell.ts` and a 0.4 s shake class on a Cell with a new diagnostic. The red-ink `c13-stamp` is kept. Reduced motion disables the shake.
+- Changed Spec 1 test: two lit-to-lit glow tests in `room.test.ts` now call `setReducedMotion(true)` first, because glow now eases. The `engine.test.ts` scene helper gained the `invalid` field.
+- Bug caught: tsc flagged the missing `invalid` field in the `engine.test.ts` helper. A first `sed -i` for the fix used GNU syntax and changed nothing, so a Python replace was used.
+- Visual check (chrome-devtools, 1280 by 720): the first attempt was cancelled partway. I resumed it: typed `abc` in B2, and the snapshot showed the REJECTED stamp and the auditor note. Then I typed `5`. No new console errors (only the known 404 and Three.js warnings). The screenshot payload was truncated, so I did not confirm the shake, bounce, cheer or shrug by eye. No fix rounds. Preview server stopped, page closed.
+- Not done here: the bonk sound (13.5) is not part of this task.
+- Result: `npm test` 61 files, 524 tests passed; `npx tsc --noEmit` and `npm run build` passed. Section 3 stays open because tasks 16 and 17 are not done.

@@ -195,6 +195,7 @@ describe('createRoomPart', () => {
   it('fades a warm glow in with the light and out when dark', () => {
     const scene = new THREE.Scene();
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+    part.setReducedMotion(true); // value changes show at once (the 0.4 s easing is tested below)
     const glows: THREE.MeshBasicMaterial[] = [];
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -214,6 +215,7 @@ describe('createRoomPart', () => {
   it('glows the lamp and candles only while lit, and more at 999 than at 1 (Charm 10.4, 10.6)', () => {
     const scene = new THREE.Scene();
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(0) });
+    part.setReducedMotion(true); // value changes show at once (the 0.4 s easing is tested below)
     const glowing = (): THREE.MeshToonMaterial[] =>
       toonMaterials(scene).filter((m) => m.emissive.getHex() === PALETTE.litOrange || m.emissive.getHex() === PALETTE.litPink);
     expect(glowing().length).toBeGreaterThan(0);
@@ -290,5 +292,73 @@ describe('createRoomPart', () => {
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
     part.dispose();
     expect(scene.getObjectByName('room:r')).toBeUndefined();
+  });
+
+  describe('value and invalid-input answers (Charm 13)', () => {
+    const lit = (value: number) => ({ roomId: 'r', lit: true, value });
+    const glowTotal = (scene: THREE.Scene): number => toonMaterials(scene).reduce((sum, m) => sum + m.emissiveIntensity, 0);
+
+    it('bounces on the next tick and settles back to scale 1 within 0.5 s, keeping volume', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+      const group = scene.getObjectByName('room:r')!;
+      part.bounce();
+      part.tick(10);
+      part.tick(10.1);
+      expect(group.scale.y).not.toBe(1);
+      expect(group.scale.x * group.scale.y * group.scale.z).toBeCloseTo(1, 9);
+      part.tick(10.6);
+      expect(group.scale.toArray()).toEqual([1, 1, 1]);
+    });
+
+    it('pops the lamp glow from small to full size within 0.5 s', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+      const spill = scene.getObjectByName('spill')!;
+      part.popLamp();
+      part.tick(1);
+      expect(spill.scale.x).toBeLessThan(1);
+      part.tick(1.7);
+      expect(spill.scale.x).toBe(1);
+    });
+
+    it('eases the glow to a new value over 0.4 s while the Room stays lit', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+      part.update(lit(1));
+      const before = glowTotal(scene);
+      part.update(lit(999)); // no jump yet
+      expect(glowTotal(scene)).toBeCloseTo(before, 9);
+      part.tick(5);
+      part.tick(5.2);
+      const mid = glowTotal(scene);
+      expect(mid).toBeGreaterThan(before);
+      part.tick(5.5);
+      part.setReducedMotion(true);
+      const done = glowTotal(scene);
+      expect(done).toBeGreaterThan(mid);
+      const fresh = new THREE.Scene();
+      const direct = createRoomPart(fresh, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+      direct.update(lit(999));
+      direct.setReducedMotion(true);
+      expect(done).toBeCloseTo(glowTotal(fresh), 9);
+    });
+
+    it('shows the end state at once under reduced motion: no bounce, no pop, no easing', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+      const group = scene.getObjectByName('room:r')!;
+      part.setReducedMotion(true);
+      part.update(lit(1));
+      part.bounce();
+      part.popLamp();
+      part.tick(1);
+      part.tick(1.1);
+      expect(group.scale.toArray()).toEqual([1, 1, 1]);
+      expect(scene.getObjectByName('spill')!.scale.x).toBe(1);
+      const before = glowTotal(scene);
+      part.update(lit(999));
+      expect(glowTotal(scene)).toBeGreaterThan(before);
+    });
   });
 });

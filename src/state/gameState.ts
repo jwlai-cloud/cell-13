@@ -154,6 +154,7 @@ export function createGameState(
   let muted = options.muted ?? false;
   let phase: Phase = options.startPhase ?? 'playing';
   let flickerTick = 0;
+  let invalidTick = 0;
   let note = level.notes.opening;
   let solvedFired = false;
   const touchedCells = new Set<CellAddress>();
@@ -162,10 +163,26 @@ export function createGameState(
   // A Level started already solved (debug entry) does not fire the solved hook.
   solvedFired = snapshot.objectives.allMet;
 
-  function build(justCommittedEasterEgg = false): Snapshot {
+  function build(justCommittedEasterEgg = false, committed: CellAddress | null = null): Snapshot {
     const result = evaluate(cellTexts, level.grid);
     const objectives = checkObjectives(level, result);
-    const scene = deriveSceneState(level, result, objectives, flickerTick, justCommittedEasterEgg, selection);
+    // A commit is invalid when it leaves a parse or range diagnostic on the committed Cell.
+    const invalidCell =
+      committed !== null &&
+      result.diagnostics.some((d) => d.address === committed && (d.kind === 'parse' || d.kind === 'range'))
+        ? committed
+        : null;
+    const scene = deriveSceneState(
+      level,
+      result,
+      objectives,
+      flickerTick,
+      justCommittedEasterEgg,
+      selection,
+      { invalidTick },
+      { invalidCell },
+    );
+    invalidTick = scene.invalid.tick;
     // The tick only ever grows, one step per committed 13, so the Hotel can tell a new egg from a re-render.
     flickerTick = scene.easterEggFlickerTick;
     const levelNumber = currentIndex >= 0 ? currentIndex + 1 : null;
@@ -217,7 +234,7 @@ export function createGameState(
       else cellTexts.set(address, text);
       // A commit counts as typing in the Cell, so the pulse stops.
       touchedCells.add(address);
-      snapshot = build(text.trim() === EASTER_EGG_VALUE);
+      snapshot = build(text.trim() === EASTER_EGG_VALUE, address);
       note = selectNote({
         event: 'edit',
         notes: level.notes,

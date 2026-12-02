@@ -22,9 +22,20 @@ function derive(
   prevTick = 0,
   egg = false,
   selection = 'B2',
+  prevInvalidTick = 0,
+  invalidCell: string | null = null,
 ) {
   const result = evaluate(new Map(Object.entries(cells)), level.grid);
-  return deriveSceneState(level, result, checkObjectives(level, result), prevTick, egg, selection);
+  return deriveSceneState(
+    level,
+    result,
+    checkObjectives(level, result),
+    prevTick,
+    egg,
+    selection,
+    { invalidTick: prevInvalidTick },
+    { invalidCell },
+  );
 }
 
 const source = level2.rooms.find((r) => r.id === 'lobby')?.cell ?? level2.rooms[0]!.cell;
@@ -86,5 +97,20 @@ describe('deriveSceneState', () => {
     const empty = derive(level1, {}, 0, false, 'F6');
     expect(empty.selectedCell).toBe('F6');
     expect(empty.selectedRoomId).toBeNull();
+  });
+
+  it('starts the invalid tick at 0 with no Room', () => {
+    expect(derive(level1, {}).invalid).toEqual({ tick: 0, roomId: null });
+  });
+
+  it('raises the invalid tick by one and names the Room bound to the invalid Cell', () => {
+    const room = level1.rooms[0]!;
+    const scene = derive(level1, { [room.cell]: '-1' }, 0, false, 'B2', 4, room.cell);
+    expect(scene.invalid).toEqual({ tick: 5, roomId: room.id });
+  });
+
+  it('gives roomId null when the invalid Cell has no Room, and keeps the tick when nothing was invalid', () => {
+    expect(derive(level1, { F6: 'x' }, 0, false, 'B2', 2, 'F6').invalid).toEqual({ tick: 3, roomId: null });
+    expect(derive(level1, {}, 0, false, 'B2', 2, null).invalid).toEqual({ tick: 2, roomId: null });
   });
 });

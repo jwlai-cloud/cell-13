@@ -13,6 +13,7 @@ import { SLOT_INNER_HEIGHT, SLOT_PITCH_X, SLOT_PITCH_Y, slotWorldCenter } from '
 import { createOutline, toonMaterial } from '../toon';
 import { drawPlateBackground, makeGlowTexture } from '../textures';
 import { createProp, type PropHandle, type PropKind } from './props';
+import { easeOutBack, easeOutCubic, springBounce } from '../tween';
 
 export type RoomPart = {
   /** Apply the evaluated state: lit flag and Cell value. */
@@ -20,6 +21,10 @@ export type RoomPart = {
   /** Advance the cosmetic flicker. `timeSec` is wall-clock seconds. No-op while reduced motion is on. */
   tick(timeSec: number, lightScale?: number): void;
   setReducedMotion(on: boolean): void;
+  /** Squash-and-stretch bounce (valid value). Starts on the next tick. No-op under reduced motion. */
+  bounce(): void;
+  /** The lamp pops on (Room lights). Starts on the next tick. No-op under reduced motion. */
+  popLamp(): void;
   /** World position of the Room's centre (used by the Hotel root to place Guests). */
   readonly position: THREE.Vector3;
   dispose(): void;
@@ -35,6 +40,10 @@ export const ROOM_SPACING_Y = SLOT_PITCH_Y;
 /** Glow strength at value 1 (about 0.9) and at value 999 (2.0). */
 export const GLOW_MIN = 0.8;
 export const GLOW_MAX = 2;
+/** Seconds the glow takes to ease to a new brightness, and the length of the bounce and the lamp pop. */
+export const GLOW_EASE_SECONDS = 0.4;
+export const BOUNCE_SECONDS = 0.5;
+export const POP_SECONDS = 0.5;
 
 /** World centre of a Room from its Level position. Floor 0 sits on the ground. */
 export function roomWorldPosition(col: number, floor: number): THREE.Vector3 {
@@ -286,6 +295,7 @@ export function createRoomPart(
   const spillGeo = new THREE.PlaneGeometry(4.4, 3.6);
   geometries.push(spillGeo);
   const spill = new THREE.Mesh(spillGeo, glowMat);
+  spill.name = 'spill';
   spill.position.set(0, 0, hd + 0.2);
   spill.renderOrder = 5;
   group.add(spill);
@@ -302,6 +312,10 @@ export function createRoomPart(
   scene.add(group);
 
   let baseIntensity = 0;
+  // Glow easing toward a new brightness while the Room stays lit. `start` is set on the first tick.
+  let ease: { from: number; to: number; start: number | null } | null = null;
+  let bounceAnim: { start: number | null } | null = null;
+  let popAnim: { start: number | null } | null = null;
   let reducedMotion = false;
   let propsLit = -1;
   // Stable per-Room phase from the id, so neighbouring Rooms do not flicker in step.
@@ -335,17 +349,63 @@ export function createRoomPart(
     position: position.clone(),
     update(state: RoomSceneState): void {
       const lit = state.lit && state.value > 0;
-      baseIntensity = lit ? glowIntensity(state.value) : 0;
+      const target = lit ? glowIntensity(state.value) : 0;
+      if (reducedMotion || baseIntensity === 0 || target === 0) {
+        // Lighting up, going dark and reduced motion show the end state at once.
+        ease = null;
+        baseIntensity = target;
+      } else if (target !== (ease ? ease.to : baseIntensity)) {
+        ease = { from: baseIntensity, to: target, start: null };
+      }
       apply(1);
+    },
+    bounce(): void {
+      if (!reducedMotion) bounceAnim = { start: null };
+    },
+    popLamp(): void {
+      if (!reducedMotion) popAnim = { start: null };
     },
     tick(timeSec: number, lightScale = 1): void {
       if (reducedMotion) return;
+      if (ease) {
+        if (ease.start === null) ease.start = timeSec;
+        const k = (timeSec - ease.start) / GLOW_EASE_SECONDS;
+        baseIntensity = ease.from + (ease.to - ease.from) * easeOutCubic(k);
+        if (k >= 1) ease = null;
+      }
+      if (bounceAnim) {
+        if (bounceAnim.start === null) bounceAnim.start = timeSec;
+        const k = (timeSec - bounceAnim.start) / BOUNCE_SECONDS;
+        if (k >= 1) {
+          bounceAnim = null;
+          group.scale.set(1, 1, 1);
+        } else {
+          const sy = 1 + springBounce(k) * 0.4;
+          group.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy));
+        }
+      }
+      if (popAnim) {
+        if (popAnim.start === null) popAnim.start = timeSec;
+        const k = (timeSec - popAnim.start) / POP_SECONDS;
+        if (k >= 1) {
+          popAnim = null;
+          spill.scale.set(1, 1, 1);
+        } else {
+          spill.scale.setScalar(0.4 + 0.6 * easeOutBack(k));
+        }
+      }
       if (baseIntensity === 0) return;
       apply(flickerFactor(timeSec, phase) * lightScale);
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
       if (on) {
+        if (ease) baseIntensity = ease.to;
+        ease = null;
+        bounceAnim = null;
+        popAnim = null;
+        group.scale.set(1, 1, 1);
+        spill.scale.set(1, 1, 1);
         apply(1);
       }
     },

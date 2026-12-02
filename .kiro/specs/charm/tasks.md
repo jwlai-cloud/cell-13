@@ -141,7 +141,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 13.7, 15.5, 21.1, 21.8_
 
-- [ ] 15. Value and invalid-input answers
+- [x] 15. Value and invalid-input answers
   - Add `invalid: { tick, roomId }` to `SceneState`; `deriveSceneState` takes `flags.invalidCell` and `prev.invalidTick`; `GameState.commit` sets it when a commit leaves a parse or range diagnostic on the committed Cell.
   - In `Hotel.ts` diff the state: Room `bounce()` on a valid value, `popLamp()` with Sparkles and Guest `cheer()` (jump and spin) when a Room lights, glow easing in 0.4 s on a value change, Guest `shrug()` on an invalid tick (first Guest if the Cell has no Room). In the Ledger add the 0.4 s shake class on a Cell with a new diagnostic; keep the red-ink stamp.
   - Tests: `deriveSceneState` tests for the invalid tick, `Hotel.test.ts` diff-to-juice calls, Ledger shake test, reduced motion shows the end state.
