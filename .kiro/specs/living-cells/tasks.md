@@ -251,7 +251,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 7.1, 7.2, 7.4, 7.7, 16.2_
 
-  - [~] 7.2 Game state and evaluation pipeline wiring
+  - [x] 7.2 Game state and evaluation pipeline wiring
     - Implement `src/state/gameState.ts` and `src/main.ts`: load Level 1 through `validateLevel`, hold `cellTexts`, selection, `levelIndex`, reduced-motion and mute flags; on commit run evaluate, objectives, scene state, then notify Ledger, Hotel, Audio and Auditor. Start with B2 selected, the first Auditor note visible and the Sign visible, with no menu or title screen.
     - Add a unit test for the pipeline using fake renderers.
     - Commit.
