@@ -177,7 +177,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 11.4, 17.2**
     - Commit.
 
-  - [~] 3.17 Scene state derivation
+  - [x] 3.17 Scene state derivation
     - Implement `deriveSceneState` in `src/scene/deriveSceneState.ts`: `rooms[]` (lit, value), `corridors[]` from dependency edges between Room-bound Cells only (independent of objectives), `guests[]` (home Room unless a `guestReachesRoom` dependency condition holds, then the target Room), `levelComplete`, `easterEggFlickerTick`. Pure function, no DOM.
     - Write `tests/unit/scene/deriveSceneState.test.ts`: Corridor appears exactly when an edge links two Rooms regardless of objectives; plain number removes it; Guest moves home to target; value 0 is unlit; Easter egg tick increments.
     - Commit.
