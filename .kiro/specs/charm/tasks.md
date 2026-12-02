@@ -163,7 +163,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 4.5, 4.6, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7_
 
-- [ ] 18. Solve celebration
+- [x] 18. Solve celebration
   - On `levelComplete` and after `whenGuestsSettled`: burst Confetti and bats from the roof (pooled, at most 200 particles, gone within 4 s) and pulse all lit windows for at most 2 s; then show the Complete_Card. Under reduced motion show a steady brightening only and no sliding.
   - Replace `warm()` with the celebration; keep `whenGuestsSettled`.
   - Tests: celebration emits at most 200 particles, ends within 4 s, reduced motion path, the card appears after the celebration.

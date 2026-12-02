@@ -189,8 +189,7 @@ if (app) {
           // then slides in. Nothing advances by itself: the Player presses Next room.
           hotel.whenGuestsSettled(() => {
             playSolvedChord();
-            hotel.warm();
-            game?.completeLevel();
+            hotel.celebrate(() => game?.completeLevel());
           });
         },
       },

@@ -1,0 +1,189 @@
+// Solve celebration (Charm design, "Juice"). When a Level is solved and the Guests have settled, confetti
+// and a few friendly bats burst from the roof and every lit window pulses. The pulse lasts 2 s and the
+// card shows when it ends; confetti and bats are gone within 4 s. Confetti goes through the shared
+// particle pool (at most 200 live particles). Under reduced motion there is no burst and no movement:
+// the windows brighten to a steady level and the card shows at once. Randomness is cosmetic only.
+import * as THREE from 'three';
+import { PALETTE } from '../palette';
+import { createOutline, toonMaterial } from '../toon';
+import type { ParticleKind } from './particles';
+
+export const PULSE_SECONDS = 2;
+export const CELEBRATION_MAX_SECONDS = 4;
+export const CONFETTI_WAVES = 3;
+export const CONFETTI_PER_WAVE = 60;
+export const CELEBRATION_BATS = 5;
+export const PULSE_PEAK = 1.6;
+export const STEADY_GLOW = 1.3;
+const WAVE_GAP = 0.25;
+const BAT_SECONDS = 3.5;
+
+export type CelebrationEmitter = {
+  emit(kind: ParticleKind, origin: { x: number; y: number; z: number }, count: number): void;
+};
+
+export type CelebrationPart = {
+  /** Begin the celebration; `onDone` runs once, when the pulse ends (at once under reduced motion). */
+  start(onDone: () => void): void;
+  tick(dt: number): void;
+  setReducedMotion(on: boolean): void;
+  /** Multiplier for lit window light: 1 at rest, up to PULSE_PEAK while pulsing, STEADY_GLOW when reduced. */
+  readonly lightScale: number;
+  readonly running: boolean;
+  /** Confetti particles asked for in the current celebration (the pool still caps live ones at 200). */
+  readonly confettiRequested: number;
+  readonly batCount: number;
+  /** Bats currently shown. */
+  readonly visibleBats: number;
+  /** Back to rest, with no card callback. */
+  reset(): void;
+  dispose(): void;
+};
+
+/** Pulse multiplier at `t` seconds: two soft beats over PULSE_SECONDS, back to 1 at the end. */
+export function pulseScale(t: number): number {
+  if (t <= 0 || t >= PULSE_SECONDS) return 1;
+  const beat = Math.sin((t / PULSE_SECONDS) * Math.PI * 2 * 2 - Math.PI / 2) * 0.5 + 0.5; // two beats
+  const fade = Math.sin((t / PULSE_SECONDS) * Math.PI); // soft in, soft out
+  return 1 + (PULSE_PEAK - 1) * beat * fade;
+}
+
+export function createCelebrationPart(
+  parent: THREE.Object3D,
+  emitter: CelebrationEmitter,
+  origin: THREE.Vector3,
+): CelebrationPart {
+  const group = new THREE.Group();
+  group.name = 'celebration';
+  const bodyGeo = new THREE.SphereGeometry(0.16, 12, 10);
+  const wingGeo = new THREE.BoxGeometry(0.4, 0.04, 0.2);
+  const batMat = toonMaterial(PALETTE.candyPink);
+  type Bat = { root: THREE.Group; left: THREE.Group; right: THREE.Group; dx: number; dy: number };
+  const bats: Bat[] = [];
+  for (let i = 0; i < CELEBRATION_BATS; i++) {
+    const root = new THREE.Group();
+    root.name = 'celebration-bat';
+    const body = new THREE.Mesh(bodyGeo, batMat);
+    createOutline(body, 0.025);
+    root.add(body);
+    const mk = (s: number): THREE.Group => {
+      const hinge = new THREE.Group();
+      hinge.position.set(s * 0.1, 0.02, 0);
+      const wing = new THREE.Mesh(wingGeo, batMat);
+      wing.position.set(s * 0.2, 0, 0);
+      hinge.add(wing);
+      root.add(hinge);
+      return hinge;
+    };
+    const left = mk(-1);
+    const right = mk(1);
+    root.visible = false;
+    group.add(root);
+    // Fan out evenly to both sides and upward.
+    const spread = (i / (CELEBRATION_BATS - 1) - 0.5) * 2;
+    bats.push({ root, left, right, dx: spread * 3.2, dy: 1.6 + (i % 2) * 0.9 });
+  }
+  parent.add(group);
+
+  let reduced = false;
+  let elapsed = 0;
+  let active = false;
+  let wavesFired = 0;
+  let requested = 0;
+  let done: (() => void) | null = null;
+  let scale = 1;
+
+  const hideBats = (): void => {
+    for (const b of bats) b.root.visible = false;
+  };
+  const finish = (): void => {
+    const cb = done;
+    done = null;
+    cb?.();
+  };
+
+  return {
+    start(onDone) {
+      elapsed = 0;
+      wavesFired = 0;
+      requested = 0;
+      done = onDone;
+      hideBats();
+      if (reduced) {
+        // Steady brightening only: no burst, no pulse, the card at once.
+        active = false;
+        scale = STEADY_GLOW;
+        finish();
+        return;
+      }
+      active = true;
+      scale = 1;
+    },
+    tick(dt) {
+      if (!active || !(dt > 0)) return;
+      elapsed += Math.min(dt, 0.1);
+      while (wavesFired < CONFETTI_WAVES && elapsed >= wavesFired * WAVE_GAP) {
+        emitter.emit('confetti', { x: origin.x, y: origin.y, z: origin.z + 0.5 }, CONFETTI_PER_WAVE);
+        requested += CONFETTI_PER_WAVE;
+        wavesFired++;
+      }
+      scale = pulseScale(elapsed);
+      for (let i = 0; i < bats.length; i++) {
+        const b = bats[i]!;
+        const u = elapsed / BAT_SECONDS;
+        b.root.visible = u < 1;
+        if (!b.root.visible) continue;
+        b.root.position.set(
+          origin.x + b.dx * u,
+          origin.y + b.dy * Math.sin(u * Math.PI) * 1.4 + 0.4 * u,
+          origin.z + 1.5,
+        );
+        const flap = 0.5 + 0.4 * Math.sin(elapsed * 12 + i);
+        b.left.rotation.z = flap;
+        b.right.rotation.z = -flap;
+      }
+      if (elapsed >= PULSE_SECONDS && done) finish();
+      if (elapsed >= CELEBRATION_MAX_SECONDS) {
+        active = false;
+        scale = 1;
+        hideBats();
+      }
+    },
+    setReducedMotion(on) {
+      reduced = on;
+      if (on) {
+        active = false;
+        hideBats();
+        if (scale !== 1) scale = STEADY_GLOW;
+      }
+    },
+    get lightScale() {
+      return scale;
+    },
+    get running() {
+      return active;
+    },
+    get confettiRequested() {
+      return requested;
+    },
+    get batCount() {
+      return bats.length;
+    },
+    get visibleBats() {
+      return bats.filter((b) => b.root.visible).length;
+    },
+    reset() {
+      active = false;
+      done = null;
+      scale = 1;
+      elapsed = 0;
+      hideBats();
+    },
+    dispose() {
+      parent.remove(group);
+      bodyGeo.dispose();
+      wingGeo.dispose();
+      batMat.dispose();
+    },
+  };
+}

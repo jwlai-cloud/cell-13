@@ -438,3 +438,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: `speech.test.ts` (wrap, shown and hidden by state, Caveat font, pop, reduced motion, Guest bubble), `hover.test.ts` (address payload, null on miss, change-only callback), `highlight.test.ts` (including an Empty_Slot), `hoverCell.test.ts` (Ledger hover attribute and CSS), `wish.test.ts` (wish from `guestWishes` per level).
 - Visual check (chrome-devtools, 1280 by 720, `?level=2`): page loaded; console only had the known 404 and Three.js warnings. The screenshot was too small for me to judge the bubble or frame by eye, so the look is not confirmed and no fix rounds were run. Preview server stopped, page closed.
 - Result: `npm test` 66 files, 556 tests passed; `npx tsc --noEmit` and `npm run build` passed. Section 3 stays open because task 18 is not done.
+
+### Charm task 18: Solve celebration (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. New `parts/celebration.ts`: when a Level is solved and `whenGuestsSettled` fires, three waves of confetti (60 each, through the shared 200-particle pool) burst from the roof Sign, five pink bats fly out and fade, and every lit window pulses (two soft beats, 2 s, peak 1.6 times) through the existing `lightScale` argument of `RoomPart.tick`. Everything is gone within 4 s. The card callback runs when the pulse ends.
+- `Hotel.warm()` is replaced by `Hotel.celebrate(cb)`; `main.ts` now calls `hotel.celebrate(() => game?.completeLevel())`, so the Complete_Card shows after the celebration. Under reduced motion: no burst, no bats, a steady 1.3 times glow and the card at once (the card already skips its slide).
+- Tests: `celebration.test.ts` (at most 200 live particles, over within 4 s, bats shown, pulse at most 2 s and under the peak, one callback after the pulse, reduced motion path, wiring in `Hotel.ts` and `main.ts`).
+- Visual check: skipped. I did not run the chrome-devtools check for this task, so the look of the confetti and pulse is not confirmed by eye.
+- Result: `npm test` 67 files, 564 tests passed; `npx tsc --noEmit` and `npm run build` passed. Section 3 is now complete.

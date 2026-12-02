@@ -22,6 +22,7 @@ import { createGuestPart, GLIDE_MAX_SECONDS, type GuestPart } from './parts/gues
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
 import { createLightningPart, type LightningPart } from './parts/lightning';
 import { createParticlePool, type ParticlePool } from './parts/particles';
+import { createCelebrationPart, type CelebrationPart } from './parts/celebration';
 import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
 import { createSlotHover, type SlotHover } from './hover';
@@ -34,8 +35,11 @@ export type Hotel = {
   /** Receive a new SceneState. Parts diff against it as they are added. */
   update(state: SceneState): void;
   setReducedMotion(on: boolean): void;
-  /** Warm the whole Hotel briefly (Level solved). Skipped under reduced motion. */
-  warm(): void;
+  /**
+   * Celebrate a solved Level: confetti and bats from the roof and a pulse of every lit window, then `cb`
+   * (the Complete_Card). Under reduced motion: a steady brightening and `cb` at once.
+   */
+  celebrate(cb: () => void): void;
   /** Run `cb` once no Guest is walking (at once if none is). Level completion waits for arrival. */
   whenGuestsSettled(cb: () => void): void;
   /** Report the Slot under the pointer as a Cell address, or null when none. Replaces any earlier callback. */
@@ -200,11 +204,6 @@ export function createHotel(
   // Seconds since the Easter egg fired, or null when idle. `lastEggTick` detects a new egg in SceneState.
   let eggElapsed: number | null = null;
   let lastEggTick = 0;
-  // Solved glow: seconds of clock time left, ramped as a short pulse on the ambient light.
-  const WARM_SECONDS = 1.5;
-  let warmLeft = 0;
-  const ambientBase = ambient.color.clone();
-  const ambientWarm = new THREE.Color(PALETTE.litOrange);
   let running = true;
   let frame = 0;
   const clock = new THREE.Clock();
@@ -225,6 +224,8 @@ export function createHotel(
   if (options.forceFlash) lightning.forceFlash();
   // Sparkles and confetti: one fixed pool for the whole Hotel.
   const particles: ParticlePool = createParticlePool(building);
+  // The solve celebration, rebuilt with every Level (it starts from the roof).
+  let celebration: CelebrationPart | null = null;
   // The SceneState last answered, so the next one can be diffed into bounces, pops, cheers and shrugs.
   let prevScene: SceneState | null = null;
   let facade: FacadePart | null = null;
@@ -243,6 +244,8 @@ export function createHotel(
     for (const p of corridorParts.values()) p.dispose();
     signPart?.dispose();
     signPart = null;
+    celebration?.dispose();
+    celebration = null;
     roofPart?.dispose();
     roofPart = null;
     axes?.dispose();
@@ -286,13 +289,9 @@ export function createHotel(
       if (eggElapsed >= EASTER_EGG_SECONDS || reducedMotion) eggElapsed = null;
       else eggScale = easterEggLightScale(eggElapsed);
     }
-    if (warmLeft > 0) {
-      warmLeft = Math.max(0, warmLeft - dt);
-      const k = warmLeft === 0 ? 0 : Math.sin((warmLeft / WARM_SECONDS) * Math.PI);
-      ambient.color.copy(ambientBase).lerp(ambientWarm, 0.6 * k);
-      ambient.intensity = 2.2 + 1.0 * k;
-    }
-    for (const p of roomParts.values()) p.tick(now, eggScale);
+    celebration?.tick(dt);
+    const lightScale = eggScale * (celebration?.lightScale ?? 1);
+    for (const p of roomParts.values()) p.tick(now, lightScale);
     for (const p of guestParts.values()) p.tick(now);
     for (const p of corridorParts.values()) p.tick(now);
     signPart?.tick(now, eggScale);
@@ -359,6 +358,8 @@ export function createHotel(
         columns,
       });
       roofPart.setReducedMotion(reducedMotion);
+      celebration = createCelebrationPart(building, particles, facade.signPosition.clone());
+      celebration.setReducedMotion(reducedMotion);
       // The shooting star crosses the sky above the roof line, behind the building (building frame = world).
       const sky = facade.bounds;
       lightning.setSkyPath(
@@ -451,11 +452,14 @@ export function createHotel(
       facade?.setReducedMotion(on);
       backdrop.setReducedMotion(on);
       particles.setReducedMotion(on);
+      celebration?.setReducedMotion(on);
     },
-    warm(): void {
-      // Reduced motion skips the level-warm transition.
-      if (reducedMotion) return;
-      warmLeft = WARM_SECONDS;
+    celebrate(cb: () => void): void {
+      if (!celebration) {
+        cb();
+        return;
+      }
+      celebration.start(cb);
     },
     whenGuestsSettled(cb: () => void): void {
       const parts = [...guestParts.values()];
