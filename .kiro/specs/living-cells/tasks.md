@@ -300,8 +300,8 @@ Rules that apply to every sub-task below (not repeated in each one):
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.9, 15.9, 20.4_
 
   - [x] 7.10 Audio engine
-    - Implement `src/audio/engine.ts` with WebAudio only (no audio files): low drone, thud after each committed evaluation, per-Room hum at `valueToFrequency` pitch while lit, solved chord, three knocks and creak, Mute_Button, resume on first click or keypress and retry if blocked.
-    - Write a unit test with a fake `AudioContext` for mute, hum start/stop on lit change, and resume-on-gesture.
+    - Implement `src/audio/engine.ts` with WebAudio only (no audio files): thud after each committed evaluation, a short chime per Room at `valueToFrequency` pitch when it lights or changes (no continuous tone), solved chord, three knocks and creak, Mute_Button, create and resume the context on the first pointerdown or keydown and retry if blocked.
+    - Write a unit test with a fake `AudioContext` for mute, chime on lit change, and resume-on-gesture.
     - Commit.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.9_
 

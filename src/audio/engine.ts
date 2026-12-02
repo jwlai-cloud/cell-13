@@ -17,6 +17,7 @@ export type OscillatorLike = NodeLike & {
   frequency: ParamLike;
   start(when?: number): void;
   stop(when?: number): void;
+  onended?: (() => void) | null;
 };
 export type GainLike = NodeLike & { gain: ParamLike };
 export type AudioContextLike = {
@@ -31,83 +32,88 @@ export type AudioContextLike = {
 export type EngineInput = { scene: SceneState; evaluation: unknown; muted: boolean };
 
 export type AudioEngine = {
-  /** Resume the context after a user gesture. Resolves true once the context is running; false means retry on the next gesture. */
+  /**
+   * Create (first call) and resume the context. Call only from a real user gesture. Resolves true once the
+   * context is running; false means retry on the next gesture. Before the first call no sound is made.
+   */
   start(): Promise<boolean>;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
-  /** React to a new snapshot: thud on each new evaluation, hums follow the lit rooms. */
+  /** React to a new snapshot: a thud on each new evaluation, a chime when a room lights or its value changes. */
   update(input: EngineInput): void;
   playChord(): void;
   playKnocksAndCreak(): void;
   dispose(): void;
 };
 
-export const DRONE_HZ = 55;
-export const HUM_GAIN = 0.04;
+/** Master gain when unmuted. */
+export const MASTER_GAIN = 0.5;
+/** Peak gain of a room chime. */
+export const CHIME_PEAK = 0.08;
+/** Seconds a chime takes to decay to silence. */
+export const CHIME_LENGTH_S = 1.15;
+/** No event sound may peak above this gain. */
+export const EVENT_PEAK_CAP = 0.12;
 export const CHORD_HZ: readonly number[] = [220, 261.63, 329.63, 440];
 /** Seconds between the three knocks, and the creak that follows them. */
 export const KNOCK_GAP_S = 0.35;
 
 export function createAudioEngine(createContext: () => AudioContextLike): AudioEngine {
-  const ctx = createContext();
-  const master = ctx.createGain();
-  master.gain.value = 1;
-  master.connect(ctx.destination);
-
+  // The context is created lazily on the first gesture, so nothing exists or sounds before then.
+  let ctx: AudioContextLike | null = null;
+  let master: GainLike | null = null;
   let muted = false;
   let lastEvaluation: unknown = undefined;
-  const hums = new Map<string, { osc: OscillatorLike; gain: GainLike; value: number }>();
+  const chimed = new Map<string, number>();
 
-  // Low drone: always on, very quiet.
-  const droneOsc = ctx.createOscillator();
-  const droneGain = ctx.createGain();
-  droneOsc.type = 'sine';
-  droneOsc.frequency.value = DRONE_HZ;
-  droneGain.gain.value = 0.06;
-  droneOsc.connect(droneGain);
-  droneGain.connect(master);
-  droneOsc.start();
-
-  /** A short enveloped tone: ramps up quickly and decays to silence. */
+  /** A short enveloped tone: ramps up quickly, decays to silence, then stops and disconnects. */
   function blip(
+    c: AudioContextLike,
+    out: GainLike,
     type: string,
     from: number,
     to: number,
     at: number,
     length: number,
     peak: number,
+    ramp: 'linear' | 'exponential' = 'linear',
   ): void {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const osc = c.createOscillator();
+    const gain = c.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(from, at);
-    osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, at + length);
     gain.gain.setValueAtTime(0.0001, at);
-    gain.gain.linearRampToValueAtTime(peak, at + 0.01);
+    gain.gain.linearRampToValueAtTime(Math.min(peak, EVENT_PEAK_CAP), at + (ramp === 'linear' ? 0.01 : 0.02));
     gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
     osc.connect(gain);
-    gain.connect(master);
+    gain.connect(out);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(at);
     osc.stop(at + length + 0.05);
+  }
+
+  function applyMute(): void {
+    if (ctx && master) master.gain.setValueAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime);
   }
 
   function setMuted(next: boolean): void {
     if (next === muted) return;
     muted = next;
-    master.gain.setValueAtTime(muted ? 0 : 1, ctx.currentTime);
-  }
-
-  function stopHum(roomId: string): void {
-    const hum = hums.get(roomId);
-    if (!hum) return;
-    hum.osc.stop();
-    hum.osc.disconnect();
-    hum.gain.disconnect();
-    hums.delete(roomId);
+    applyMute();
   }
 
   return {
     async start() {
+      if (!ctx) {
+        ctx = createContext();
+        master = ctx.createGain();
+        master.gain.value = muted ? 0 : MASTER_GAIN;
+        master.connect(ctx.destination);
+      }
       if (ctx.state === 'running') return true;
       try {
         await ctx.resume();
@@ -120,51 +126,39 @@ export function createAudioEngine(createContext: () => AudioContextLike): AudioE
     isMuted: () => muted,
     update({ scene, evaluation, muted: wantMuted }) {
       setMuted(wantMuted);
-      if (lastEvaluation !== undefined && evaluation !== lastEvaluation) {
-        blip('sine', 120, 40, ctx.currentTime, 0.18, 0.25);
-      }
+      const c = ctx;
+      const out = master;
+      const newEvaluation = lastEvaluation !== undefined && evaluation !== lastEvaluation;
       lastEvaluation = evaluation;
-      const litNow = new Set<string>();
+      if (c && out && newEvaluation) blip(c, out, 'sine', 120, 40, c.currentTime, 0.18, 0.1);
       for (const room of scene.rooms) {
-        if (!room.lit) continue;
-        litNow.add(room.roomId);
-        const frequency = valueToFrequency(room.value);
-        const hum = hums.get(room.roomId);
-        if (hum) {
-          if (hum.value !== room.value) {
-            hum.osc.frequency.setValueAtTime(frequency, ctx.currentTime);
-            hum.value = room.value;
-          }
+        if (!room.lit) {
+          chimed.delete(room.roomId);
           continue;
         }
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = frequency;
-        gain.gain.value = HUM_GAIN;
-        osc.connect(gain);
-        gain.connect(master);
-        osc.start();
-        hums.set(room.roomId, { osc, gain, value: room.value });
+        if (chimed.get(room.roomId) === room.value) continue;
+        // Before the first gesture nothing sounds and nothing is remembered, so the room chimes once audio starts.
+        if (!c || !out) continue;
+        chimed.set(room.roomId, room.value);
+        const f = valueToFrequency(room.value);
+        blip(c, out, 'sine', f, f, c.currentTime, CHIME_LENGTH_S, CHIME_PEAK, 'exponential');
       }
-      for (const roomId of [...hums.keys()]) if (!litNow.has(roomId)) stopHum(roomId);
     },
     playChord() {
+      if (!ctx || !master) return;
       const now = ctx.currentTime;
-      for (const hz of CHORD_HZ) blip('sine', hz, hz, now, 2.2, 0.12);
+      for (const hz of CHORD_HZ) blip(ctx, master, 'sine', hz, hz, now, 1.8, 0.03);
     },
     playKnocksAndCreak() {
+      if (!ctx || !master) return;
       const now = ctx.currentTime;
-      for (let i = 0; i < 3; i += 1) blip('square', 90, 45, now + i * KNOCK_GAP_S, 0.12, 0.3);
-      // Door creak: a slow sawtooth glide that wobbles upward.
-      blip('sawtooth', 150, 320, now + 3 * KNOCK_GAP_S + 0.1, 0.9, 0.08);
+      for (let i = 0; i < 3; i += 1) blip(ctx, master, 'square', 90, 45, now + i * KNOCK_GAP_S, 0.12, 0.1);
+      // Door creak: a short sawtooth glide upward.
+      blip(ctx, master, 'sawtooth', 150, 320, now + 3 * KNOCK_GAP_S + 0.1, 0.7, 0.06);
     },
     dispose() {
-      for (const roomId of [...hums.keys()]) stopHum(roomId);
-      droneOsc.stop();
-      droneOsc.disconnect();
-      droneGain.disconnect();
-      master.disconnect();
+      chimed.clear();
+      master?.disconnect();
     },
   };
 }

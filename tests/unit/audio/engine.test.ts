@@ -4,7 +4,7 @@ import { valueToFrequency } from '../../../src/audio/pitch';
 import type { SceneState } from '../../../src/scene/deriveSceneState';
 
 // A fake AudioContext records nodes. Only the browser API is faked, not the engine.
-function param(initial = 0): ParamLike & { sets: Array<[number, number]> } {
+function param(initial = 0): ParamLike & { sets: Array<[number, number]>; peaks: number[] } {
   const sets: Array<[number, number]> = [];
   return {
     value: initial,
@@ -13,13 +13,16 @@ function param(initial = 0): ParamLike & { sets: Array<[number, number]> } {
       sets.push([v, t]);
       this.value = v;
     },
-    linearRampToValueAtTime() {},
+    peaks: [] as number[],
+    linearRampToValueAtTime(v: number) {
+      this.peaks.push(v);
+    },
     exponentialRampToValueAtTime() {},
   };
 }
 
 function makeFake(initialState = 'suspended') {
-  const oscillators: Array<OscillatorLike & { started: number; stopped: number }> = [];
+  const oscillators: Array<OscillatorLike & { started: number; stopped: number; stopAt: number | undefined; disconnected: number }> = [];
   const gains: Array<GainLike & { gain: ReturnType<typeof param> }> = [];
   const log = { resumeCalls: 0 };
   let blockResume = false;
@@ -38,13 +41,19 @@ function makeFake(initialState = 'suspended') {
         frequency: param(),
         started: 0,
         stopped: 0,
+        stopAt: undefined as number | undefined,
+        disconnected: 0,
+        onended: null as (() => void) | null,
         connect() {},
-        disconnect() {},
+        disconnect() {
+          this.disconnected += 1;
+        },
         start() {
           this.started += 1;
         },
-        stop() {
+        stop(when?: number) {
           this.stopped += 1;
+          this.stopAt = when ?? ctx.currentTime;
         },
       };
       oscillators.push(osc);
@@ -71,49 +80,124 @@ function scene(rooms: Array<{ roomId: string; lit: boolean; value: number }>): S
   return { rooms, corridors: [], guests: [], levelComplete: false, easterEggFlickerTick: 0 };
 }
 
-const live = (hz: number) => (o: { frequency: { value: number }; started: number; stopped: number }) =>
-  o.started > 0 && o.stopped === 0 && Math.abs(o.frequency.value - hz) < 1e-9;
+/** Advance the clock 2 s past an event and assert every oscillator has been told to stop by then. */
+function expectNothingRunningAfter2s(fake: ReturnType<typeof makeFake>): void {
+  (fake.ctx as { currentTime: number }).currentTime += 2;
+  for (const o of fake.oscillators) {
+    expect(o.stopped).toBeGreaterThan(0);
+    expect(o.stopAt!).toBeLessThanOrEqual(fake.ctx.currentTime);
+  }
+}
+
+const lit = (value: number) => scene([{ roomId: 'a', lit: true, value }]);
+const MASTER_CAP = 0.5;
 
 describe('audio engine', () => {
-  it('plays a drone from the start and loads no audio file', () => {
+  it('creates no context, node or sound before the first gesture', async () => {
+    let created = 0;
     const fake = makeFake();
-    createAudioEngine(() => fake.ctx);
-    expect(fake.oscillators).toHaveLength(1);
-    expect(fake.oscillators[0]!.started).toBe(1);
+    const engine = createAudioEngine(() => {
+      created += 1;
+      return fake.ctx;
+    });
+    engine.update({ scene: lit(7), evaluation: {}, muted: false });
+    engine.update({ scene: lit(9), evaluation: {}, muted: false });
+    engine.playChord();
+    engine.playKnocksAndCreak();
+    expect(created).toBe(0);
+    expect(fake.oscillators).toHaveLength(0);
+    expect(fake.gains).toHaveLength(0);
+    expect(fake.log.resumeCalls).toBe(0);
+    await engine.start();
+    expect(created).toBe(1);
+    expect(fake.log.resumeCalls).toBe(1);
   });
 
-  it('starts a hum at the pitch of the value while a room is lit and stops it when unlit', () => {
+  it('plays no continuous tone: a started engine with no events has no oscillators', async () => {
     const fake = makeFake();
     const engine = createAudioEngine(() => fake.ctx);
-    const e1 = {};
-    engine.update({ scene: scene([{ roomId: 'a', lit: false, value: 0 }]), evaluation: e1, muted: false });
-    expect(fake.oscillators).toHaveLength(1);
-
-    const e2 = {};
-    engine.update({ scene: scene([{ roomId: 'a', lit: true, value: 7 }]), evaluation: e2, muted: false });
-    const hum = fake.oscillators.find(live(valueToFrequency(7)));
-    expect(hum).toBeDefined();
-
-    const e3 = {};
-    engine.update({ scene: scene([{ roomId: 'a', lit: false, value: 0 }]), evaluation: e3, muted: false });
-    expect(hum!.stopped).toBe(1);
+    await engine.start();
+    expect(fake.oscillators).toHaveLength(0);
   });
 
-  it('does not start a second hum when the lit room is unchanged, and retunes on a new value', () => {
+  it('chimes once at the pitch of the value when a room lights, and again when its value changes', async () => {
     const fake = makeFake();
     const engine = createAudioEngine(() => fake.ctx);
-    engine.update({ scene: scene([{ roomId: 'a', lit: true, value: 5 }]), evaluation: {}, muted: false });
+    await engine.start();
+    engine.update({ scene: scene([{ roomId: 'a', lit: false, value: 0 }]), evaluation: {}, muted: false });
+    expect(fake.oscillators).toHaveLength(0);
+    engine.update({ scene: lit(7), evaluation: {}, muted: false });
+    const chimes = fake.oscillators.filter((o) => o.type === 'sine' && (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]?.[0] === valueToFrequency(7));
+    expect(chimes).toHaveLength(1);
     const count = fake.oscillators.length;
-    engine.update({ scene: scene([{ roomId: 'a', lit: true, value: 5 }]), evaluation: {}, muted: false });
+    engine.update({ scene: lit(7), evaluation: {}, muted: false });
     expect(fake.oscillators.length).toBe(count + 1); // only the thud for the new evaluation
-    engine.update({ scene: scene([{ roomId: 'a', lit: true, value: 900 }]), evaluation: {}, muted: false });
-    const hum = fake.oscillators[1]!;
-    expect(hum.frequency.value).toBeCloseTo(valueToFrequency(900), 9);
+    engine.update({ scene: lit(900), evaluation: {}, muted: false });
+    expect(fake.oscillators.some((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]?.[0] === valueToFrequency(900))).toBe(true);
+    expectNothingRunningAfter2s(fake);
   });
 
-  it('plays a thud after each new evaluation, not on notes or selection changes', () => {
+  it('leaves no oscillator running 2 seconds after any event, and disconnects when it ends', async () => {
     const fake = makeFake();
     const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    engine.update({ scene: lit(5), evaluation: {}, muted: false });
+    engine.update({ scene: lit(6), evaluation: {}, muted: false });
+    engine.playChord();
+    engine.playKnocksAndCreak();
+    expectNothingRunningAfter2s(fake);
+    for (const o of fake.oscillators) {
+      o.onended?.();
+      expect(o.disconnected).toBe(1);
+    }
+  });
+
+  it('keeps chime peaks at or below 0.08 and every event peak at or below 0.12', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    engine.update({ scene: lit(5), evaluation: {}, muted: false });
+    const chimeGain = fake.gains[1]!;
+    expect(Math.max(...chimeGain.gain.peaks)).toBeLessThanOrEqual(0.08);
+    engine.update({ scene: lit(6), evaluation: {}, muted: false });
+    engine.playChord();
+    engine.playKnocksAndCreak();
+    for (const g of fake.gains.slice(1)) {
+      for (const p of g.gain.peaks) expect(p).toBeLessThanOrEqual(0.12);
+    }
+    const events = fake.gains.slice(1);
+    expect(events.every((g) => g.gain.peaks.length > 0)).toBe(true);
+  });
+
+  it('caps the master gain at 0.5 and restores it after unmute', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    const master = fake.gains[0]!;
+    expect(master.gain.value).toBeLessThanOrEqual(MASTER_CAP);
+    engine.setMuted(true);
+    expect(engine.isMuted()).toBe(true);
+    expect(master.gain.value).toBe(0);
+    engine.setMuted(false);
+    expect(master.gain.value).toBeLessThanOrEqual(MASTER_CAP);
+    expect(master.gain.value).toBeGreaterThan(0);
+    engine.update({ scene: scene([]), evaluation: {}, muted: true });
+    expect(master.gain.value).toBe(0);
+  });
+
+  it('remembers a mute chosen before the first gesture', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    engine.setMuted(true);
+    expect(engine.isMuted()).toBe(true);
+    await engine.start();
+    expect(fake.gains[0]!.gain.value).toBe(0);
+  });
+
+  it('plays a thud after each new evaluation, not on repeated snapshots', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
     const e = {};
     const s = scene([]);
     engine.update({ scene: s, evaluation: e, muted: false });
@@ -122,20 +206,6 @@ describe('audio engine', () => {
     expect(fake.oscillators.length).toBe(base);
     engine.update({ scene: s, evaluation: {}, muted: false });
     expect(fake.oscillators.length).toBe(base + 1);
-  });
-
-  it('silences everything while muted and restores sound when unmuted', () => {
-    const fake = makeFake();
-    const engine = createAudioEngine(() => fake.ctx);
-    const master = fake.gains[0]!;
-    expect(master.gain.value).toBe(1);
-    engine.setMuted(true);
-    expect(engine.isMuted()).toBe(true);
-    expect(master.gain.value).toBe(0);
-    engine.setMuted(false);
-    expect(master.gain.value).toBe(1);
-    engine.update({ scene: scene([]), evaluation: {}, muted: true });
-    expect(master.gain.value).toBe(0);
   });
 
   it('resumes on the first gesture and retries when the browser blocks it', async () => {
@@ -152,16 +222,14 @@ describe('audio engine', () => {
     expect(fake.log.resumeCalls).toBe(calls);
   });
 
-  it('plays the chord and three knocks plus a creak', () => {
+  it('plays the chord and three knocks plus a creak', async () => {
     const fake = makeFake();
     const engine = createAudioEngine(() => fake.ctx);
-    const before = fake.oscillators.length;
+    await engine.start();
     engine.playChord();
-    expect(fake.oscillators.length).toBe(before + 4);
-    const mid = fake.oscillators.length;
+    expect(fake.oscillators).toHaveLength(4);
     engine.playKnocksAndCreak();
-    expect(fake.oscillators.length).toBe(mid + 4);
-    expect(fake.oscillators.slice(mid, mid + 3).every((o) => o.type === 'square')).toBe(true);
-    expect(fake.oscillators[mid + 3]!.type).toBe('sawtooth');
+    expect(fake.oscillators.slice(4, 7).every((o) => o.type === 'square')).toBe(true);
+    expect(fake.oscillators[7]!.type).toBe('sawtooth');
   });
 });

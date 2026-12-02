@@ -118,7 +118,7 @@ This pipeline runs synchronously inside one commit so Requirement 10.7's 16 ms b
 `GameState` carries a `levelIndex: number` naming the active Level (0 for Level 1, 1 for Level 2; Requirement 18.2 bounds this to two Levels in this spec). On the commit where `checkObjectives(...).complete` first becomes `true`:
 
 1. The Audio_Engine's `playChord()` fires immediately (Requirement 12.5, 13.6).
-2. The Hotel plays a short "warming" transition on the current scene (a brief brightening/hum-swell on all lit Rooms) rather than cutting instantly, so the win reads as a reward, not an interruption. This transition is purely presentational: it does not block input, and it is driven by a `levelComplete: true` flag already present on `SceneState` (Requirement 12.5).
+2. The Hotel plays a short "warming" transition on the current scene (a brief brightening on all lit Rooms) rather than cutting instantly, so the win reads as a reward, not an interruption. This transition is purely presentational: it does not block input, and it is driven by a `levelComplete: true` flag already present on `SceneState` (Requirement 12.5).
 3. After the transition (a fixed, short duration, skippable instantly when reduced motion is enabled), `main.ts` increments `levelIndex`, loads the next Level's JSON through the same `LevelVal` validator used at boot, resets `cellTexts` to that Level's `initialCells`, and re-runs the evaluation pipeline once to produce the first `SceneState` for the new Level — with no menu, title screen or modal in between (Requirement 7.4, 12.5).
 4. If `levelIndex` has no next Level (i.e. Level 2's objective was just met), the Game remains on Level 2's solved state; later specs own the ending screen (Requirement 18.3 scope boundary — no ending in this spec).
 
@@ -284,15 +284,16 @@ function valueToFrequency(value: number, rootHz: number): number;
 interface AudioEngine {
   start(): void; // called on first click/keypress if autoplay was blocked
   setMuted(muted: boolean): void;
-  onEvaluationResult(result: Evaluation_Result, level: LevelSchema): void; // drone, thud, per-room hum
+  onEvaluationResult(result: Evaluation_Result, level: LevelSchema): void; // thud, per-room chime
   playChord(): void;
   playKnocksAndCreak(): void;
 }
 ```
 
 - Built entirely from WebAudio oscillator/gain nodes; no audio file is loaded (Requirement 15.1).
-- `onEvaluationResult` diffs the previous and new per-Room lit state to decide which hums to start/stop, and plays the thud once per commit (Requirement 15.3-15.4).
-- Autoplay fallback: the engine is constructed in a suspended state; `start()` resumes the WebAudio `AudioContext` and is wired to the first `click`/`keydown` listener at the app root (Requirement 15.7).
+- `onEvaluationResult` diffs the previous and new per-Room lit state to decide which Rooms newly lit or changed value and plays one short chime for each (no sustained tone), and plays the thud once per commit (Requirement 15.3-15.4).
+- No continuous tone: there is no drone and no sustained hum. Chimes are sine, peak gain at most 0.08, decaying to silence in about 1.2 s, then the oscillator is stopped and disconnected. Event sounds peak at 0.12 at most. Master gain is 0.5 when unmuted.
+- First-gesture start: the `AudioContext` is not created until `start()`, which is wired to the first `pointerdown`/`keydown` listener at the app root. Before that, no sound is made (Requirement 15.2, 15.7).
 
 ### 11. Night Auditor note selector (`src/auditor/selectNote.ts`)
 

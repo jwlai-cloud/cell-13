@@ -256,12 +256,12 @@ Source of truth: `handovers/06-Spec-1-Requirements-Feedback.md` wins over `hando
 #### Acceptance Criteria
 
 1. THE Audio_Engine SHALL generate all sound with WebAudio and SHALL load no audio files.
-2. WHEN the browser permits audio, THE Audio_Engine SHALL play a low drone.
+2. THE Audio_Engine SHALL NOT play any continuous tone. Every sound SHALL be a short event that ends on its own, with a peak gain of at most 0.12, and the master gain SHALL NOT exceed 0.5.
 3. WHEN an evaluation completes after a committed edit, THE Audio_Engine SHALL play a soft thud.
-4. WHILE a Room is lit, THE Audio_Engine SHALL play a hum for that Room at a pitch determined by the Room's Cell value and quantised onto the Pentatonic_Scale.
+4. WHEN a Room becomes lit or its Cell value changes while lit, THE Audio_Engine SHALL play one soft sine chime (peak gain at most 0.08, decaying to silence within about 1.2 seconds) for that Room at a pitch determined by the Room's Cell value and quantised onto the Pentatonic_Scale.
 5. WHEN a Level is completed, THE Audio_Engine SHALL play a chord.
 6. WHEN the Player activates the Mute_Button, THE Audio_Engine SHALL silence all sound until the Player activates the Mute_Button again.
-7. IF the browser blocks audio until a user gesture, THEN THE Audio_Engine SHALL start on the first Player click or keypress.
+7. THE Audio_Engine SHALL NOT create or resume the AudioContext, and SHALL make no sound, until the first Player pointerdown or keydown on the page.
 8. THE Audio_Engine SHALL map every Cell value from 0 to 999 to the same Pentatonic_Scale pitch every time (deterministic mapping).
 9. WHEN the 20-second idle hint is triggered, THE Audio_Engine SHALL play three procedural knocks followed by a door creak before the Auditor_Note starts to write.
 

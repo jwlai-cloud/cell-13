@@ -59,7 +59,7 @@ if (app) {
       hotel.update(s.scene);
     },
   };
-  // Procedural sound. The context starts suspended and resumes on the first click or keypress.
+  // Procedural sound. No AudioContext exists until the first real click or keypress creates and resumes it.
   const AudioCtor: (new () => AudioContext) | undefined =
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: new () => AudioContext }).webkitAudioContext;
   const engine = AudioCtor ? createAudioEngine(() => new AudioCtor() as unknown as AudioContextLike) : null;
