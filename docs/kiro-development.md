@@ -83,3 +83,11 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Result: passed on the first run, no counterexample, so no regression case and no parser change. `npm test`: 24 tests in 5 files passed. `npx tsc --noEmit` passed.
 - Surprise: the `execute_bash` hang recurred on a plain `grep` chain and on `sleep 5; cat`. The `/tmp` background-script workaround worked again.
 - Not pushed: pushing waits for the user's approval.
+### Task 3.4: Property 3, parse-print round trip (2026-12-02)
+- Added `tests/property/parse-print-roundtrip.property.test.ts`, tagged Property 3, Validates Requirements 9.9 and 17.2. Two properties, 500 runs each (the minimum is 100).
+- Inputs: a random Grid from 1x1 to 6x6, then a valid text for that Grid: empty, an integer 0 to 999 written with up to three digits (so `007` and `07` appear), or an in-bounds reference with the column letter in upper or lower case (`=b2`). Each generated text carries its canonical form (`''`, `7`, `=B2`).
+- Checks: parse, print, parse gives an Expr equal to the first parse, and the printed text equals the canonical form. Separately, `print(parse(canonical)) === canonical`.
+- Decision: leading-zero rows such as `=A07` are not generated, because the parser rejects them by design (task 3.2), so they are not valid texts.
+- Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 26 tests in 6 files passed. `npx tsc --noEmit` passed.
+- Surprise: the `execute_bash` hang recurred on a plain `ls`/`git log` chain. The `/tmp` background-script workaround worked again.
+- Not pushed: pushing waits for the user's approval.
