@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate } from '../../../src/evaluator/evaluate';
 import type { CellAddress } from '../../../src/evaluator/types';
+import { createLiveRegion } from '../../../src/ui/ledger/liveRegion';
 import {
+  cellAriaLabel,
   changedCells,
   createLedgerModel,
   flashOrder,
@@ -158,6 +160,68 @@ describe('Ledger flash order', () => {
     const before = new Map([['A1', '7']]);
     const after = new Map([['A1', '7'], ['B1', '=A1']]);
     expect(changedCells(before, after, GRID)).toEqual(['B1']);
+  });
+});
+
+describe('Ledger accessible names', () => {
+  const label = (texts: Record<string, string>, address: string): string => {
+    const map = new Map(Object.entries(texts));
+    const result = evaluate(map, GRID);
+    return cellAriaLabel(address, map.get(address) ?? '', result.values.get(address) ?? 0, result.diagnostics);
+  };
+
+  it('names an empty Cell', () => {
+    expect(label({}, 'B2')).toBe('B2, empty');
+  });
+
+  it('names a number Cell with its value', () => {
+    expect(label({ B2: '5' }, 'B2')).toBe('B2, 5');
+  });
+
+  it('names a formula Cell with its text and value', () => {
+    expect(label({ A1: '5', B2: '=A1' }, 'B2')).toBe('B2, formula =A1, value 5');
+  });
+
+  it('speaks the diagnostic reason for a rejected Cell', () => {
+    const name = label({ B2: '-4' }, 'B2');
+    const stamp = stampFor('B2', evaluate(new Map([['B2', '-4']]), GRID).diagnostics)!;
+    expect(name).toBe(`B2, -4, rejected: ${stamp.reason}`);
+  });
+
+  it('speaks the cycle reason for a looping formula', () => {
+    const name = label({ A1: '=B1', B1: '=A1' }, 'A1');
+    expect(name.startsWith('A1, formula =B1, value 0, loop: ')).toBe(true);
+  });
+});
+
+describe('Live_Region', () => {
+  const fake = () => {
+    const attrs = new Map<string, string>();
+    return { attrs, textContent: '' as string | null, setAttribute: (n: string, v: string) => void attrs.set(n, v) };
+  };
+
+  it('is polite and atomic', () => {
+    const el = fake();
+    createLiveRegion(el);
+    expect(el.attrs.get('aria-live')).toBe('polite');
+    expect(el.attrs.get('aria-atomic')).toBe('true');
+  });
+
+  it('puts the full note text in the region', () => {
+    const el = fake();
+    const live = createLiveRegion(el);
+    live.announce('The lobby is dark. Try typing 7 into B2.');
+    expect(el.textContent).toBe('The lobby is dark. Try typing 7 into B2.');
+    expect(live.current()).toBe(el.textContent);
+  });
+
+  it('ignores a repeat of the same text', () => {
+    const el = fake();
+    const live = createLiveRegion(el);
+    live.announce('One.');
+    el.textContent = 'changed by test';
+    live.announce('One.');
+    expect(el.textContent).toBe('changed by test');
   });
 });
 

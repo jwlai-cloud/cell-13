@@ -60,6 +60,7 @@ if (app) {
   const auditor: Renderer = {
     render(s: Snapshot) {
       noteLine.textContent = s.note;
+      ledgerView.announce(s.note);
     },
   };
 

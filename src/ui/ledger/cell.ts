@@ -194,6 +194,24 @@ const STAMP_LABELS: Record<Diagnostic['kind'], string> = {
   cycle: 'LOOP',
 };
 
+/**
+ * Accessible name for a Cell: "B2, empty", "B2, 5", "B2, formula =A1, value 5". A Cell with a
+ * diagnostic adds the stamp label and reason, so the problem is spoken and not only coloured.
+ */
+export function cellAriaLabel(
+  address: CellAddress,
+  raw: string,
+  value: number,
+  diagnostics: readonly Diagnostic[],
+): string {
+  let label: string;
+  if (raw === '') label = `${address}, empty`;
+  else if (raw.startsWith('=')) label = `${address}, formula ${raw}, value ${value}`;
+  else label = `${address}, ${raw}`;
+  const stamp = stampFor(address, diagnostics);
+  return stamp ? `${label}, ${stamp.label.toLowerCase()}: ${stamp.reason}` : label;
+}
+
 /** The red-ink stamp for a Cell, or null when the Cell has no diagnostic. */
 export function stampFor(address: CellAddress, diagnostics: readonly Diagnostic[]): Stamp | null {
   const found = diagnostics.find((d) => d.address === address);

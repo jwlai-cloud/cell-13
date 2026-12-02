@@ -271,7 +271,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 7.6, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 12.6, 13.5, 17.1_
 
-  - [~] 7.5 Ledger accessibility
+  - [x] 7.5 Ledger accessibility
     - Add visible focus indicator distinct from the selection indicator and not colour-only; `aria-label` per Cell ("B2, empty", "B2, 5", "B2, formula =A1, value 5") including diagnostic reasons; Live_Region (`aria-live="polite"`) in `src/ui/ledger/liveRegion.ts`.
     - Extend `tests/unit/ui/ledger.test.ts` for accessible names and the diagnostic text.
     - Commit.

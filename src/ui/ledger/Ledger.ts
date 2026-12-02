@@ -5,6 +5,7 @@ import type { CellAddress } from '../../evaluator/types';
 import type { Snapshot } from '../../state/gameState';
 import {
   addressOf,
+  cellAriaLabel,
   changedCells,
   createLedgerModel,
   FLASH_STEP_MS,
@@ -13,6 +14,7 @@ import {
   stampFor,
   type LedgerGrid,
 } from './cell';
+import { createLiveRegion } from './liveRegion';
 
 export type LedgerDeps = {
   getCellText: (address: CellAddress) => string;
@@ -26,6 +28,8 @@ export type Ledger = {
   /** Margin area for the Night Auditor's notes. */
   readonly margin: HTMLElement;
   render(snapshot: Snapshot): void;
+  /** Announce text (the Night Auditor's full note) through the polite Live_Region. */
+  announce(text: string): void;
   focus(): void;
   dispose(): void;
 };
@@ -37,6 +41,9 @@ const LEDGER_CSS = `
 .c13-ledger .c13-level { font: italic 400 14px "IM Fell English", serif; opacity: 0.8; }
 .c13-grid { display: grid; gap: 0; outline: none; font: 400 15px "JetBrains Mono", monospace; }
 .c13-grid:focus-visible { outline: 3px dotted #2a2118; outline-offset: 5px; }
+.c13-grid:focus-visible .c13-cell[aria-selected="true"] { box-shadow: inset 0 0 0 6px #fbf5e2, inset 0 0 0 7px #2a2118; }
+.c13-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .c13-head { text-align: center; padding: 3px 0; background: #d3c4a1; border: 1px solid #a89468; font-size: 12px; }
 .c13-cell { position: relative; box-sizing: border-box; min-width: 0; height: 40px; padding: 4px 5px; overflow: hidden;
   background: #f1e8d0; border: 1px solid #a89468; cursor: cell; white-space: nowrap; display: flex; align-items: center; }
@@ -78,7 +85,11 @@ export function createLedger(deps: LedgerDeps): Ledger {
   stampNote.className = 'c13-stamp-note';
   const margin = document.createElement('div');
   margin.className = 'c13-margin';
-  root.append(heading, levelName, gridEl, stampNote, margin);
+  gridEl.setAttribute('aria-label', 'Ledger grid. Arrow keys move, type to edit, Enter commits, Escape cancels.');
+  const liveEl = document.createElement('div');
+  liveEl.className = 'c13-live';
+  const live = createLiveRegion(liveEl);
+  root.append(heading, levelName, gridEl, stampNote, margin, liveEl);
 
   let snapshot: Snapshot | null = null;
   let builtFor = '';
@@ -118,6 +129,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
         cell.className = 'c13-cell';
         cell.setAttribute('role', 'gridcell');
         cell.dataset['address'] = address;
+        cell.id = `c13-cell-${address}`;
         cell.addEventListener('mousedown', (event) => {
           event.preventDefault();
           model.click(address);
@@ -141,6 +153,9 @@ export function createLedger(deps: LedgerDeps): Ledger {
       el.classList.toggle('c13-editing', isEditing);
       el.replaceChildren();
       const raw = deps.getCellText(address);
+      const label = cellAriaLabel(address, raw, result.values.get(address) ?? 0, result.diagnostics);
+      el.setAttribute('aria-label', isEditing ? `${address}, editing, draft ${edit.draft || 'empty'}` : label);
+      if (selected) gridEl.setAttribute('aria-activedescendant', el.id);
       const text = document.createElement('span');
       if (isEditing) text.className = 'c13-draft';
       text.textContent = isEditing ? edit.draft : raw;
@@ -222,6 +237,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
       lastTexts = texts;
       lastLevelId = next.level.id;
     },
+    announce: (text) => live.announce(text),
     focus: () => gridEl.focus(),
     dispose() {
       root.remove();
