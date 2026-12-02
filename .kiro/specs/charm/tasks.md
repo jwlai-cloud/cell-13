@@ -134,7 +134,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 1.2, 12.1, 12.2, 12.3, 12.4, 12.6, 12.7, 12.8, 12.9, 12.10, 21.1_
 
-- [ ] 14. Tween helpers and particle pool
+- [x] 14. Tween helpers and particle pool
   - Create `src/ui/hotel/tween.ts` (pure): `easeOutBack`, `easeOutCubic`, `springBounce`, `squashStretch`, `shakeOffset`.
   - Create `parts/particles.ts`: a fixed pool of 200 particles allocated at load, `emit('sparkle' | 'confetti', origin, count)`, `tick(dt)`, lifetime at most 4 s, no-op under reduced motion, never allocates after load.
   - Tests: Property 24 (squash and stretch preserves volume), tween endpoint tests (`shakeOffset(0)` and `(1)` are 0, `springBounce` settles), `tests/unit/ui/hotel/parts/particles.test.ts` (pool bound, lifetime, reduced motion).

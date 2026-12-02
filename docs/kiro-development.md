@@ -404,3 +404,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Visual check (chrome-devtools, 1280 by 720, `?level=2&solved=1`): the page loaded and the only console error was the known 404; the other messages were the known Three.js warnings. As in earlier tasks I could not read the screenshot payload, so the look is not confirmed by eye and no fix rounds were run. Preview server stopped, page closed.
 - Not done here: squash and stretch belongs to task 14.
 - Result: `npm test` 57 files, 483 tests passed; `npx tsc --noEmit` and `npm run build` passed. Section 3 stays open because tasks 14 and 15 are not done.
+
+### Charm task 14: Tween helpers and particle pool (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added pure tween helpers in src/ui/hotel/tween.ts (easeOutBack, easeOutCubic, springBounce, squashStretch, shakeOffset) and a fixed 200-particle pool in parts/particles.ts (emit sparkle or confetti, tick, lifetime at most 4 s, emit is a no-op under reduced motion, buffers allocated once at creation). squashStretch keeps sx * sy exactly 1 by setting sx = 1 / sy.
+- Bug caught: tsc (noUncheckedIndexedAccess) rejected plain typed-array arithmetic in the pool; reads now go through a small at() helper.
+- Tests: Property 24 (squash and stretch preserves volume, 200 runs), tween endpoint tests, particles unit tests (pool bound, lifetime, reuse, reduced motion).
+- Visual check skipped: nothing in the Hotel uses the pool or tweens yet (wiring is task 15), so there is nothing new to see.
+- Result: npm test 60 files, 497 tests passed; npx tsc --noEmit and npm run build passed. Section 3 stays open because task 15 is not done.
