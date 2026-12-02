@@ -7,6 +7,8 @@ import {
   roomWorldPosition,
   variantForSlot,
   duskColor,
+  litColor,
+  plateText,
   PROP_SETS,
   WALLPAPERS,
   ROOM_DEPTH,
@@ -21,6 +23,10 @@ import { createFakeDocument, type Painted } from '../fakeCanvas';
 
 // Fake browser API only: a canvas whose 2D context records the text it paints.
 const painted: Painted[] = [];
+
+function colorDistance(a: THREE.Color, b: THREE.Color): number {
+  return Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+}
 
 function installFakeDocument(): void {
   vi.stubGlobal('document', createFakeDocument(painted));
@@ -173,7 +179,7 @@ describe('createRoomPart', () => {
     expect(counts.size).toBeGreaterThan(1);
   });
 
-  it('shows the Wallpaper dusky but visible while unlit and brighter while lit', () => {
+  it('shows the Wallpaper dusky while unlit and warm while lit', () => {
     const scene = new THREE.Scene();
     const variant = variantForSlot(0);
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant });
@@ -183,10 +189,40 @@ describe('createRoomPart', () => {
     expect(walls.every((m) => m.emissiveIntensity === 0)).toBe(true);
     part.update({ roomId: 'r', lit: true, value: 50, seats: 0 });
     expect(walls.every((m) => m.emissiveIntensity > 0)).toBe(true);
-    expect(walls[0]!.color.getHex()).toBe(variant.wallpaper);
+    expect(walls[0]!.color.getHex()).toBe(litColor(variant.wallpaper).getHex());
     part.update(unlit);
     expect(walls.every((m) => m.emissiveIntensity === 0)).toBe(true);
     expect(walls[0]!.color.getHex()).toBe(duskColor(variant.wallpaper).getHex());
+  });
+
+  it('pulls unlit colours toward the cool dusk and lit colours toward warm orange', () => {
+    const dusk = new THREE.Color(PALETTE.unlitDusk);
+    const orange = new THREE.Color(PALETTE.litOrange);
+    for (const color of WALLPAPERS) {
+      const own = new THREE.Color(color);
+      const d = duskColor(color);
+      const l = litColor(color);
+      // Closer to the dusk than the original colour is, and the lit colour is redder than the dusky one.
+      expect(colorDistance(d, dusk)).toBeLessThan(colorDistance(own, dusk) + 1e-9);
+      expect(colorDistance(l, orange)).toBeLessThan(colorDistance(own, orange) + 1e-9);
+      expect(l.r).toBeGreaterThan(d.r);
+    }
+  });
+
+  it('shows the Cell value on the door plate while lit (Level 3: the numbers that flow)', () => {
+    expect(plateText('A1', 4, true)).toBe('A1\u00b74');
+    expect(plateText('B2', 20, true)).toBe('B2\u00b720');
+    expect(plateText('B2', 0, false)).toBe('B2');
+    expect(plateText('B2', 5, false)).toBe('B2');
+    painted.length = 0;
+    const scene = new THREE.Scene();
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+    part.update({ roomId: 'r', lit: true, value: 4, seats: 0 });
+    expect(painted.some((p) => p.text === 'A1\u00b74')).toBe(true);
+    painted.length = 0;
+    const empty = createRoomPart(scene, 'e', roomWorldPosition(1, 0), { cellName: 'B1', empty: true });
+    empty.update({ roomId: 'e', lit: true, value: 9, seats: 0 });
+    expect(painted.some((p) => p.text.includes('\u00b7'))).toBe(false);
   });
 
   it('keeps every unlit colour above the luminance floor (Charm 10.5)', () => {

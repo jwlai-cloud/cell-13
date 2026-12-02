@@ -348,3 +348,18 @@ describe('Ledger shake (Charm 13.4, 13.6, 13.7)', () => {
     expect(ledgerSource).toContain("mark.className = 'c13-stamp'");
   });
 });
+
+describe('Ledger size at 1280 by 720 (Charm visual review)', () => {
+  it('uses Cells at least 40 px high with a cell font of at least 16 px', () => {
+    const height = /export const CELL_HEIGHT_PX = (\d+);/.exec(ledgerSource);
+    expect(Number(height?.[1])).toBeGreaterThanOrEqual(40);
+    const font = /\.c13-grid \{[^}]*font: 400 (\d+)px/.exec(ledgerSource);
+    expect(Number(font?.[1])).toBeGreaterThanOrEqual(16);
+  });
+
+  it('never clips the Auditor note: the write animation fades in instead of cropping', () => {
+    const keyframes = /@keyframes c13-write \{[^\n]*\n/.exec(ledgerSource)?.[0] ?? '';
+    expect(keyframes).not.toContain('clip-path');
+    expect(ledgerSource).toContain('.c13-margin { flex: none; width: 100%;');
+  });
+});

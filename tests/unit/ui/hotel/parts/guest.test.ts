@@ -60,7 +60,7 @@ describe('createGuestPart', () => {
     expect(traitNames(scene)).toEqual(['trait:suitcase']);
   });
 
-  it('is an opaque mint sheet with an Outline, a cyan glow and a wavy hem', () => {
+  it('is an opaque mint sheet with an Outline, a soft cyan rim and a wavy hem', () => {
     const scene = new THREE.Scene();
     createGuestPart(scene, 'g');
     const sheet = scene.getObjectByName('guest-sheet') as THREE.Mesh;
@@ -88,7 +88,10 @@ describe('createGuestPart', () => {
         if (m.side === THREE.BackSide && m.blending === THREE.AdditiveBlending) rims++;
       }
     });
-    expect(cyanLights).toBe(1);
+    // Not a light source: no point light, a faint cyan lift, and a soft cyan rim shell.
+    expect(cyanLights).toBe(0);
+    expect(mat.emissive.getHex()).toBe(PALETTE.ghostCyan);
+    expect(mat.emissiveIntensity).toBeLessThanOrEqual(0.1);
     expect(rims).toBeGreaterThanOrEqual(2);
     // The head top sits at the declared body height.
     head.geometry.computeBoundingBox();

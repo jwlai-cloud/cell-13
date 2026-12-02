@@ -4,9 +4,9 @@
 import type { CellAddress } from '../../evaluator/types';
 import { MAX_CELL_CHARS } from './cell';
 
-/** Input height and text size in pixels (Requirement 5.13: at least 36 and 16). */
-export const FORMULA_BAR_HEIGHT_PX = 36;
-export const FORMULA_BAR_FONT_PX = 16;
+/** Input height and text size in pixels (Requirement 5.13: at least 36 and 16; Charm visual review: larger). */
+export const FORMULA_BAR_HEIGHT_PX = 44;
+export const FORMULA_BAR_FONT_PX = 20;
 
 /** Cut pasted or typed text to the Cell limit. */
 export function clampDraft(text: string): string {
@@ -42,7 +42,7 @@ export const FORMULA_BAR_CSS = `
 .c13-formulabar { display: flex; align-items: center; gap: 8px; }
 .c13-formulabar .c13-chip { flex: none; box-sizing: border-box; min-width: 44px; height: ${FORMULA_BAR_HEIGHT_PX}px;
   padding: 0 8px; display: flex; align-items: center; justify-content: center; background: #ffd9a8;
-  border: 3px solid #b58a51; border-radius: 10px; font: 700 16px "JetBrains Mono", monospace; color: #2a2118; }
+  border: 3px solid #b58a51; border-radius: 10px; font: 700 20px "JetBrains Mono", monospace; color: #2a2118; }
 .c13-formulabar input { flex: 1; min-width: 0; box-sizing: border-box; height: ${FORMULA_BAR_HEIGHT_PX}px; padding: 0 10px;
   background: #fff; border: 3px solid #b58a51; border-radius: 10px; color: #2a2118;
   font: 400 ${FORMULA_BAR_FONT_PX}px "JetBrains Mono", monospace; }

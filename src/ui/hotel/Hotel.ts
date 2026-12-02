@@ -64,9 +64,15 @@ export function cameraPositionFor(
 
 /** Share of the panel height the whole building should fill, and the widest share it may take. */
 export const FILL_HEIGHT = 0.85;
-/** Bloom settings (Charm: soft glow, never a haze over the whole picture). */
+/**
+ * Bloom settings (Charm: soft glow, never a haze over the whole picture). The threshold sits just under
+ * full white, so only true light sources (lamps, lit windows) bloom. Ghosts, the moon and speech bubbles
+ * stay below it and keep their faces and text readable.
+ */
 export const BLOOM_STRENGTH = 0.3;
-export const BLOOM_THRESHOLD = 0.85;
+export const BLOOM_THRESHOLD = 0.98;
+/** Where the moon sits on screen, in normalised device coordinates: the upper right, clear of the roof. */
+export const MOON_SCREEN = { x: 0.78, y: 0.8 } as const;
 export const FILL_WIDTH_MAX = 0.9;
 
 /**
@@ -132,6 +138,23 @@ export function slotPixelWidth(
   const left = front.clone().add(new THREE.Vector3(-slotWorldWidth / 2, 0, 0)).project(cam);
   const right = front.clone().add(new THREE.Vector3(slotWorldWidth / 2, 0, 0)).project(cam);
   return ((right.x - left.x) / 2) * panelPx;
+}
+
+/**
+ * World point on the plane `z = planeZ` that the camera shows at normalised device coordinates (ndcX, ndcY).
+ * Pure apart from reading the camera's matrices.
+ */
+export function moonWorldPosition(
+  camera: THREE.Camera,
+  ndcX: number,
+  ndcY: number,
+  planeZ: number,
+): THREE.Vector3 {
+  const near = new THREE.Vector3(ndcX, ndcY, -1).unproject(camera);
+  const far = new THREE.Vector3(ndcX, ndcY, 1).unproject(camera);
+  const dir = far.sub(near);
+  const t = Math.abs(dir.z) < 1e-9 ? 0 : (planeZ - near.z) / dir.z;
+  return near.addScaledVector(dir, t);
 }
 
 export type HotelOptions = {
@@ -280,6 +303,9 @@ export function createHotel(
     const d = fitCameraDistance(box, camera.aspect);
     camera.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
     camera.lookAt(target);
+    camera.updateMatrixWorld(true);
+    camera.updateProjectionMatrix();
+    backdrop.setMoonPosition(moonWorldPosition(camera, MOON_SCREEN.x, MOON_SCREEN.y, MOON_POSITION.z));
   };
 
   const loop = (): void => {
@@ -379,7 +405,7 @@ export function createHotel(
         chimneyTop: facade.chimneyTops[1] ?? facade.chimneyTops[0] ?? facade.signPosition,
         eaveLeft: facade.eave.left,
         eaveRight: facade.eave.right,
-        moon: new THREE.Vector3(MOON_POSITION.x, MOON_POSITION.y, MOON_POSITION.z),
+        moon: backdrop.moonPosition.clone(),
         columns,
       });
       roofPart.setReducedMotion(reducedMotion);

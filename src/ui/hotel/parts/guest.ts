@@ -52,6 +52,9 @@ export type GuestPart = {
 
 /** The sheet is opaque. */
 export const GUEST_OPACITY = 1;
+/** A faint cyan lift on the sheet and the opacity of the cyan rim shell. Low, so the ghost never blooms. */
+export const GHOST_EMISSIVE = 0.05;
+export const GHOST_RIM_OPACITY = 0.22;
 /** Bob amplitude in world units and angular speed in radians per second. */
 export const BOB_AMPLITUDE = 0.06;
 export const BOB_SPEED = 2.2;
@@ -175,7 +178,7 @@ export function createGuestPart(
   const sheetMat = track(
     toonMaterial(PALETTE.ghostMint, {
       emissive: PALETTE.ghostCyan,
-      emissiveIntensity: 0.22,
+      emissiveIntensity: GHOST_EMISSIVE,
       side: THREE.DoubleSide,
     }),
   );
@@ -233,7 +236,7 @@ export function createGuestPart(
     new THREE.MeshBasicMaterial({
       color: PALETTE.ghostCyan,
       transparent: true,
-      opacity: 0.28,
+      opacity: GHOST_RIM_OPACITY,
       side: THREE.BackSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -271,11 +274,8 @@ export function createGuestPart(
     blush.scale.set(1.2, 0.7, 0.35);
   }
 
-  // Soft cyan glow. No shadow: the moon is the only shadow-casting light.
-  const glow = new THREE.PointLight(PALETTE.ghostCyan, 0.9, 3.5, 1.8);
-  glow.position.set(0, 0.9, 0.5);
-  glow.castShadow = false;
-  group.add(glow);
+  // No point light on the ghost: it is a mint figure with a soft cyan rim, not a light source, so it
+  // never lights an unlit Room and never blooms into a white blob.
 
   // One trait group, rebuilt only when the trait changes. Each trait has a distinct shape and is at
   // least 30% of the body height, so it reads at 1280 by 720.
@@ -570,7 +570,6 @@ export function createGuestPart(
       scene.remove(trailGroup);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
-      glow.dispose();
     },
   };
 }

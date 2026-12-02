@@ -28,6 +28,14 @@ export const LARGE_SURFACE_COLORS: readonly number[] = [
   PALETTE.unlitDusk,
 ];
 
+/**
+ * How far an unlit surface is pulled toward the unlit dusk colour (0 keeps its own colour, 1 is pure
+ * dusk). High enough that dark rooms read clearly cooler and dimmer than lit ones.
+ */
+export const DUSK_MIX = 0.72;
+/** How far a lit surface is warmed toward lit orange. */
+export const WARM_MIX = 0.3;
+
 /** `#rrggbb` for CSS and canvas drawing. */
 export function cssHex(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;

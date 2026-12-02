@@ -243,7 +243,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 6: Screenshots and final checks
 
-- [ ] 29. Screenshots and visual fixes
+- [x] 29. Screenshots and visual fixes
   - With the Browser_Checker at 1280 by 720, capture into `docs/screenshots/`: `charm-title.png`, `charm-level1-dark.png`, `charm-level1-lit.png`, `charm-level2-solved.png`, `charm-level3-solved.png`, `charm-level-complete-card.png` (use `?title=0&level=N&solved=1` to reach states).
   - For each, compare with `visual-design.md`, list mismatches (colour, near-black areas, room width of at least 140 px, label readability, ghost readability) and fix them before moving on. Log a failing Browser_Checker in the Dev_Log.
   - Commit the screenshots and fixes.

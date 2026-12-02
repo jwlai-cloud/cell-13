@@ -13,7 +13,8 @@ export type AxesPart = {
 
 const FONT = "'JetBrains Mono', monospace";
 const SIZE = 96;
-const BADGE = 0.36;
+/** Badge side in world units: about 34 px at 1280 by 720, so the letter or number is at least 16 px. */
+export const BADGE = 0.62;
 
 function drawBadge(canvas: HTMLCanvasElement, text: string): void {
   const ctx = canvas.getContext('2d');
@@ -70,7 +71,7 @@ export function createAxesPart(
 
   // Column letters under the ground slab, centred on each column.
   for (let c = 0; c < grid.columns; c++) {
-    addBadge(slotToCell({ col: c, floor: 0 }).replace(/[0-9]+$/, ''), c * SLOT_PITCH_X, -0.5, 1.6);
+    addBadge(slotToCell({ col: c, floor: 0 }).replace(/[0-9]+$/, ''), c * SLOT_PITCH_X, -0.62, 1.6);
   }
   // Floor numbers on the front of the left pillar, level with each floor.
   for (let f = 0; f < grid.rows; f++) {

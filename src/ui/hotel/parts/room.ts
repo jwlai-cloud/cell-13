@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { RoomSceneState } from '../../../scene/deriveSceneState';
-import { PALETTE } from '../palette';
+import { DUSK_MIX, PALETTE, WARM_MIX } from '../palette';
 import { SLOT_INNER_HEIGHT, SLOT_PITCH_X, SLOT_PITCH_Y, slotWorldCenter } from '../slots';
 import { createOutline, toonMaterial } from '../toon';
 import { drawPlateBackground, makeGlowTexture } from '../textures';
@@ -131,14 +131,30 @@ export function variantForSlot(index: number): RoomVariant {
   return { wallpaper, props };
 }
 
-/** The dusky colour a surface takes while unlit: its own colour pulled toward the Palette dusk. */
+/** The dusky colour a surface takes while unlit: its own colour pulled well toward the Palette dusk. */
 export function duskColor(color: number): THREE.Color {
-  return new THREE.Color(color).lerp(new THREE.Color(PALETTE.unlitDusk), 0.45);
+  return new THREE.Color(color).lerp(new THREE.Color(PALETTE.unlitDusk), DUSK_MIX);
+}
+
+/** The warm colour a surface takes while lit: its own colour warmed toward lit orange. */
+export function litColor(color: number): THREE.Color {
+  return new THREE.Color(color).lerp(new THREE.Color(PALETTE.litOrange), WARM_MIX);
+}
+
+/**
+ * Text on a Room's brass door plate: the Cell name, plus its value while the Room is lit, so the
+ * Player sees the numbers that flow along the Ribbons ("A1 4", "B2 20"). An Empty_Slot shows its name only.
+ */
+export function plateText(cellName: string, value: number, lit: boolean): string {
+  return lit && value > 0 ? `${cellName}\u00b7${value}` : cellName;
 }
 
 const LABEL_FONT = "'JetBrains Mono', monospace";
-const PLATE_W = 256;
-const PLATE_H = 80;
+const PLATE_W = 320;
+const PLATE_H = 96;
+/** Door plate size in world units (about 80 by 24 px at 1280 by 720). */
+export const PLATE_WIDTH = 1.4;
+export const PLATE_HEIGHT = 0.42;
 
 function drawLabel(canvas: HTMLCanvasElement, text: string): void {
   const ctx = canvas.getContext('2d');
@@ -147,9 +163,10 @@ function drawLabel(canvas: HTMLCanvasElement, text: string): void {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
   drawPlateBackground(ctx, w, h);
-  // Dark engraved text on brass, like a room number on a hotel door.
+  // Dark engraved text on brass, like a room number on a hotel door. Longer text gets a smaller face.
   ctx.fillStyle = '#2a1a08';
-  ctx.font = `700 ${Math.floor(h * 0.62)}px ${LABEL_FONT}`;
+  const size = Math.min(Math.floor(h * 0.66), Math.floor((w - 24) / (Math.max(1, text.length) * 0.62)));
+  ctx.font = `700 ${size}px ${LABEL_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, w / 2, h / 2 + 2);
@@ -183,9 +200,9 @@ export function createRoomPart(
     return m;
   };
 
-  const wallFull = new THREE.Color(variant.wallpaper);
+  const wallFull = litColor(variant.wallpaper);
   const wallDusk = duskColor(variant.wallpaper);
-  const floorFull = new THREE.Color(PALETTE.trimGold);
+  const floorFull = litColor(PALETTE.trimGold);
   const floorDusk = duskColor(PALETTE.trimGold);
 
   // Wallpaper and floor are toon materials: the colour shows dusky while unlit and full while lit, with
@@ -293,8 +310,9 @@ export function createRoomPart(
   const labelTexture = new THREE.CanvasTexture(canvas);
   labelTexture.colorSpace = THREE.SRGBColorSpace;
   textures.push(labelTexture);
+  let plateShown = options.cellName;
   const redraw = (): void => {
-    drawLabel(canvas, options.cellName);
+    drawLabel(canvas, plateShown);
     labelTexture.needsUpdate = true;
   };
   redraw();
@@ -308,12 +326,12 @@ export function createRoomPart(
       })
       .catch(() => undefined);
   }
-  addBox(0.98, 0.34, 0.05, 0, -hh + 0.24, hd + 0.03, frameMat); // plate rim
+  addBox(PLATE_WIDTH + 0.08, PLATE_HEIGHT + 0.06, 0.05, 0, -hh + 0.3, hd + 0.03, frameMat); // plate rim
   const labelMat = track(new THREE.MeshBasicMaterial({ map: labelTexture, color: 0x8a8f9c }));
-  const labelGeo = new THREE.PlaneGeometry(0.9, 0.28);
+  const labelGeo = new THREE.PlaneGeometry(PLATE_WIDTH, PLATE_HEIGHT);
   geometries.push(labelGeo);
   const label = new THREE.Mesh(labelGeo, labelMat);
-  label.position.set(0, -hh + 0.24, hd + 0.06);
+  label.position.set(0, -hh + 0.3, hd + 0.06);
   group.add(label);
 
   // Warm spill: a soft additive glow over the open front (light leaking onto the facade) and, for the
@@ -430,13 +448,13 @@ export function createRoomPart(
     // Wallpaper and floor: dusky tone while unlit, full colour plus an emissive lift while lit.
     wallMat.color.copy(lit ? wallFull : wallDusk);
     floorMat.color.copy(lit ? floorFull : floorDusk);
-    wallMat.emissiveIntensity = lit ? (0.25 + 0.25 * k) * factor : 0;
-    floorMat.emissiveIntensity = lit ? (0.15 + 0.15 * k) * factor : 0;
+    wallMat.emissiveIntensity = lit ? (0.3 + 0.25 * k) * factor : 0;
+    floorMat.emissiveIntensity = lit ? (0.2 + 0.15 * k) * factor : 0;
     for (const m of glowMats) {
       m.emissive.set(k > 0.5 ? PALETTE.litPink : PALETTE.litOrange);
       m.emissiveIntensity = lit ? (0.9 + 0.7 * k) * factor : 0;
     }
-    glowMat.opacity = lit ? (0.2 + 0.25 * k) * factor : 0;
+    glowMat.opacity = lit ? (0.3 + 0.25 * k) * factor : 0;
     labelMat.color.setScalar(lit ? 1 : options.empty ? 0.42 : 0.55);
     const amount = lit ? 1 : 0;
     if (amount !== propsLit) {
@@ -494,6 +512,11 @@ export function createRoomPart(
         ease = { from: baseIntensity, to: target, start: null };
       }
       apply(1);
+      const nextPlate = options.empty ? options.cellName : plateText(options.cellName, state.value, lit);
+      if (nextPlate !== plateShown) {
+        plateShown = nextPlate;
+        redraw();
+      }
     },
     bounce(): void {
       if (!reducedMotion) bounceAnim = { start: null };

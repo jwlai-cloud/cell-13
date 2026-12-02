@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createFacadePart, lanternFlicker } from '../../../../../src/ui/hotel/parts/facade';
-import { createBackdropPart, STAR_COUNT } from '../../../../../src/ui/hotel/parts/backdrop';
+import { createBackdropPart, MOON_SIZE, STAR_COUNT } from '../../../../../src/ui/hotel/parts/backdrop';
 import { fitCameraDistance, FILL_HEIGHT, BUILDING_TILT } from '../../../../../src/ui/hotel/Hotel';
 import { CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG } from '../../../../../src/ui/hotel/palette';
 import { cameraPositionFor } from '../../../../../src/ui/hotel/Hotel';
@@ -82,8 +82,14 @@ describe('createBackdropPart', () => {
     expect(stars.geometry.getAttribute('phase').count).toBe(STAR_COUNT);
     const moon = group.getObjectByName('moon') as THREE.Mesh;
     expect(moon).toBeDefined();
-    // A large moon: at least 6 world units across.
-    expect((moon.geometry as THREE.PlaneGeometry).parameters.width).toBeGreaterThanOrEqual(6);
+    // A cream disc with a soft halo, held under full white so bloom does not blow it out.
+    expect((moon.geometry as THREE.PlaneGeometry).parameters.width).toBe(MOON_SIZE);
+    const moonMat = moon.material as THREE.MeshBasicMaterial;
+    expect(moonMat.color.r).toBeLessThan(1);
+    expect(moonMat.toneMapped).toBe(true);
+    // The Hotel can move it (to the upper right, clear of the roof).
+    part.setMoonPosition(new THREE.Vector3(9, 8, -9.5));
+    expect(part.moonPosition.toArray()).toEqual([9, 8, -9.5]);
     let silhouetteOrFog = 0;
     group.traverse((o) => {
       const m = o as THREE.Mesh;

@@ -3,7 +3,7 @@
 // No model file is loaded. Each Prop stands on y = 0 and is centred on x = 0 and z = 0.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { PALETTE } from '../palette';
+import { DUSK_MIX, PALETTE } from '../palette';
 import { createOutline, toonMaterial } from '../toon';
 
 export type PropKind = 'bed' | 'armchair' | 'lamp' | 'piano' | 'bathtub' | 'bookshelf' | 'candleTable';
@@ -42,7 +42,7 @@ export function createProp(kind: PropKind): PropHandle {
     const material = toonMaterial(color);
     materials.push(material);
     const full = new THREE.Color(color);
-    tinted.push({ material, full, dusk: full.clone().lerp(new THREE.Color(PALETTE.unlitDusk), 0.45) });
+    tinted.push({ material, full, dusk: full.clone().lerp(new THREE.Color(PALETTE.unlitDusk), DUSK_MIX) });
     return material;
   };
   const glowing = (color: number): THREE.MeshToonMaterial => {

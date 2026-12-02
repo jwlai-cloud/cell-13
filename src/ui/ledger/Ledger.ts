@@ -53,20 +53,25 @@ export type Ledger = {
   dispose(): void;
 };
 
+/** Cell height in pixels: at least 40 at 1280 by 720 (Charm visual review), shorter in the 6 by 6 sandbox. */
+export const CELL_HEIGHT_PX = 48;
+export const CELL_HEIGHT_SANDBOX_PX = 36;
+
 const LEDGER_CSS = `
 .c13-ledger { position: absolute; inset: 0; box-sizing: border-box; padding: 20px 18px; background: #e8dcc0;
   border-right: 4px solid #b58a51; color: #2a2118; display: flex; flex-direction: column; gap: 10px; }
 .c13-ledger h1 { margin: 0; font: 400 26px "IM Fell English", serif; letter-spacing: 0.04em; }
 .c13-ledger .c13-level { font: italic 400 14px "IM Fell English", serif; opacity: 0.8; }
-.c13-grid { display: grid; gap: 0; outline: none; font: 400 15px "JetBrains Mono", monospace; }
+.c13-grid { display: grid; gap: 0; outline: none; font: 400 18px "JetBrains Mono", monospace; }
 .c13-grid:focus-visible { outline: 3px dotted #2a2118; outline-offset: 5px; }
 .c13-grid:focus-visible .c13-cell[aria-selected="true"] { box-shadow: inset 0 0 0 6px #fbf5e2, inset 0 0 0 7px #2a2118; }
 .c13-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.c13-head { text-align: center; padding: 3px 0; background: #d3c4a1; border: 1px solid #a89468; font-size: 12px; }
-.c13-cell { position: relative; box-sizing: border-box; min-width: 0; height: 40px; padding: 4px 5px; overflow: hidden;
+.c13-head { text-align: center; padding: 3px 0; background: #d3c4a1; border: 1px solid #a89468; font-size: 15px;
+  font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.c13-cell { position: relative; box-sizing: border-box; min-width: 0; height: var(--c13-cell-h, ${CELL_HEIGHT_PX}px); padding: 4px 6px; overflow: hidden;
   background: #f1e8d0; border: 1px solid #a89468; cursor: cell; white-space: nowrap; display: flex; align-items: center; }
-.c13-cell .c13-value { margin-left: auto; padding-left: 4px; font-size: 11px; opacity: 0.7; }
+.c13-cell .c13-value { margin-left: auto; padding-left: 4px; font-size: 14px; opacity: 0.75; }
 .c13-cell[aria-selected="true"] { outline: 3px solid #2a2118; outline-offset: -3px; background: #fbf5e2; }
 .c13-cell[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px;
   background: #2a2118; }
@@ -78,12 +83,14 @@ const LEDGER_CSS = `
 .c13-stamp { position: absolute; right: 2px; top: 2px; transform: rotate(-8deg); padding: 0 3px; pointer-events: none;
   font: 700 8px "JetBrains Mono", monospace; letter-spacing: 0.08em; color: #8c1c13; border: 2px double #8c1c13;
   background: rgba(241, 232, 208, 0.9); }
-.c13-stamp-note { min-height: 40px; margin: 0; font: 400 20px "Caveat", cursive; color: #8c1c13; }
+.c13-stamp-note { margin: 0; font: 400 20px "Caveat", cursive; color: #8c1c13; }
+.c13-stamp-note:empty { display: none; }
 .c13-stamp-note b { font: 700 11px "JetBrains Mono", monospace; letter-spacing: 0.08em; border: 2px double #8c1c13;
   padding: 0 4px; margin-right: 6px; }
-.c13-margin { margin-top: 6px; font: 400 22px "Caveat", cursive; color: #8c1c13; }
+.c13-margin { flex: none; width: 100%; box-sizing: border-box; margin-top: 6px; font: 400 22px/1.25 "Caveat", cursive;
+  color: #8c1c13; white-space: normal; overflow-wrap: break-word; overflow: visible; }
 .c13-margin .c13-ink { display: block; }
-.c13-margin .c13-ink.c13-write { animation: c13-write 1.2s steps(24, end) both; }
+.c13-margin .c13-ink.c13-write { animation: c13-write 0.9s ease-out both; }
 .c13-footer { display: flex; gap: 10px; flex-wrap: wrap; }
 .c13-footer button { min-width: 44px; min-height: 44px; padding: 6px 16px; font: 700 16px "JetBrains Mono", monospace;
   background: #ffd966; color: #2a2118; border: 3px solid #2a2118; border-radius: 12px; cursor: pointer; }
@@ -96,7 +103,7 @@ const LEDGER_CSS = `
   border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #ff4fa3; border: 2px solid #2a2118;
   box-sizing: border-box; }
 @keyframes c13-target-pulse { 0%, 100% { background: #ffe9a8; outline-color: #ff8a3d; } 50% { background: #fff6d6; outline-color: #ffc14d; } }
-@keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes c13-write { from { opacity: 0; filter: blur(2px); transform: translateX(-4px); } to { opacity: 1; filter: none; transform: none; } }
 @keyframes c13-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-6px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } }
 @keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
@@ -187,7 +194,9 @@ export function createLedger(deps: LedgerDeps): Ledger {
   function build(grid: LedgerGrid): void {
     gridEl.replaceChildren();
     cellEls.clear();
-    gridEl.style.gridTemplateColumns = `28px repeat(${grid.columns}, 1fr)`;
+    gridEl.style.gridTemplateColumns = `32px repeat(${grid.columns}, 1fr)`;
+    // Big Cells for the 3 by 3 Levels; the 6 by 6 sandbox uses a shorter row so the grid still fits.
+    gridEl.style.setProperty('--c13-cell-h', `${grid.rows > 3 ? CELL_HEIGHT_SANDBOX_PX : CELL_HEIGHT_PX}px`);
     const corner = document.createElement('div');
     corner.className = 'c13-head';
     gridEl.appendChild(corner);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { cameraPositionFor } from '../../../../src/ui/hotel/Hotel';
 import { CAMERA_ELEVATION_DEG } from '../../../../src/ui/hotel/palette';
 import { MAX_VIGNETTE, VignetteShader } from '../../../../src/ui/hotel/vignette';
-import { BLOOM_STRENGTH, BLOOM_THRESHOLD } from '../../../../src/ui/hotel/Hotel';
+import { BLOOM_STRENGTH, BLOOM_THRESHOLD, MOON_SCREEN, moonWorldPosition } from '../../../../src/ui/hotel/Hotel';
 import source from '../../../../src/ui/layout/Layout.ts?raw';
 import hotelSource from '../../../../src/ui/hotel/Hotel.ts?raw';
 import { allSlots } from '../../../../src/ui/hotel/slots';
@@ -51,9 +51,26 @@ describe('Hotel camera and palette', () => {
     expect('time' in VignetteShader.uniforms).toBe(false);
   });
 
-  it('uses bloom strength 0.3 and threshold 0.85 (Charm 9.12)', () => {
+  it('keeps bloom gentle: strength 0.3, threshold near white so only lamps bloom (Charm 9.9, 9.12)', () => {
     expect(BLOOM_STRENGTH).toBe(0.3);
-    expect(BLOOM_THRESHOLD).toBe(0.85);
+    expect(BLOOM_STRENGTH).toBeLessThanOrEqual(0.4);
+    // Raised from 0.85 in the visual review: ghosts and speech bubbles stay under the threshold.
+    expect(BLOOM_THRESHOLD).toBe(0.98);
+    expect(BLOOM_THRESHOLD).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it('places the moon in the upper right of the view, on the requested plane', () => {
+    const camera = new THREE.PerspectiveCamera(30, 896 / 720, 0.1, 200);
+    camera.position.set(2, 4, 40);
+    camera.lookAt(2, 2, 0);
+    camera.updateMatrixWorld(true);
+    const p = moonWorldPosition(camera, MOON_SCREEN.x, MOON_SCREEN.y, -9.5);
+    expect(p.z).toBeCloseTo(-9.5, 5);
+    const ndc = p.clone().project(camera);
+    expect(ndc.x).toBeCloseTo(MOON_SCREEN.x, 5);
+    expect(ndc.y).toBeCloseTo(MOON_SCREEN.y, 5);
+    expect(MOON_SCREEN.x).toBeGreaterThan(0.5);
+    expect(MOON_SCREEN.y).toBeGreaterThan(0.5);
   });
 });
 

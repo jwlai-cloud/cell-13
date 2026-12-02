@@ -10,13 +10,21 @@ export type BackdropPart = {
   setReducedMotion(on: boolean): void;
   /** Brighten the sky for a Lightning flash. 0 is normal, 1 is full flash. */
   setFlash(k: number): void;
+  /** Centre of the moon disc in world space (the bats circle it). */
+  readonly moonPosition: THREE.Vector3;
+  /** Move the moon (the Hotel puts it in the upper right of the view, clear of the roof). */
+  setMoonPosition(p: THREE.Vector3): void;
   dispose(): void;
 };
 
 /** Z of the line where the ground ends and the sky stands. */
 export const HORIZON_Z = -7;
-/** Centre of the cream moon in world space. The bats circle it. */
+/** Default centre of the moon in world space, before the Hotel places it. */
 export const MOON_POSITION = { x: -7.5, y: 6, z: HORIZON_Z - 2.5 } as const;
+/** Side of the moon plane in world units (the disc is about 60% of it, the rest is halo). */
+export const MOON_SIZE = 3.6;
+/** Colour multiplier on the moon texture, below 1 so the bloom pass does not blow it out. */
+export const MOON_BRIGHTNESS = 0.9;
 /** Number of twinkling stars. */
 export const STAR_COUNT = 90;
 
@@ -121,17 +129,18 @@ export function createBackdropPart(scene: THREE.Object3D): BackdropPart {
   materials.push(starMat);
   group.add(stars);
 
-  // Moon: a large cream disc (bright enough for the bloom pass).
+  // Moon: a cream disc with a soft halo. Its colour is held a little under full white so the bloom pass
+  // leaves it a crisp disc instead of a blown-out blob. The Hotel places it in the upper right.
   const moonTex = makeMoonTexture();
   textures.push(moonTex);
   const moonMat = new THREE.MeshBasicMaterial({
     map: moonTex,
+    color: new THREE.Color().setScalar(MOON_BRIGHTNESS),
     transparent: true,
     depthWrite: false,
     fog: false,
-    toneMapped: false,
   });
-  const moon = addPlane(7, 7, MOON_POSITION.x, MOON_POSITION.y, MOON_POSITION.z, moonMat);
+  const moon = addPlane(MOON_SIZE, MOON_SIZE, MOON_POSITION.x, MOON_POSITION.y, MOON_POSITION.z, moonMat);
   moon.name = 'moon';
   moon.renderOrder = 2;
 
@@ -139,6 +148,12 @@ export function createBackdropPart(scene: THREE.Object3D): BackdropPart {
 
   let reducedMotion = false;
   return {
+    get moonPosition(): THREE.Vector3 {
+      return moon.position;
+    },
+    setMoonPosition(p: THREE.Vector3): void {
+      moon.position.copy(p);
+    },
     tick(timeSec: number): void {
       if (reducedMotion) return;
       starMat.uniforms['uTime']!.value = timeSec;

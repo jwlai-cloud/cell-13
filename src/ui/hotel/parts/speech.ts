@@ -24,10 +24,12 @@ export const SPEECH_MAX_LINES = 2;
 /** Characters per line when wrapping a Wish. 80 characters fit on two lines of this width. */
 export const SPEECH_LINE_CHARS = 40;
 /** Bubble size in world units and the height of its centre above the Guest's floor point. */
-export const SPEECH_WIDTH = 2.7;
-export const SPEECH_HEIGHT = 1.0;
-export const SPEECH_CENTER_Y = 2.35;
+export const SPEECH_WIDTH = 3.2;
+export const SPEECH_HEIGHT = 1.18;
+export const SPEECH_CENTER_Y = 2.45;
 export const SPEECH_POP_SECONDS = 0.25;
+/** Bubble fill: warm paper, held under full white so the bloom pass never washes the text out. */
+export const SPEECH_FILL = '#f4eedf';
 const CANVAS_W = 540;
 const CANVAS_H = 200;
 
@@ -67,7 +69,7 @@ function drawBubble(canvas: HTMLCanvasElement, text: string): void {
   ctx.lineJoin = 'round';
   ctx.lineWidth = 7;
   ctx.strokeStyle = '#3a2160';
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = SPEECH_FILL;
   ctx.beginPath();
   ctx.moveTo(w / 2 - 22, 6 + bodyH - 2);
   ctx.lineTo(w / 2 - 6, h - 6);
