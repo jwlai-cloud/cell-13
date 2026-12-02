@@ -152,3 +152,7 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Added `tests/unit/level/levels.test.ts`, which loads both files through `loadLevelFromJson` and checks rooms, objectives, stored solution and notes.
 - Surprise: my first version read the files with `node:fs`, but the repo has no `@types/node`, so `tsc` failed. Switched to Vite `?raw` imports (covered by the existing `vite/client` types). No dependency added.
 - Result: `npm test`: 16 files, 76 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.14 onward are not done.
+### Task 3.14: Objective checker (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added checkObjectives in src/level/objectives.ts. It takes a Level and an Evaluation_Result and returns each objective with a met flag, plus allMet. roomLit needs the room cell above 0. guestReachesRoom needs a lit source, the source address in dependencies.get(target), and a target value above 0.
+- Added tests/unit/level/objectives.test.ts: roomLit, plain number equal to the source does not meet guestReachesRoom, a reference to a lit source does, and an unlit source makes it false again.
+- Result: npm test: 17 files, 80 tests passed. npx tsc --noEmit passed. Parent section 3 stays open because 3.15 onward are not done.

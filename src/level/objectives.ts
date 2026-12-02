@@ -1,0 +1,34 @@
+// Objective checker (design Component 6). Pure: reads a Level and an Evaluation_Result only.
+import type { Evaluation_Result } from '../evaluator/types';
+import type { LevelSchema, Objective } from './schema';
+
+export type ObjectiveStatus = { objective: Objective; met: boolean };
+
+export type ObjectiveReport = { statuses: ObjectiveStatus[]; allMet: boolean };
+
+export function checkObjectives(level: LevelSchema, result: Evaluation_Result): ObjectiveReport {
+  const roomCell = (roomId: string): string | undefined => level.rooms.find((r) => r.id === roomId)?.cell;
+  const isLit = (roomId: string): boolean => {
+    const cell = roomCell(roomId);
+    return cell !== undefined && (result.values.get(cell) ?? 0) > 0;
+  };
+
+  const statuses = level.objectives.map((objective): ObjectiveStatus => {
+    if (objective.kind === 'roomLit') {
+      return { objective, met: isLit(objective.roomId) };
+    }
+    // guestReachesRoom: the source is lit, the target depends directly on the source,
+    // and the target value is above 0. A plain number in the target does not count.
+    const sourceCell = roomCell(objective.sourceRoomId);
+    const targetCell = roomCell(objective.targetRoomId);
+    const met =
+      sourceCell !== undefined &&
+      targetCell !== undefined &&
+      isLit(objective.sourceRoomId) &&
+      (result.dependencies.get(targetCell) ?? []).includes(sourceCell) &&
+      (result.values.get(targetCell) ?? 0) > 0;
+    return { objective, met };
+  });
+
+  return { statuses, allMet: statuses.every((s) => s.met) };
+}

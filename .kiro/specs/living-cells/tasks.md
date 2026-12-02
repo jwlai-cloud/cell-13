@@ -159,7 +159,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 11.5, 11.7, 12.1, 13.1, 13.10, 14.1, 14.3, 14.7_
 
-  - [~] 3.14 Objective checker
+  - [x] 3.14 Objective checker
     - Implement `checkObjectives` in `src/level/objectives.ts` (`roomLit`; `guestReachesRoom` only while the source is lit, `dependencies.get(target)` contains the source address, and the target value is greater than 0).
     - Write `tests/unit/level/objectives.test.ts`: plain number equal to source value does not meet it; reference with lit source does; source unlit makes it false again.
     - Commit.
