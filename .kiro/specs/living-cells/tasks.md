@@ -201,7 +201,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - **Validates: Requirements 15.8**
     - Commit.
 
-  - [~] 3.21 Static tests
+  - [x] 3.21 Static tests
     - `tests/static/no-dynamic-code.test.ts`: fail if any file under `src/evaluator/` contains a call `eval(`, `Function(` or `import(`. Match calls only (the name followed by an opening parenthesis), so words such as "evaluate" or "evaluator" do not fail the test.
     - `tests/static/import-boundary.test.ts`: ignore `import type`; fail on value imports of `three`, `src/ui/` or `src/audio/` inside `src/evaluator/` and `src/level/`; fail on value imports from `src/evaluator/` or `src/level/` inside `src/ui/hotel/` and `src/ui/ledger/`; fail if `src/evaluator/` or `src/level/` reference `window.`, `document.` or `localStorage`. Temporarily introduce a violation to prove each assertion can fail, then remove it.
     - Commit.
