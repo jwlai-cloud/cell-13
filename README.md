@@ -4,7 +4,7 @@ A haunted hotel is run by its ledger: every formula you write builds the hotel, 
 
 Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein category). The left side of the screen is a paper ledger. The right side is a small 3D hotel. What you write in the ledger decides which rooms light up, which corridors exist, and where the guests go.
 
-**Play online:** _Pages URL to be added once the GitHub Pages deployment is live._
+**Play online:** https://jwlai-cloud.github.io/cell-13/
 
 ## Run it locally
 

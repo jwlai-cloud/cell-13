@@ -46,3 +46,14 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Licence: GitHub's API reports `license.spdx_id` as `MIT` right after the push, so the About section shows the MIT licence.
 - Not pushed: untracked `.kiro/settings/permissions.yaml`, `.kiro/specs/`, `docs/reference/` and `handovers/`. They were outside this task's scope and were left uncommitted.
 - Surprise: the `execute_bash` hang recurred for `git log`, `git ls-files` and `gh repo view`, and once even for `date`. The same workaround (background process, output to a file) worked each time.
+
+### Task 2.3: GitHub Pages workflow and live URL
+
+- Added `.github/workflows/deploy.yml` (commit `a9554c0`). It runs on push to `main` and on `workflow_dispatch`, with `contents: read`, `pages: write` and `id-token: write`. The `build` job runs `npm ci`, then `npm test`, then `npm run build` (`tsc --noEmit && vite build`, base `/cell-13/`), then `actions/configure-pages@v5` and `actions/upload-pages-artifact@v3` with path `dist`. The `deploy` job needs `build` and runs `actions/deploy-pages@v4`. A failing `npm test` stops the `build` job, so `deploy` never runs.
+- Decision: Node 22 on the runner, matching the local `v22.22.3`.
+- Before pushing, `npm test` (2 tests) and `npm run build` passed locally.
+- Pages was enabled from the CLI with `gh api -X POST repos/jwlai-cloud/cell-13/pages -f build_type=workflow`. It returned `build_type: workflow` and `html_url: https://jwlai-cloud.github.io/cell-13/`. No manual step in the GitHub UI was needed.
+- Workflow run `46795347313` on `a9554c0`: `build` success, `deploy` success.
+- Check: `curl` of https://jwlai-cloud.github.io/cell-13/ returned HTTP 200 with the built `index.html`, and its script `/cell-13/assets/index-DJKJnuYi.js` returned HTTP 200, so the base path is right. The page is still the scaffold; the Game itself comes in later tasks.
+- README's "Play online" placeholder now holds the live URL.
+- Surprise: the `execute_bash` hang recurred for most commands. Also, an inline chain of `curl`, `grep` and `gh` commands inside a backgrounded subshell was mangled by the shell (arguments ran as hostnames). Putting the commands in a small script file and running it with `bash` worked.
