@@ -445,3 +445,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: `celebration.test.ts` (at most 200 live particles, over within 4 s, bats shown, pulse at most 2 s and under the peak, one callback after the pulse, reduced motion path, wiring in `Hotel.ts` and `main.ts`).
 - Visual check: skipped. I did not run the chrome-devtools check for this task, so the look of the confetti and pulse is not confirmed by eye.
 - Result: `npm test` 67 files, 564 tests passed; `npx tsc --noEmit` and `npm run build` passed. Section 3 is now complete.
+
+### Charm task 19: Waltz score (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. New pure `src/audio/score.ts`: A natural minor, 3/4, 72 BPM, 12 bars. It exports `melodyNotes()` (fixed music-box melody, only A minor notes, longest note 1.67 s), `layerNotesForBar(bar, litValues)` (one note per lit Room, at most 8, alternating bass an octave down and bell, beat i mod 3, pitched by `valueToFrequency`), `maxVoices()`, and the constants `NOTE_PEAK`, `MUSIC_BUS_GAIN`, `MAX_LAYERS`, `MAX_NOTE_SECONDS`.
+- Caught: the design says `maxVoices()` is 6, but 0.35 * 6 * 0.05 = 0.105, which breaks the 0.1 cap. I capped the melody at 2 voices (so `maxVoices()` is 2 + 3 = 5, giving 0.0875) and the layers peak at 0.04. Positions are absolute beats within the 36-beat loop.
+- Tests: `tests/unit/audio/score.test.ts`, Property 22 in `tests/property/music-layers-follow-lit-rooms.property.test.ts`, and the import-boundary test now checks `score.ts` has no `AudioContext`, `window.` or `document.`.
+- Visual check: skipped, because this task changes no visible output.
+- Result: `npm test` 69 files, 577 tests passed; `npx tsc --noEmit` and `npm run build` passed.

@@ -70,6 +70,15 @@ export function renderLayerViolations(file: string, source: string): string[] {
   return out;
 }
 
+export function scoreViolations(file: string, source: string): string[] {
+  const code = stripComments(source);
+  const out: string[] = [];
+  for (const re of [/\bAudioContext\b/, /\bwindow\./, /\bdocument\./]) {
+    if (re.test(code)) out.push(`${file}: references ${re.source.replace(/\\b|\\/g, '')}`);
+  }
+  return out;
+}
+
 function scan(dirs: string[], check: (file: string, source: string) => string[]): string[] {
   const out: string[] = [];
   for (const [file, source] of Object.entries(SOURCES)) {
@@ -87,7 +96,20 @@ describe('import boundary', () => {
     expect(scan(['ui/hotel', 'ui/ledger'], renderLayerViolations)).toEqual([]);
   });
 
+  it('src/audio/score.ts has no AudioContext, window. or document.', () => {
+    const source = SOURCES[`${SRC}/audio/score.ts`];
+    expect(source).toBeDefined();
+    expect(scoreViolations(`${SRC}/audio/score.ts`, source!)).toEqual([]);
+  });
+
   describe('the checks can fail', () => {
+    it('flags AudioContext, window. and document. in the score', () => {
+      expect(scoreViolations('s', `const c = new AudioContext();`)).toHaveLength(1);
+      expect(scoreViolations('s', `window.setTimeout(f);`)).toHaveLength(1);
+      expect(scoreViolations('s', `document.title = 'x';`)).toHaveLength(1);
+      expect(scoreViolations('s', `// AudioContext in a comment\nconst a = 1;`)).toEqual([]);
+    });
+
     const evalFile = `${SRC}/evaluator/x.ts`;
     const hotelFile = `${SRC}/ui/hotel/x.ts`;
 

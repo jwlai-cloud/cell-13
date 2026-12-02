@@ -172,7 +172,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 4: Music and sound
 
-- [ ] 19. Waltz score
+- [x] 19. Waltz score
   - Create `src/audio/score.ts` (pure): A natural minor, 3/4, 72 BPM, 12 bars; `melodyNotes()`, `layerNotesForBar(bar, litValues)` (bass and bell layers alternating, on rotating beats, pitched by `valueToFrequency`), `maxVoices()`; constants `NOTE_PEAK`, `MUSIC_BUS_GAIN`, `MAX_LAYERS`, `MAX_NOTE_SECONDS`.
   - Tests: `tests/unit/audio/score.test.ts` (12 bars, minor key notes, no note over 2 s, `MUSIC_BUS_GAIN * maxVoices() * NOTE_PEAK <= 0.1`), Property 22 (layers follow lit rooms), extend the import-boundary static test so `score.ts` has no `AudioContext`, `window.` or `document.`.
   - Commit.
