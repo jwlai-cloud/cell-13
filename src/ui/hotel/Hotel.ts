@@ -11,7 +11,7 @@ import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
 import { VignetteShader } from './vignette';
-import { createRoomPart, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
+import { createRoomPart, slotIndex, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
 import { allSlots, slotWorldCenter, SLOT_INNER_HEIGHT } from './slots';
 import { createAxesPart, type AxesPart } from './parts/axes';
 import { createFacadePart, type FacadePart } from './parts/facade';
@@ -310,7 +310,7 @@ export function createHotel(
       for (const slot of allSlots(level.grid)) {
         const room = byCell.get(slot.cell);
         const pos = slotWorldCenter(slot);
-        const variant = variantForSlot(slot.col, slot.floor);
+        const variant = variantForSlot(slotIndex(slot.col, slot.floor));
         if (room) {
           roomPositions.set(room.id, pos);
           const part = createRoomPart(building, room.id, pos, { cellName: room.cell, variant });

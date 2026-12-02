@@ -110,7 +110,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 22.1_
 
-- [ ] 11. Room wallpaper, props and lit look
+- [x] 11. Room wallpaper, props and lit look
   - Create `src/ui/hotel/parts/props.ts`: `createProp(kind)` for bed, armchair, lamp, piano, bathtub, bookshelf and table with candles, built from primitives with `toonMaterial` and `createOutline`.
   - Rework `parts/room.ts`: a rounded-box shell, Wallpaper and two or three Props from fixed tables chosen by `variantForSlot(slotIndex)` (deterministic), dusky unlit look, lamp glow and brightened Wallpaper when lit (emissive only, no per-room point lights). Retune `glowIntensity` so it stays monotonic and `glow(999) >= 1.5 * glow(1)`.
   - Tests: `tests/unit/ui/hotel/parts/room.test.ts` (variant determinism, 2 to 3 props, monotonic glow and the 1.5 ratio, unlit colour above the luminance floor), a props test for all seven kinds.

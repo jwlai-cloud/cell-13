@@ -3,14 +3,17 @@ import * as THREE from 'three';
 import {
   createRoomPart,
   flickerFactor,
-  lightIntensityForValue,
+  glowIntensity,
   roomWorldPosition,
   variantForSlot,
+  duskColor,
+  PROP_SETS,
+  WALLPAPERS,
   ROOM_DEPTH,
-  ROOM_VARIANTS,
   ROOM_SPACING_X,
   ROOM_SPACING_Y,
 } from '../../../../../src/ui/hotel/parts/room';
+import { PALETTE, relativeLuminance } from '../../../../../src/ui/hotel/palette';
 import { createFakeDocument, type Painted } from '../fakeCanvas';
 
 // Fake browser API only: a canvas whose 2D context records the text it paints.
@@ -28,20 +31,30 @@ function lights(scene: THREE.Scene): THREE.PointLight[] {
   return out;
 }
 
-describe('lightIntensityForValue', () => {
+function toonMaterials(scene: THREE.Scene): THREE.MeshToonMaterial[] {
+  // Only materials with a non-black emissive colour take part (the others keep the default intensity 1).
+  const set = new Set<THREE.MeshToonMaterial>();
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.material instanceof THREE.MeshToonMaterial && m.material.emissive.getHex() !== 0) set.add(m.material);
+  });
+  return [...set];
+}
+
+describe('glowIntensity', () => {
   it('is 0 for value 0 and for negative values', () => {
-    expect(lightIntensityForValue(0)).toBe(0);
-    expect(lightIntensityForValue(-5)).toBe(0);
+    expect(glowIntensity(0)).toBe(0);
+    expect(glowIntensity(-5)).toBe(0);
   });
 
-  it('is at least 3 times larger at 999 than at 1', () => {
-    expect(lightIntensityForValue(999)).toBeGreaterThanOrEqual(3 * lightIntensityForValue(1));
+  it('is at least 1.5 times larger at 999 than at 1', () => {
+    expect(glowIntensity(999)).toBeGreaterThanOrEqual(1.5 * glowIntensity(1));
   });
 
   it('never decreases from 1 to 999', () => {
-    let prev = lightIntensityForValue(1);
+    let prev = glowIntensity(1);
     for (let v = 2; v <= 999; v++) {
-      const cur = lightIntensityForValue(v);
+      const cur = glowIntensity(v);
       expect(cur).toBeGreaterThanOrEqual(prev);
       prev = cur;
     }
@@ -91,15 +104,21 @@ describe('createRoomPart', () => {
     part.dispose();
   });
 
-  it('uses no TextGeometry, only box, cylinder, plane and sphere geometry', () => {
-    for (let variant = 0; variant < ROOM_VARIANTS; variant++) {
+  it('uses no TextGeometry, only primitive shapes', () => {
+    const allowed = new Set([
+      'BoxGeometry',
+      'RoundedBoxGeometry',
+      'CylinderGeometry',
+      'PlaneGeometry',
+      'SphereGeometry',
+      'ConeGeometry',
+    ]);
+    for (let index = 0; index < PROP_SETS.length; index++) {
       const scene = new THREE.Scene();
-      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant });
-      const types = new Set<string>();
+      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(index) });
       scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) types.add(o.geometry.type);
+        if (o instanceof THREE.Mesh) expect(allowed.has(o.geometry.type), o.geometry.type).toBe(true);
       });
-      expect([...types].sort()).toEqual(['BoxGeometry', 'CylinderGeometry', 'PlaneGeometry', 'SphereGeometry']);
     }
   });
 
@@ -139,9 +158,9 @@ describe('createRoomPart', () => {
 
   it('shows different props in different variants', () => {
     const counts = new Set<number>();
-    for (let variant = 0; variant < ROOM_VARIANTS; variant++) {
+    for (let index = 0; index < PROP_SETS.length; index++) {
       const scene = new THREE.Scene();
-      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant });
+      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(index) });
       let n = 0;
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) n++;
@@ -149,25 +168,28 @@ describe('createRoomPart', () => {
       counts.add(n);
     }
     expect(counts.size).toBeGreaterThan(1);
-    expect(variantForSlot(1, 1)).toBe(variantForSlot(1, 1));
   });
 
-  it('keeps the wallpaper dim while unlit and brighter while lit', () => {
+  it('shows the Wallpaper dusky but visible while unlit and brighter while lit', () => {
     const scene = new THREE.Scene();
-    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
-    const mats: THREE.MeshStandardMaterial[] = [];
-    scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && m.material instanceof THREE.MeshStandardMaterial && m.material.emissiveMap) mats.push(m.material);
-    });
-    expect(mats.length).toBeGreaterThan(0);
-    const dark = mats.map((m) => m.color.getHex());
-    expect(mats.every((m) => m.emissiveIntensity === 0)).toBe(true);
+    const variant = variantForSlot(0);
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant });
+    const walls = toonMaterials(scene).filter((m) => m.emissive.getHex() === variant.wallpaper);
+    expect(walls.length).toBeGreaterThan(0);
+    expect(walls[0]!.color.getHex()).toBe(duskColor(variant.wallpaper).getHex());
+    expect(walls.every((m) => m.emissiveIntensity === 0)).toBe(true);
     part.update({ roomId: 'r', lit: true, value: 50 });
-    expect(mats.every((m) => m.emissiveIntensity > 0)).toBe(true);
-    expect(mats.map((m) => m.color.getHex())).not.toEqual(dark);
+    expect(walls.every((m) => m.emissiveIntensity > 0)).toBe(true);
+    expect(walls[0]!.color.getHex()).toBe(variant.wallpaper);
     part.update(unlit);
-    expect(mats.every((m) => m.emissiveIntensity === 0)).toBe(true);
+    expect(walls.every((m) => m.emissiveIntensity === 0)).toBe(true);
+    expect(walls[0]!.color.getHex()).toBe(duskColor(variant.wallpaper).getHex());
+  });
+
+  it('keeps every unlit colour above the luminance floor (Charm 10.5)', () => {
+    for (const color of [...WALLPAPERS, PALETTE.trimGold]) {
+      expect(relativeLuminance(duskColor(color).getHex())).toBeGreaterThanOrEqual(0.03);
+    }
   });
 
   it('fades a warm glow in with the light and out when dark', () => {
@@ -189,51 +211,78 @@ describe('createRoomPart', () => {
     expect(glows.every((g) => g.opacity === 0)).toBe(true);
   });
 
-  it('is dark while unlit and lit with a monotonic light when lit', () => {
+  it('glows the lamp and candles only while lit, and more at 999 than at 1 (Charm 10.4, 10.6)', () => {
     const scene = new THREE.Scene();
-    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
-    const [light] = lights(scene);
-    expect(light!.intensity).toBe(0);
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(0) });
+    const glowing = (): THREE.MeshToonMaterial[] =>
+      toonMaterials(scene).filter((m) => m.emissive.getHex() === PALETTE.litOrange || m.emissive.getHex() === PALETTE.litPink);
+    expect(glowing().length).toBeGreaterThan(0);
+    expect(glowing().every((m) => m.emissiveIntensity === 0)).toBe(true);
     part.update({ roomId: 'r', lit: true, value: 1 });
-    const one = light!.intensity;
-    expect(one).toBeGreaterThan(0);
+    const low = Math.max(...glowing().map((m) => m.emissiveIntensity));
+    expect(low).toBeGreaterThan(0);
     part.update({ roomId: 'r', lit: true, value: 999 });
-    expect(light!.intensity).toBeGreaterThanOrEqual(3 * one);
+    expect(Math.max(...glowing().map((m) => m.emissiveIntensity))).toBeGreaterThan(low);
     part.update(unlit);
-    expect(light!.intensity).toBe(0);
+    expect(glowing().every((m) => m.emissiveIntensity === 0)).toBe(true);
   });
 
-  it('casts no shadow from its light', () => {
+  it('uses no per-room point lights and casts no shadow', () => {
     const scene = new THREE.Scene();
     createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
-    expect(lights(scene).every((l) => !l.castShadow)).toBe(true);
+    expect(lights(scene)).toHaveLength(0);
+    scene.traverse((o) => expect(o.castShadow).toBe(false));
   });
 
   it('flickers while lit and holds steady under reduced motion', () => {
     const scene = new THREE.Scene();
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
-    const [light] = lights(scene);
     part.update({ roomId: 'r', lit: true, value: 50 });
-    const base = light!.intensity;
+    const total = (): number => toonMaterials(scene).reduce((sum, m) => sum + m.emissiveIntensity, 0);
+    const base = total();
     const seen = new Set<number>();
     for (let t = 0; t < 2; t += 0.1) {
       part.tick(t);
-      seen.add(light!.intensity);
+      seen.add(total());
     }
     expect(seen.size).toBeGreaterThan(1);
     part.setReducedMotion(true);
-    expect(light!.intensity).toBe(base);
+    expect(total()).toBeCloseTo(base, 9);
     part.tick(1.234);
-    expect(light!.intensity).toBe(base);
+    expect(total()).toBeCloseTo(base, 9);
   });
 
   it('does not flicker an unlit room', () => {
     const scene = new THREE.Scene();
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
-    const [light] = lights(scene);
     part.update(unlit);
     part.tick(5);
-    expect(light!.intensity).toBe(0);
+    expect(toonMaterials(scene).every((m) => m.emissiveIntensity === 0)).toBe(true);
+  });
+
+  it('gives each slot a Wallpaper from the Palette and 2 or 3 Props, deterministically (Charm 10.1, 10.2, 10.8)', () => {
+    for (let index = 0; index < 36; index++) {
+      const v = variantForSlot(index);
+      expect(WALLPAPERS).toContain(v.wallpaper);
+      expect(v.props.length).toBeGreaterThanOrEqual(2);
+      expect(v.props.length).toBeLessThanOrEqual(3);
+      expect(variantForSlot(index)).toEqual(v);
+    }
+    expect(new Set(Array.from({ length: 36 }, (_, i) => variantForSlot(i).wallpaper)).size).toBeGreaterThan(1);
+    expect(new Set(Array.from({ length: 36 }, (_, i) => variantForSlot(i).props.join())).size).toBeGreaterThan(1);
+  });
+
+  it('puts one prop group per Prop in the room', () => {
+    for (let index = 0; index < PROP_SETS.length; index++) {
+      const scene = new THREE.Scene();
+      const v = variantForSlot(index);
+      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: v });
+      const groups: string[] = [];
+      scene.traverse((o) => {
+        if (o.name.startsWith('prop:')) groups.push(o.name);
+      });
+      expect(groups).toEqual(v.props.map((k) => `prop:${k}`));
+    }
   });
 
   it('removes everything from the scene on dispose', () => {
