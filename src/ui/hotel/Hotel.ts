@@ -13,6 +13,7 @@ import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from '
 import { VignetteGrainShader } from './vignetteGrain';
 import { createRoomPart, roomWorldPosition, type RoomPart } from './parts/room';
 import { createGuestPart, type GuestPart } from './parts/guest';
+import { createCorridorPart, type CorridorPart } from './parts/corridor';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -99,11 +100,15 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
   let roomParts = new Map<string, RoomPart>();
   let roomPositions = new Map<string, THREE.Vector3>();
   let guestParts = new Map<string, GuestPart>();
+  // One Corridor part per SceneState.corridors[] entry, keyed "from->to".
+  let corridorParts = new Map<string, CorridorPart>();
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
     for (const p of guestParts.values()) p.dispose();
+    for (const p of corridorParts.values()) p.dispose();
     roomParts = new Map();
     guestParts = new Map();
+    corridorParts = new Map();
     roomPositions = new Map();
   };
 
@@ -120,6 +125,7 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
     }
     for (const p of roomParts.values()) p.tick(now);
     for (const p of guestParts.values()) p.tick(now);
+    for (const p of corridorParts.values()) p.tick(now);
     // Static noise frame under reduced motion: `time` stays fixed.
     if (!reducedMotion) {
       grain.uniforms['time']!.value = ((grain.uniforms['time']!.value as number) + dt) % 1000;
@@ -159,6 +165,24 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
       for (const r of state.rooms) {
         lit.set(r.roomId, r.lit && r.value > 0);
         roomParts.get(r.roomId)?.update(r);
+      }
+      // Diff corridors[] against the tracked parts: create on appear, dispose on disappear.
+      const wanted = new Set<string>();
+      for (const c of state.corridors) {
+        const key = `${c.fromRoomId}->${c.toRoomId}`;
+        wanted.add(key);
+        if (corridorParts.has(key)) continue;
+        const from = roomPositions.get(c.fromRoomId);
+        const to = roomPositions.get(c.toRoomId);
+        if (!from || !to) continue;
+        const part = createCorridorPart(scene, from, to);
+        part.grow(reducedMotion);
+        corridorParts.set(key, part);
+      }
+      for (const [key, part] of corridorParts) {
+        if (wanted.has(key)) continue;
+        part.dispose();
+        corridorParts.delete(key);
       }
       for (const g of state.guests) {
         const part = guestParts.get(g.guestId);

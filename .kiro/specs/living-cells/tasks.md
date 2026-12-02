@@ -283,7 +283,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 11.2, 11.3, 12.1, 12.2, 12.3, 12.4, 12.5, 12.8, 12.9, 18.2, 18.3_
 
-  - [~] 7.7 Corridor part and Level 2 "The Corridor"
+  - [x] 7.7 Corridor part and Level 2 "The Corridor"
     - Implement `src/ui/hotel/parts/corridor.ts`: grows over 0.6 s with a small overshoot and a dust puff; Hotel root creates a Corridor when a `corridors[]` entry appears and disposes it when it disappears. Level 2 starts with a lit Source_Room, an unlit Target_Room and no Corridor. Committing a plain number does not complete the Level.
     - Commit.
     - _Requirements: 13.1, 13.2, 13.4, 13.8, 13.9_
