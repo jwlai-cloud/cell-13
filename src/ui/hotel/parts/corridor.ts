@@ -32,7 +32,7 @@ const CORRIDOR_DEPTH = 1.0;
 const WALL_OVERLAP = 0.06;
 
 export function createCorridorPart(
-  scene: THREE.Scene,
+  scene: THREE.Object3D,
   fromPos: THREE.Vector3,
   toPos: THREE.Vector3,
 ): CorridorPart {

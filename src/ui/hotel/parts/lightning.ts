@@ -44,7 +44,7 @@ export function flashEnvelope(ms: number): number {
 
 const FLASH_COLOUR = 0xb9d2ff;
 
-export function createLightningPart(scene: THREE.Scene, rand: () => number = Math.random): LightningPart {
+export function createLightningPart(scene: THREE.Object3D, rand: () => number = Math.random): LightningPart {
   const group = new THREE.Group();
   group.name = 'lightning';
 

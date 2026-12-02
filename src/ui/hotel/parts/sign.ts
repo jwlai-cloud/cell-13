@@ -45,7 +45,7 @@ function drawSign(canvas: HTMLCanvasElement): void {
 }
 
 /** Place the sign centred at `position` (the middle of the roof line). */
-export function createSignPart(scene: THREE.Scene, position: THREE.Vector3): SignPart {
+export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): SignPart {
   const group = new THREE.Group();
   group.name = 'sign';
   group.position.copy(position);

@@ -12,6 +12,7 @@ import {
   eyeOpenness,
   roomWorldPosition,
 } from '../../../../../src/ui/hotel/parts/room';
+import { createFakeDocument } from '../fakeCanvas';
 
 const POS = new THREE.Vector3(3, 1.1, 0);
 
@@ -74,6 +75,33 @@ describe('createGuestPart', () => {
     expect(cyanLights).toBe(1);
   });
 
+  it('is a sheet ghost: rounded head, wavy hem, two dark eyes, a mouth and a cyan rim glow', () => {
+    const scene = new THREE.Scene();
+    createGuestPart(scene, 'g');
+    const sheet = scene.getObjectByName('guest-sheet') as THREE.Mesh;
+    const pos = sheet.geometry.attributes.position!;
+    // The hem is wavy: the lowest ring has more than one distinct height.
+    const ys = new Set<string>();
+    let minY = Infinity;
+    for (let i = 0; i < pos.count; i++) minY = Math.min(minY, pos.getY(i));
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) < minY + 0.12) ys.add(pos.getY(i).toFixed(3));
+    expect(ys.size).toBeGreaterThan(2);
+    const types = new Set<string>();
+    let mouths = 0;
+    let rims = 0;
+    scene.traverse((o) => {
+      if (o.name === 'guest-mouth') mouths++;
+      if (o instanceof THREE.Mesh) {
+        types.add(o.geometry.type);
+        const m = o.material as THREE.MeshBasicMaterial;
+        if (m.side === THREE.BackSide && m.blending === THREE.AdditiveBlending) rims++;
+      }
+    });
+    expect(types.has('SphereGeometry')).toBe(true);
+    expect(mouths).toBe(1);
+    expect(rims).toBeGreaterThanOrEqual(2);
+  });
+
   it('adds no text or brand mark: only plain primitive geometry', () => {
     const scene = new THREE.Scene();
     const part = createGuestPart(scene, 'g');
@@ -122,18 +150,7 @@ describe('bobOffset', () => {
 
 describe('Room Eyes', () => {
   beforeEach(() => {
-    const ctx = {
-      font: '',
-      fillStyle: '',
-      textAlign: '',
-      textBaseline: '',
-      clearRect: () => undefined,
-      fillText: () => undefined,
-    };
-    vi.stubGlobal('document', {
-      createElement: () => ({ width: 0, height: 0, getContext: () => ctx }),
-      fonts: { load: () => Promise.resolve([]) },
-    });
+    vi.stubGlobal('document', createFakeDocument());
   });
   afterEach(() => {
     vi.unstubAllGlobals();

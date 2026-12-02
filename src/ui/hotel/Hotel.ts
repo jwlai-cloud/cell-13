@@ -11,7 +11,9 @@ import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
 import { VignetteGrainShader } from './vignetteGrain';
-import { createRoomPart, roomWorldPosition, ROOM_DEPTH, ROOM_HEIGHT, type RoomPart } from './parts/room';
+import { createRoomPart, roomWorldPosition, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
+import { createFacadePart, type FacadePart } from './parts/facade';
+import { createBackdropPart } from './parts/backdrop';
 import { createSignPart, type SignPart } from './parts/sign';
 import { createGuestPart, type GuestPart } from './parts/guest';
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
@@ -48,6 +50,51 @@ export function cameraPositionFor(
   );
 }
 
+/** Share of the panel height the whole building should fill, and the widest share it may take. */
+export const FILL_HEIGHT = 0.7;
+export const FILL_WIDTH_MAX = 0.9;
+
+/**
+ * Camera distance that frames `box` so it fills `FILL_HEIGHT` of the view height (or less if that would
+ * exceed `FILL_WIDTH_MAX` of the width). The camera keeps its fixed elevation; only the distance varies.
+ */
+export function fitCameraDistance(box: THREE.Box3, aspect: number): number {
+  const target = box.getCenter(new THREE.Vector3());
+  const cam = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, aspect, 0.1, 400);
+  const corners: THREE.Vector3[] = [];
+  for (const x of [box.min.x, box.max.x])
+    for (const y of [box.min.y, box.max.y])
+      for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
+  const extents = (d: number): { w: number; h: number } => {
+    cam.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
+    cam.lookAt(target);
+    cam.updateMatrixWorld(true);
+    cam.updateProjectionMatrix();
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const c of corners) {
+      const p = c.clone().project(cam);
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+    return { w: (maxX - minX) / 2, h: (maxY - minY) / 2 };
+  };
+  // Extents shrink as the camera moves away, so bisect for the nearest distance that fits both limits.
+  let lo = 4;
+  let hi = 120;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    const e = extents(mid);
+    if (e.h > FILL_HEIGHT || e.w > FILL_WIDTH_MAX) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
 export type HotelOptions = {
   /** Fire the Lightning flash on the first frame instead of waiting 20 to 40 s (debug query `flash=1`). */
   forceFlash?: boolean;
@@ -55,6 +102,9 @@ export type HotelOptions = {
 
 /** Window centre relative to its Room centre (matches the window drawn by the Room part). */
 const WINDOW_OFFSET = new THREE.Vector3(0, 0.2, -ROOM_DEPTH / 2 + 0.11);
+
+/** The whole building leans a few degrees so it looks crooked (radians, about 2.5 degrees). */
+export const BUILDING_TILT = 0.045;
 
 export function createHotel(
   container: HTMLElement,
@@ -85,15 +135,25 @@ export function createHotel(
   moon.position.set(-6, 14, 10);
   moon.castShadow = true;
   moon.shadow.mapSize.set(1024, 1024);
+  const sc = moon.shadow.camera;
+  sc.left = -12;
+  sc.right = 12;
+  sc.top = 12;
+  sc.bottom = -8;
+  sc.updateProjectionMatrix();
   scene.add(moon);
 
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(60, 40),
-    new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 1 }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  const backdrop = createBackdropPart(scene);
+
+  // The building: everything that belongs to the Hotel hangs off `building`, which leans a few degrees
+  // about its own centre. `pivot` sits at the building centre; `building` is offset back by the same amount.
+  const pivot = new THREE.Group();
+  pivot.name = 'pivot';
+  pivot.rotation.z = BUILDING_TILT;
+  scene.add(pivot);
+  const building = new THREE.Group();
+  building.name = 'building';
+  pivot.add(building);
 
   const composer = new EffectComposer(renderer);
   composer.setSize(width, height);
@@ -126,22 +186,40 @@ export function createHotel(
   // The roof Sign: one per loaded Level, flickering from load.
   let signPart: SignPart | null = null;
   // Lightning flashes the whole Hotel at random 20 to 40 s intervals. One per Hotel, never under reduced motion.
-  const lightning: LightningPart = createLightningPart(scene);
+  const lightning: LightningPart = createLightningPart(building);
   if (options.forceFlash) lightning.forceFlash();
+  let facade: FacadePart | null = null;
   const unlitWindows = new Map<string, THREE.Vector3>();
-  const refreshWindows = (): void => lightning.setUnlitWindows([...unlitWindows.values()]);
+  // Unlit windows: the dark Rooms' own windows and the closed windows of empty slots.
+  const refreshWindows = (): void =>
+    lightning.setUnlitWindows([...unlitWindows.values(), ...(facade?.windowSpots ?? [])]);
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
     for (const p of guestParts.values()) p.dispose();
     for (const p of corridorParts.values()) p.dispose();
     signPart?.dispose();
     signPart = null;
+    facade?.dispose();
+    facade = null;
     roomParts = new Map();
     guestParts = new Map();
     corridorParts = new Map();
     roomPositions = new Map();
     unlitWindows.clear();
     refreshWindows();
+  };
+
+  // Frame the whole building with a small margin: about 70% of the panel height, fixed elevation.
+  let buildingCentreX = 0;
+  const fitCamera = (): void => {
+    if (!facade) return;
+    // The pivot and the building offset cancel, so building coordinates equal world coordinates
+    // (apart from the small tilt).
+    const box = facade.bounds;
+    box.getCenter(target);
+    const d = fitCameraDistance(box, camera.aspect);
+    camera.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
+    camera.lookAt(target);
   };
 
   const loop = (): void => {
@@ -166,6 +244,9 @@ export function createHotel(
     for (const p of guestParts.values()) p.tick(now);
     for (const p of corridorParts.values()) p.tick(now);
     signPart?.tick(now, eggScale);
+    facade?.tick(now, eggScale);
+    backdrop.tick(now);
+    backdrop.setFlash(lightning.intensity);
     lightning.tick(dt * 1000, reducedMotion);
     // Static noise frame under reduced motion: `time` stays fixed.
     if (!reducedMotion) {
@@ -180,27 +261,36 @@ export function createHotel(
     camera,
     loadLevel(level: LevelSchema): void {
       disposeParts();
+      // The building spans at least a 2 by 2 grid and every Room slot, so empty slots read as closed windows.
+      let columns = 2;
+      let floors = 2;
+      const occupied = new Set<string>();
+      for (const room of level.rooms) {
+        columns = Math.max(columns, room.position.col + 1);
+        floors = Math.max(floors, room.position.floor + 1);
+        occupied.add(`${room.position.col},${room.position.floor}`);
+      }
+      facade = createFacadePart(building, { columns, floors, occupied });
+      facade.setReducedMotion(reducedMotion);
       for (const room of level.rooms) {
         const pos = roomWorldPosition(room.position.col, room.position.floor);
         roomPositions.set(room.id, pos);
-        const part = createRoomPart(scene, room.id, pos, { cellName: room.cell });
+        const part = createRoomPart(building, room.id, pos, {
+          cellName: room.cell,
+          variant: variantForSlot(room.position.col, room.position.floor),
+        });
         part.setReducedMotion(reducedMotion);
         roomParts.set(room.id, part);
       }
-      // Frame the Rooms: aim the fixed camera at the centre of the Level's Room bounds.
-      if (roomPositions.size > 0) {
-        const box = new THREE.Box3();
-        for (const p of roomPositions.values()) box.expandByPoint(p);
-        box.getCenter(target);
-        camera.position.copy(cameraPositionFor(target));
-        camera.lookAt(target);
-        // Roof Sign: centred over the Rooms, just above the top floor.
-        const signPos = new THREE.Vector3(target.x, box.max.y + ROOM_HEIGHT / 2 + 0.7, 0);
-        signPart = createSignPart(scene, signPos);
-        signPart.setReducedMotion(reducedMotion);
-      }
+      buildingCentreX = (facade.bounds.min.x + facade.bounds.max.x) / 2;
+      pivot.position.set(buildingCentreX, 0, 0);
+      building.position.set(-buildingCentreX, 0, 0);
+      fitCamera();
+      signPart = createSignPart(building, facade.signPosition);
+      signPart.setReducedMotion(reducedMotion);
+      refreshWindows();
       for (const guest of level.guests) {
-        const part = createGuestPart(scene, guest.id);
+        const part = createGuestPart(building, guest.id);
         part.setReducedMotion(reducedMotion);
         guestParts.set(guest.id, part);
       }
@@ -228,7 +318,7 @@ export function createHotel(
         const from = roomPositions.get(c.fromRoomId);
         const to = roomPositions.get(c.toRoomId);
         if (!from || !to) continue;
-        const part = createCorridorPart(scene, from, to);
+        const part = createCorridorPart(building, from, to);
         part.grow(reducedMotion);
         corridorParts.set(key, part);
       }
@@ -250,6 +340,8 @@ export function createHotel(
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
       signPart?.setReducedMotion(on);
+      facade?.setReducedMotion(on);
+      backdrop.setReducedMotion(on);
     },
     warm(): void {
       // Reduced motion skips the level-warm transition.
@@ -275,6 +367,7 @@ export function createHotel(
       composer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      fitCamera();
     },
     dispose(): void {
       running = false;
@@ -282,8 +375,7 @@ export function createHotel(
       disposeParts();
       lightning.dispose();
       composer.dispose();
-      ground.geometry.dispose();
-      (ground.material as THREE.Material).dispose();
+      backdrop.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

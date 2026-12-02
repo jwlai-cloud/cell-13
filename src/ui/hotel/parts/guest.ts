@@ -79,7 +79,7 @@ export function bobOffset(timeSec: number, phase: number): number {
   return BOB_AMPLITUDE * Math.sin(timeSec * BOB_SPEED + phase);
 }
 
-export function createGuestPart(scene: THREE.Scene, guestId: string): GuestPart {
+export function createGuestPart(scene: THREE.Object3D, guestId: string): GuestPart {
   const group = new THREE.Group();
   group.name = `guest:${guestId}`;
   group.visible = false;
@@ -121,17 +121,54 @@ export function createGuestPart(scene: THREE.Scene, guestId: string): GuestPart 
     return m;
   };
 
-  // Bobbing body: a sheet that flares toward the floor, topped by a round head.
+  // Bobbing body: a classic sheet ghost. A rounded head over a draped body whose hem is wavy.
   const body = new THREE.Group();
   body.name = 'body';
   group.add(body);
-  addMesh(new THREE.CylinderGeometry(0.22, 0.42, 0.85, 16), sheetMat, body, 0, 0.45, 0);
-  addMesh(new THREE.SphereGeometry(0.26, 16, 12), sheetMat, body, 0, 1.0, 0);
+  const sheetGeo = new THREE.CylinderGeometry(0.25, 0.45, 0.85, 28, 6, true);
+  {
+    // Wave the bottom ring so the hem scallops, and flare the folds a little.
+    const pos = sheetGeo.attributes.position!;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const a = Math.atan2(z, x);
+      const low = Math.max(0, (0.1 - y) / 0.5); // 0 near the top, 1 at the hem
+      pos.setY(i, y + Math.sin(a * 6) * 0.07 * low * low);
+      const r = 1 + Math.sin(a * 6) * 0.05 * low;
+      pos.setX(i, x * r);
+      pos.setZ(i, z * r);
+    }
+    sheetGeo.computeVertexNormals();
+  }
+  const sheet = addMesh(sheetGeo, sheetMat, body, 0, 0.45, 0);
+  sheet.name = 'guest-sheet';
+  addMesh(new THREE.SphereGeometry(0.26, 20, 16), sheetMat, body, 0, 1.0, 0); // rounded head
+  // Soft cyan rim glow: a slightly larger back-face shell, additive.
+  const rimMat = track(
+    new THREE.MeshBasicMaterial({
+      color: PALETTE.ghostCyan,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  const rimBody = addMesh(sheetGeo, rimMat, body, 0, 0.45, 0);
+  rimBody.scale.set(1.1, 1.02, 1.1);
+  const rimHead = addMesh(new THREE.SphereGeometry(0.26, 20, 16), rimMat, body, 0, 1.0, 0);
+  rimHead.scale.setScalar(1.12);
 
-  // Two eye dots on the front of the head.
-  const eyeGeo = new THREE.SphereGeometry(0.045, 8, 8);
+  // Two dark oval eyes and a small mouth on the front of the head.
+  const eyeGeo = new THREE.SphereGeometry(0.045, 10, 10);
   addMesh(eyeGeo, darkMat, body, -0.09, 1.04, 0.23).name = 'guest-eye';
   addMesh(eyeGeo, darkMat, body, 0.09, 1.04, 0.23).name = 'guest-eye';
+  for (const m of body.children) if (m.name === 'guest-eye') m.scale.set(1, 1.4, 0.6);
+  const mouth = addMesh(new THREE.SphereGeometry(0.04, 10, 8), darkMat, body, 0, 0.93, 0.235);
+  mouth.name = 'guest-mouth';
+  mouth.scale.set(1.2, 0.8, 0.5);
 
   // Soft cyan glow. No shadow: the moon is the only shadow-casting light.
   const glow = new THREE.PointLight(PALETTE.ghostCyan, 0.9, 3.5, 1.8);

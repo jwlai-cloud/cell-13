@@ -5,8 +5,8 @@ export const VignetteGrainShader = {
   uniforms: {
     tDiffuse: { value: null as unknown },
     time: { value: 0 },
-    vignetteStrength: { value: 0.65 },
-    grainStrength: { value: 0.06 },
+    vignetteStrength: { value: 0.85 },
+    grainStrength: { value: 0.035 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;

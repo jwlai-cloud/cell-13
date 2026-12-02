@@ -5,29 +5,19 @@ import {
   flickerFactor,
   lightIntensityForValue,
   roomWorldPosition,
+  variantForSlot,
+  ROOM_DEPTH,
+  ROOM_VARIANTS,
   ROOM_SPACING_X,
   ROOM_SPACING_Y,
 } from '../../../../../src/ui/hotel/parts/room';
+import { createFakeDocument, type Painted } from '../fakeCanvas';
 
 // Fake browser API only: a canvas whose 2D context records the text it paints.
-const painted: { text: string; font: string }[] = [];
+const painted: Painted[] = [];
 
 function installFakeDocument(): void {
-  const ctx = {
-    font: '',
-    fillStyle: '',
-    textAlign: '',
-    textBaseline: '',
-    clearRect: () => undefined,
-    fillText(text: string) {
-      painted.push({ text, font: this.font });
-    },
-  };
-  const canvas = { width: 0, height: 0, getContext: () => ctx };
-  vi.stubGlobal('document', {
-    createElement: () => canvas,
-    fonts: { load: () => Promise.resolve([]) },
-  });
+  vi.stubGlobal('document', createFakeDocument(painted));
 }
 
 function lights(scene: THREE.Scene): THREE.PointLight[] {
@@ -101,14 +91,85 @@ describe('createRoomPart', () => {
     part.dispose();
   });
 
-  it('uses no TextGeometry, only box, plane and sphere (eyes) geometry', () => {
+  it('uses no TextGeometry, only box, cylinder, plane and sphere geometry', () => {
+    for (let variant = 0; variant < ROOM_VARIANTS; variant++) {
+      const scene = new THREE.Scene();
+      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant });
+      const types = new Set<string>();
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) types.add(o.geometry.type);
+      });
+      expect([...types].sort()).toEqual(['BoxGeometry', 'CylinderGeometry', 'PlaneGeometry', 'SphereGeometry']);
+    }
+  });
+
+  it('puts the Cell name on a brass plate on the front edge, not on the floor', () => {
     const scene = new THREE.Scene();
-    createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
-    const types = new Set<string>();
-    scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) types.add(o.geometry.type);
+    createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'B2' });
+    const group = scene.getObjectByName('room:r')!;
+    // The only mesh with a basic textured material and a vertical plane is the plate label.
+    const labels: THREE.Mesh[] = [];
+    group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry.type === 'PlaneGeometry' && m.material instanceof THREE.MeshBasicMaterial && m.material.map && !m.material.transparent) labels.push(m);
     });
-    expect([...types].sort()).toEqual(['BoxGeometry', 'PlaneGeometry', 'SphereGeometry']);
+    expect(labels).toHaveLength(1);
+    const label = labels[0]!;
+    expect(label.rotation.x).toBe(0); // upright, facing the camera
+    expect(label.position.z).toBeGreaterThan(ROOM_DEPTH / 2); // on the front edge
+    expect(label.position.y).toBeLessThan(0); // near the bottom
+  });
+
+  it('shows different props in different variants', () => {
+    const counts = new Set<number>();
+    for (let variant = 0; variant < ROOM_VARIANTS; variant++) {
+      const scene = new THREE.Scene();
+      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant });
+      let n = 0;
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) n++;
+      });
+      counts.add(n);
+    }
+    expect(counts.size).toBeGreaterThan(1);
+    expect(variantForSlot(1, 1)).toBe(variantForSlot(1, 1));
+  });
+
+  it('keeps the wallpaper dim while unlit and brighter while lit', () => {
+    const scene = new THREE.Scene();
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+    const mats: THREE.MeshStandardMaterial[] = [];
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.material instanceof THREE.MeshStandardMaterial && m.material.emissiveMap) mats.push(m.material);
+    });
+    expect(mats.length).toBeGreaterThan(0);
+    const dark = mats.map((m) => m.color.getHex());
+    expect(mats.every((m) => m.emissiveIntensity === 0)).toBe(true);
+    part.update({ roomId: 'r', lit: true, value: 50 });
+    expect(mats.every((m) => m.emissiveIntensity > 0)).toBe(true);
+    expect(mats.map((m) => m.color.getHex())).not.toEqual(dark);
+    part.update(unlit);
+    expect(mats.every((m) => m.emissiveIntensity === 0)).toBe(true);
+  });
+
+  it('fades a warm glow in with the light and out when dark', () => {
+    const scene = new THREE.Scene();
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+    const glows: THREE.MeshBasicMaterial[] = [];
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.material instanceof THREE.MeshBasicMaterial && m.material.blending === THREE.AdditiveBlending) glows.push(m.material);
+    });
+    expect(glows.length).toBeGreaterThan(0);
+    expect(glows.every((g) => g.opacity === 0)).toBe(true);
+    part.update({ roomId: 'r', lit: true, value: 1 });
+    const low = glows[0]!.opacity;
+    expect(low).toBeGreaterThan(0);
+    part.update({ roomId: 'r', lit: true, value: 999 });
+    expect(glows[0]!.opacity).toBeGreaterThan(low);
+    part.update(unlit);
+    expect(glows.every((g) => g.opacity === 0)).toBe(true);
   });
 
   it('is dark while unlit and lit with a monotonic light when lit', () => {
