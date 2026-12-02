@@ -1,0 +1,37 @@
+// Player-facing UI copy as data (no logic). Level-specific copy lives in levels/*.json.
+// Placeholders in braces are filled by buildGoalList: {room} {guest} {source} {target} are Cell addresses or ids.
+
+/** Default Goal_Item sentences per objective kind, used when an objective has no `label`. */
+export const GOAL_DEFAULTS = {
+  roomLit: 'Light up room {cell}',
+  guestReachesRoom: 'Send the guest from {source} to {target}',
+} as const;
+
+export const TITLE_CARD = {
+  name: 'Cell 13',
+  line: 'Write formulas. Build a haunted hotel.',
+  captions: ['Click a cell', 'Type a number or a formula', 'Watch the hotel light up'],
+  startLabel: 'Start',
+  regionLabel: 'Welcome to Cell 13',
+} as const;
+
+export const COMPLETE_CARD = {
+  title: 'Level complete',
+  nextLabel: 'Next room',
+  regionLabel: 'Level complete',
+} as const;
+
+export const END_CARD = {
+  title: 'You built the hotel',
+  line: 'Every room is lit and every guest is home.',
+  sandboxLabel: 'Play in the sandbox',
+  regionLabel: 'The end',
+} as const;
+
+export const BUTTON_LABELS = {
+  hint: 'Hint',
+  restart: 'Restart',
+} as const;
+
+/** Shown in the goal bar when the Level has no number (the sandbox). */
+export const FREE_PLAY_LABEL = 'Free play';

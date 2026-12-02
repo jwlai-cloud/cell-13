@@ -9,15 +9,16 @@
     { "id": "annex", "cell": "B1", "position": { "col": 1, "floor": 0 } }
   ],
   "guests": [
-    { "id": "porter", "roomId": "lobby", "trait": "suitcase" }
+    { "id": "porter", "roomId": "lobby", "trait": "suitcase", "wish": "Take me to B1! Try =A1 there." }
   ],
   "objectives": [
-    { "kind": "roomLit", "roomId": "lobby" },
+    { "kind": "roomLit", "roomId": "lobby", "label": "Keep the lobby in A1 lit" },
     {
       "kind": "guestReachesRoom",
       "guestId": "porter",
       "sourceRoomId": "lobby",
-      "targetRoomId": "annex"
+      "targetRoomId": "annex",
+      "label": "Send the porter from A1 to B1"
     }
   ],
   "storedSolution": [

@@ -31,6 +31,8 @@ const gridArb: fc.Arbitrary<GridShape> = fc.record(
 const cellTextArb = fc.string({ unit: 'binary', maxLength: 32 }).map((s) => s.slice(0, 64));
 const wordArb = fc.string({ unit: 'binary', minLength: 1, maxLength: 40 }).filter((s) => s.trim().length > 0);
 const traitArb: fc.Arbitrary<GuestTrait> = fc.constantFrom('hat', 'suitcase', 'monocle');
+// Optional label and wish: any code points, at most 80 UTF-16 characters (the validator's limit).
+const labelArb = fc.string({ unit: 'binary', maxLength: 40 }).map((s) => s.slice(0, 80));
 
 const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
   const addresses = inGridAddresses(grid);
@@ -47,13 +49,17 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
         }),
         { maxLength: 6 },
       ),
-      guestSeeds: fc.array(fc.record({ pick: fc.nat(), trait: traitArb }), { maxLength: 4 }),
+      guestSeeds: fc.array(
+        fc.record({ pick: fc.nat(), trait: traitArb, wish: fc.option(labelArb, { nil: undefined }) }),
+        { maxLength: 4 },
+      ),
       objectiveSeeds: fc.array(
         fc.record({
           lit: fc.boolean(),
           a: fc.nat(),
           b: fc.nat(),
           c: fc.nat(),
+          label: fc.option(labelArb, { nil: undefined }),
         }),
         { maxLength: 4 },
       ),
@@ -69,18 +75,21 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
               id: `guest-${i}`,
               roomId: rooms[g.pick % rooms.length]!.id,
               trait: g.trait,
+              ...(g.wish === undefined ? {} : { wish: g.wish }),
             }));
       const objectives: Objective[] = [];
       if (rooms.length > 0) {
         for (const o of seed.objectiveSeeds) {
+          const label = o.label === undefined ? {} : { label: o.label };
           if (o.lit || guests.length === 0) {
-            objectives.push({ kind: 'roomLit', roomId: rooms[o.a % rooms.length]!.id });
+            objectives.push({ kind: 'roomLit', roomId: rooms[o.a % rooms.length]!.id, ...label });
           } else {
             objectives.push({
               kind: 'guestReachesRoom',
               guestId: guests[o.a % guests.length]!.id,
               sourceRoomId: rooms[o.b % rooms.length]!.id,
               targetRoomId: rooms[o.c % rooms.length]!.id,
+              ...label,
             });
           }
         }
@@ -132,6 +141,23 @@ describe('Property 4: Level save/load round trip', () => {
         { kind: 'guestReachesRoom', guestId: 'porter', sourceRoomId: 'lobby', targetRoomId: 'annex' },
       ],
       storedSolution: [{ cell: 'B1', text: '=A1' }],
+      notes: { opening: 'Open.', hint: 'Hint.', solved: 'Done.' },
+    };
+    const loaded = validateLevel(JSON.parse(JSON.stringify(level)) as unknown);
+    expect(loaded).toStrictEqual({ ok: true, level });
+  });
+
+  it('keeps the optional label and wish fields through a round trip', () => {
+    const level: LevelSchema = {
+      schemaVersion: 1,
+      id: 'level-labels',
+      name: 'Labels',
+      grid: { columns: 3, rows: 3 },
+      initialCells: {},
+      rooms: [{ id: 'lobby', cell: 'A1', position: { col: 0, floor: 0 } }],
+      guests: [{ id: 'porter', roomId: 'lobby', trait: 'hat', wish: 'Light the lobby!' }],
+      objectives: [{ kind: 'roomLit', roomId: 'lobby', label: 'Light the lobby in A1' }],
+      storedSolution: [{ cell: 'A1', text: '5' }],
       notes: { opening: 'Open.', hint: 'Hint.', solved: 'Done.' },
     };
     const loaded = validateLevel(JSON.parse(JSON.stringify(level)) as unknown);

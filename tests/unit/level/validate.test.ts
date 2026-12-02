@@ -108,6 +108,31 @@ describe('validateLevel', () => {
     expect(failureOf(data).fieldPath).toBe('objectives[0].kind');
   });
 
+  it('accepts objective labels and guest wishes up to 80 characters', () => {
+    const data = fixture();
+    (data.objectives as { label?: string }[])[0]!.label = 'x'.repeat(80);
+    (data.guests as { wish?: string }[])[0]!.wish = 'y'.repeat(80);
+    expect(validateLevel(data).ok).toBe(true);
+  });
+
+  it('rejects an objective label that is too long or not a string', () => {
+    const long = fixture();
+    (long.objectives as { label?: string }[])[1]!.label = 'x'.repeat(81);
+    expect(failureOf(long).fieldPath).toBe('objectives[1].label');
+    const wrong = fixture();
+    (wrong.objectives as { label?: unknown }[])[0]!.label = 5;
+    expect(failureOf(wrong).fieldPath).toBe('objectives[0].label');
+  });
+
+  it('rejects a guest wish that is too long or not a string', () => {
+    const long = fixture();
+    (long.guests as { wish?: string }[])[0]!.wish = 'y'.repeat(81);
+    expect(failureOf(long).fieldPath).toBe('guests[0].wish');
+    const wrong = fixture();
+    (wrong.guests as { wish?: unknown }[])[0]!.wish = { text: 'hi' };
+    expect(failureOf(wrong).fieldPath).toBe('guests[0].wish');
+  });
+
   it('rejects a stored solution cell outside the grid', () => {
     const data = fixture();
     (data.storedSolution as { cell: string }[])[0]!.cell = 'C4';

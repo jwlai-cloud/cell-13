@@ -30,7 +30,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 1: Onboarding, goal bar and real text input
 
-- [ ] 1. Goal list, target cell and wish logic, plus optional level fields
+- [x] 1. Goal list, target cell and wish logic, plus optional level fields
   - Add optional `label` on objectives and `wish` on guests to `src/level/schema.ts`; validate them in `src/level/validate.ts` (string, at most 80 characters, field paths `objectives[i].label` and `guests[i].wish`).
   - Create `src/level/goals.ts` (pure): `buildGoalList`, `nextTargetCell`, `guestWishes`, per the design.
   - Create `src/auditor/uiCopy.ts` (data only) with default Goal_Item sentences per objective kind and the Title, card and button copy as exported constants.

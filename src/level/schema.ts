@@ -9,11 +9,13 @@ export type Room = {
   position: { col: number; floor: number };
 };
 
-export type Guest = { id: string; roomId: string; trait: GuestTrait };
+/** `wish` is an optional speech-bubble line of at most 80 characters. */
+export type Guest = { id: string; roomId: string; trait: GuestTrait; wish?: string };
 
+/** `label` is an optional plain-words goal sentence of at most 80 characters. */
 export type Objective =
-  | { kind: 'roomLit'; roomId: string }
-  | { kind: 'guestReachesRoom'; guestId: string; sourceRoomId: string; targetRoomId: string };
+  | { kind: 'roomLit'; roomId: string; label?: string }
+  | { kind: 'guestReachesRoom'; guestId: string; sourceRoomId: string; targetRoomId: string; label?: string };
 
 export type LevelSchema = {
   schemaVersion: 1;

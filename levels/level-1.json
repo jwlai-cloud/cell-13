@@ -8,10 +8,10 @@
     { "id": "room-b2", "cell": "B2", "position": { "col": 1, "floor": 1 } }
   ],
   "guests": [
-    { "id": "guest-hat", "roomId": "room-b2", "trait": "hat" }
+    { "id": "guest-hat", "roomId": "room-b2", "trait": "hat", "wish": "It's dark in here! Put a number in B2." }
   ],
   "objectives": [
-    { "kind": "roomLit", "roomId": "room-b2" }
+    { "kind": "roomLit", "roomId": "room-b2", "label": "Light up the room in B2" }
   ],
   "storedSolution": [
     { "cell": "B2", "text": "5" }

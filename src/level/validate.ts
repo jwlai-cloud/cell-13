@@ -5,6 +5,7 @@ import type { LevelFailure, LevelSchema, LevelValidation } from './schema';
 
 const MAX_SIDE = 6;
 const MAX_CELL_TEXT = 64;
+const MAX_LABEL = 80;
 const TRAITS: readonly string[] = ['hat', 'suitcase', 'monocle'];
 
 type Obj = Record<string, unknown>;
@@ -33,6 +34,16 @@ function inGrid(address: unknown, grid: GridShape): boolean {
   const column = letter.charCodeAt(0) - 'A'.charCodeAt(0) + 1;
   const row = Number(digits);
   return column <= grid.columns && row <= grid.rows;
+}
+
+/** An optional field must be absent or a string of at most MAX_LABEL characters. */
+function checkOptionalText(source: Obj, key: string, path: string): LevelFailure | null {
+  if (!(key in source) || source[key] === undefined) return null;
+  const value = source[key];
+  if (typeof value !== 'string' || value.length > MAX_LABEL) {
+    return fail(path, `${key} must be a string of at most ${MAX_LABEL} characters`);
+  }
+  return null;
 }
 
 function checkGrid(data: Obj): LevelFailure | GridShape {
@@ -104,6 +115,8 @@ function checkGuests(data: Obj, roomIds: Set<string>): LevelFailure | Set<string
     if (typeof guest.trait !== 'string' || !TRAITS.includes(guest.trait)) {
       return fail(`${at}.trait`, 'trait must be one of hat, suitcase or monocle');
     }
+    const wishFailure = checkOptionalText(guest, 'wish', `${at}.wish`);
+    if (wishFailure) return wishFailure;
   }
   return ids;
 }
@@ -116,6 +129,8 @@ function checkObjectives(data: Obj, roomIds: Set<string>, guestIds: Set<string>)
     const objective: unknown = objectives[i];
     const at = `objectives[${i}]`;
     if (!isObject(objective)) return fail(at, 'an objective must be an object');
+    const labelFailure = checkOptionalText(objective, 'label', `${at}.label`);
+    if (labelFailure) return labelFailure;
     if (objective.kind === 'roomLit') {
       if (!needs(objective.roomId, roomIds)) return fail(`${at}.roomId`, 'roomId must name a room in rooms');
     } else if (objective.kind === 'guestReachesRoom') {
