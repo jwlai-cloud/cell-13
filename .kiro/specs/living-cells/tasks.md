@@ -165,7 +165,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 11.8, 13.8, 13.9, 17.1_
 
-  - [~] 3.15 Property test: reference versus plain number
+  - [x] 3.15 Property test: reference versus plain number
     - `tests/property/reference-vs-number-lighting.property.test.ts`.
     - **Property 11: Target Room lighting via reference versus plain number**
     - **Validates: Requirements 13.8, 13.9**

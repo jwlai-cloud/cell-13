@@ -156,3 +156,7 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - This task ran in Kiro CLI. Added checkObjectives in src/level/objectives.ts. It takes a Level and an Evaluation_Result and returns each objective with a met flag, plus allMet. roomLit needs the room cell above 0. guestReachesRoom needs a lit source, the source address in dependencies.get(target), and a target value above 0.
 - Added tests/unit/level/objectives.test.ts: roomLit, plain number equal to the source does not meet guestReachesRoom, a reference to a lit source does, and an unlit source makes it false again.
 - Result: npm test: 17 files, 80 tests passed. npx tsc --noEmit passed. Parent section 3 stays open because 3.15 onward are not done.
+### Task 3.15: Property 11, reference versus plain number (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. Added `tests/property/reference-vs-number-lighting.property.test.ts`, tagged Property 11, Validates Requirements 13.8 and 13.9. It runs 200 cases per property against Level 2 loaded through `loadLevelFromJson`, with a source value from 1 to 999.
+- Checks: a plain number equal to the lit source value never meets `guestReachesRoom`; a direct reference always does; a plain number gives no dependency on the source while a reference does; a reference to an unlit source does not meet it.
+- Result: `npm test`: 18 files, 84 tests passed. `npx tsc --noEmit` passed. Parent section 3 stays open because 3.16 onward are not done.
