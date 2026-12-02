@@ -71,7 +71,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11, 6.13, 21.4_
 
-- [ ] 6. Target pulse, Hint and Restart buttons, shorter and larger notes
+- [x] 6. Target pulse, Hint and Restart buttons, shorter and larger notes
   - Compute `targetCell` in `GameState` with `nextTargetCell` and the `touched` set; pulse that Cell in the Ledger (CSS animation, `data-target`), stop on first type or commit.
   - Add Hint_Button and Restart_Button to the Ledger footer (real buttons with accessible names). Hint shows the Level `hint` note at once; Restart calls `restart()` (reset Cells, select B2, opening note, pulse, no dialog). Disable Hint in the Sandbox.
   - Shorten every note in `levels/*.json` and `src/auditor/rules.ts` to at most 120 characters, each still ending with the next thing to try; raise the note font to at least 20 px.
