@@ -10,6 +10,7 @@ import { PALETTE } from '../palette';
 import { createOutline, toonMaterial } from '../toon';
 import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
 import { easeOutCubic, shakeOffset, squashStretch } from '../tween';
+import { createSpeechPart } from './speech';
 
 export type GuestPartState = {
   visible: boolean;
@@ -20,6 +21,8 @@ export type GuestPartState = {
   lit?: boolean;
   /** World position the pupils look toward (the selected Slot), or null to look straight ahead. */
   lookAt?: THREE.Vector3 | null;
+  /** The Wish for the Speech_Bubble while the Guest's objective is unmet, or null for no bubble. */
+  wish?: string | null;
 };
 
 export type GuestPart = {
@@ -42,6 +45,8 @@ export type GuestPart = {
   /** Advance the bobbing and blinking. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
+  /** The Wish on show in the Speech_Bubble, or null while the bubble is hidden. */
+  readonly wish: string | null;
   dispose(): void;
 };
 
@@ -305,6 +310,8 @@ export function createGuestPart(
   };
 
   scene.add(group);
+  // The Speech_Bubble hangs on the Guest group, so it follows the Guest and hides with it.
+  const speech = createSpeechPart(group);
 
   // Trail: a pool of faint sheet silhouettes left behind while walking. Own group in the scene so
   // they stay where they were spawned.
@@ -408,6 +415,7 @@ export function createGuestPart(
       }
       if (state.trait !== currentTrait) buildTrait(state.trait);
       awake = state.lit !== false;
+      speech.setWish(state.visible ? (state.wish ?? null) : null);
       const off = state.lookAt
         ? pupilOffset(state.lookAt.x - target.x, state.lookAt.y - target.y)
         : { x: 0, y: 0 };
@@ -437,7 +445,11 @@ export function createGuestPart(
     shrug(): void {
       if (!reducedMotion) shrugAnim = { start: null };
     },
+    get wish(): string | null {
+      return speech.text;
+    },
     tick(timeSec: number): void {
+      speech.tick(timeSec);
       body.position.y = reducedMotion ? 0 : bobOffset(timeSec, phase);
       if (cheerAnim) {
         if (cheerAnim.start === null) cheerAnim.start = timeSec;
@@ -531,6 +543,7 @@ export function createGuestPart(
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
+      speech.setReducedMotion(on);
       if (on) {
         body.position.y = 0;
         cheerAnim = null;
@@ -552,6 +565,7 @@ export function createGuestPart(
       }
     },
     dispose(): void {
+      speech.dispose();
       scene.remove(group);
       scene.remove(trailGroup);
       for (const g of geometries) g.dispose();

@@ -11,8 +11,8 @@ function scene(over: Partial<SceneState> = {}): SceneState {
     ],
     corridors: [],
     guests: [
-      { guestId: 'g1', roomId: 'a', trait: 'hat' },
-      { guestId: 'g2', roomId: 'b', trait: 'suitcase' },
+      { guestId: 'g1', roomId: 'a', trait: 'hat', wish: null },
+      { guestId: 'g2', roomId: 'b', trait: 'suitcase', wish: null },
     ],
     levelComplete: false,
     easterEggFlickerTick: 0,
@@ -56,7 +56,7 @@ describe('diffJuice (Charm 13)', () => {
 
   it('shrugs the first Guest when the Cell has no Room or the Room has no Guest', () => {
     expect(diffJuice(scene(), scene({ invalid: { tick: 1, roomId: null } }))).toEqual([{ kind: 'shrug', guestId: 'g1' }]);
-    const empty = scene({ guests: [{ guestId: 'g1', roomId: 'a', trait: 'hat' }], invalid: { tick: 1, roomId: 'b' } });
+    const empty = scene({ guests: [{ guestId: 'g1', roomId: 'a', trait: 'hat', wish: null }], invalid: { tick: 1, roomId: 'b' } });
     expect(diffJuice(scene(), empty)).toEqual([{ kind: 'shrug', guestId: 'g1' }]);
   });
 

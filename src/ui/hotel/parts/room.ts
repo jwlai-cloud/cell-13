@@ -27,6 +27,12 @@ export type RoomPart = {
   popLamp(): void;
   /** World position of the Room's centre (used by the Hotel root to place Guests). */
   readonly position: THREE.Vector3;
+  /** Show or hide the bright outline frame around the Slot (selected Cell). Works for Empty_Slots too. */
+  setHighlight(on: boolean): void;
+  /** True while the selection frame shows. */
+  readonly highlighted: boolean;
+  /** Invisible plane over the open front, used for pointer hover. `userData.cell` holds the Cell address. */
+  readonly hit: THREE.Mesh;
   dispose(): void;
 };
 
@@ -311,6 +317,43 @@ export function createRoomPart(
 
   scene.add(group);
 
+  // Selection frame: four bright bars just outside the open front. A frame shape, so the selection is
+  // never shown by colour alone. Hidden until `setHighlight(true)`.
+  const highlightMat = track(new THREE.MeshBasicMaterial({ color: 0xfff06a, toneMapped: false }));
+  const highlight = new THREE.Group();
+  highlight.name = 'slot-highlight';
+  highlight.visible = false;
+  {
+    const fw = ROOM_WIDTH + 0.34;
+    const fh = ROOM_HEIGHT + 0.34;
+    const bar = 0.16;
+    const bars: Array<[number, number, number, number]> = [
+      [fw, bar, 0, fh / 2 - bar / 2],
+      [fw, bar, 0, -fh / 2 + bar / 2],
+      [bar, fh, -fw / 2 + bar / 2, 0],
+      [bar, fh, fw / 2 - bar / 2, 0],
+    ];
+    for (const [w, h, x, y] of bars) {
+      const g = new THREE.BoxGeometry(w, h, 0.12);
+      geometries.push(g);
+      const m = new THREE.Mesh(g, highlightMat);
+      m.position.set(x, y, hd + 0.16);
+      highlight.add(m);
+    }
+  }
+  group.add(highlight);
+  let highlighted = false;
+
+  // Hover target: an invisible plane over the open front (raycasting ignores material visibility).
+  const hitGeo = new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_HEIGHT);
+  geometries.push(hitGeo);
+  const hitMat = track(new THREE.MeshBasicMaterial({ visible: false }));
+  const hit = new THREE.Mesh(hitGeo, hitMat);
+  hit.name = `slot-hit:${options.cellName}`;
+  hit.userData['cell'] = options.cellName;
+  hit.position.set(0, 0, hd);
+  group.add(hit);
+
   let baseIntensity = 0;
   // Glow easing toward a new brightness while the Room stays lit. `start` is set on the first tick.
   let ease: { from: number; to: number; start: number | null } | null = null;
@@ -347,6 +390,14 @@ export function createRoomPart(
 
   return {
     position: position.clone(),
+    setHighlight(on: boolean): void {
+      highlighted = on;
+      highlight.visible = on;
+    },
+    get highlighted(): boolean {
+      return highlighted;
+    },
+    hit,
     update(state: RoomSceneState): void {
       const lit = state.lit && state.value > 0;
       const target = lit ? glowIntensity(state.value) : 0;

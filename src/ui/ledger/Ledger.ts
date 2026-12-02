@@ -5,6 +5,7 @@ import type { CellAddress } from '../../evaluator/types';
 import type { Snapshot } from '../../state/gameState';
 import {
   addressOf,
+  applyHover,
   cellAriaLabel,
   changedCells,
   createLedgerModel,
@@ -44,6 +45,8 @@ export type Ledger = {
   /** Announce text (the Night Auditor's full note) through the polite Live_Region. */
   announce(text: string): void;
   focus(): void;
+  /** Highlight the Cell under the pointer in the Hotel (dashed pink outline and a pin), or clear it with null. */
+  setHoverCell(address: CellAddress | null): void;
   /** The Hint_Button and Restart_Button in the footer. */
   readonly hintButton: HTMLButtonElement;
   readonly restartButton: HTMLButtonElement;
@@ -88,6 +91,10 @@ const LEDGER_CSS = `
 .c13-cell[data-target="true"] { outline: 4px solid #ff8a3d; outline-offset: -4px; background: #ffe9a8;
   animation: c13-target-pulse 1.2s ease-in-out infinite; }
 .c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; }
+.c13-cell[data-hover="true"] { outline: 3px dashed #ff4fa3; outline-offset: -3px; background: #ffe3f1; }
+.c13-cell[data-hover="true"]::before { content: ""; position: absolute; left: 3px; top: 2px; width: 9px; height: 9px;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #ff4fa3; border: 2px solid #2a2118;
+  box-sizing: border-box; }
 @keyframes c13-target-pulse { 0%, 100% { background: #ffe9a8; outline-color: #ff8a3d; } 50% { background: #fff6d6; outline-color: #ffc14d; } }
 @keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes c13-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-6px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } }
@@ -165,6 +172,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
   let lastLevelId = '';
   let problemKeys = new Set<string>();
   let lastInvalidTick = 0;
+  let hoverCell: CellAddress | null = null;
 
   const currentSelection = (): CellAddress => snapshot?.selection ?? 'B2';
 
@@ -313,6 +321,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
       if (gridKey !== builtFor) {
         build(next.level.grid);
         builtFor = gridKey;
+        applyHover(cellEls, hoverCell);
       }
       root.classList.toggle('c13-reduced', next.reducedMotion);
       hintButton.disabled = next.phase === 'sandbox';
@@ -348,6 +357,9 @@ export function createLedger(deps: LedgerDeps): Ledger {
     },
     announce: (text) => live.announce(text),
     focus: () => bar.focus(),
+    setHoverCell(address) {
+      hoverCell = applyHover(cellEls, address);
+    },
     hintButton,
     restartButton,
     dispose() {

@@ -72,7 +72,7 @@ describe('deriveSceneState', () => {
   it('keeps the guest home, then moves it to the target room when the reference holds', () => {
     const guest = level2.guests[0]!;
     const home = derive(level2, { [source]: '7' });
-    expect(home.guests).toEqual([{ guestId: guest.id, roomId: guest.roomId, trait: guest.trait }]);
+    expect(home.guests).toEqual([{ guestId: guest.id, roomId: guest.roomId, trait: guest.trait, wish: guest.wish ?? null }]);
     const moved = derive(level2, { [source]: '7', [target]: `=${source}` });
     expect(moved.guests[0]!.roomId).toBe(targetRoom.id);
     const back = derive(level2, { [source]: '7', [target]: '7' });

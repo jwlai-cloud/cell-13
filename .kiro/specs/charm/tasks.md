@@ -156,7 +156,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 12.5, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8_
 
-- [ ] 17. Speech bubbles and selection highlight
+- [x] 17. Speech bubbles and selection highlight
   - Create `parts/speech.ts`: a canvas-texture sprite bubble with the Guest's `wish` (wrapped to two lines, Caveat font); show while `GuestSceneState.wish` is not null, hide otherwise. `deriveSceneState` fills `wish` from `guestWishes`.
   - Highlight the selected Slot (`setHighlight`, a bright outline frame; also for an Empty_Slot). Add `Hotel.onSlotHover(cb)` (raycast over Slot meshes, callback with a Cell address or `null`) and `Ledger.setHoverCell(address | null)` (dashed pink outline plus pin glyph, distinct from selection and focus). Wire in `main.ts`.
   - Tests: speech shown and hidden by state, hover callback payload is an address and never Cell text, Ledger hover attribute, highlight on an Empty_Slot.

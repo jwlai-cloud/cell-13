@@ -255,3 +255,20 @@ export function shakeTargets(
   }
   return { cells, keys };
 }
+
+/**
+ * Mark one Cell as hovered (`data-hover="true"`) and clear every other. `null` clears all. Cells are
+ * anything with a `dataset`, so this is testable without a DOM. Returns the address now hovered, or null
+ * when the address is not a Cell of the Ledger.
+ */
+export function applyHover(
+  cells: ReadonlyMap<CellAddress, { dataset: Record<string, string | undefined> }>,
+  address: CellAddress | null,
+): CellAddress | null {
+  const known = address !== null && cells.has(address) ? address : null;
+  for (const [a, el] of cells) {
+    if (a === known) el.dataset['hover'] = 'true';
+    else delete el.dataset['hover'];
+  }
+  return known;
+}

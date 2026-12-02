@@ -2,13 +2,20 @@
 // The Hotel reads only this output plus static Level geometry.
 import type { CellAddress, Evaluation_Result } from '../evaluator/types';
 import type { ObjectiveReport } from '../level/objectives';
+import { guestWishes } from '../level/goals';
 import type { GuestTrait, LevelSchema } from '../level/schema';
 
 export type RoomSceneState = { roomId: string; lit: boolean; value: number };
 
 export type CorridorSceneState = { fromRoomId: string; toRoomId: string };
 
-export type GuestSceneState = { guestId: string; roomId: string; trait: GuestTrait };
+export type GuestSceneState = {
+  guestId: string;
+  roomId: string;
+  trait: GuestTrait;
+  /** The Wish for the Speech_Bubble while the Guest's objective is unmet, or null. */
+  wish: string | null;
+};
 
 export type SceneState = {
   rooms: RoomSceneState[];
@@ -66,6 +73,7 @@ export function deriveSceneState(
   }
 
   // A Guest leaves home only while a met guestReachesRoom objective names it.
+  const wishes = new Map(guestWishes(level, objectives).map((w) => [w.guestId, w.wish] as const));
   const guests = level.guests.map((guest): GuestSceneState => {
     let roomId = guest.roomId;
     for (const status of objectives.statuses) {
@@ -75,7 +83,7 @@ export function deriveSceneState(
         break;
       }
     }
-    return { guestId: guest.id, roomId, trait: guest.trait };
+    return { guestId: guest.id, roomId, trait: guest.trait, wish: wishes.get(guest.id) ?? null };
   });
 
   return {

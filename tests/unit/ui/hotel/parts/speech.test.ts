@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import {
+  createSpeechPart,
+  SPEECH_FONT,
+  SPEECH_HEIGHT,
+  SPEECH_MAX_CHARS,
+  SPEECH_MAX_LINES,
+  SPEECH_POP_SECONDS,
+  SPEECH_WIDTH,
+  wrapWish,
+} from '../../../../../src/ui/hotel/parts/speech';
+import { createGuestPart } from '../../../../../src/ui/hotel/parts/guest';
+import { createFakeDocument, type Painted } from '../fakeCanvas';
+
+// Fake browser API only: a canvas whose 2D context records the text it paints.
+const painted: Painted[] = [];
+
+beforeEach(() => {
+  painted.length = 0;
+  vi.stubGlobal('document', createFakeDocument(painted));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function bubble(root: THREE.Object3D): THREE.Sprite | undefined {
+  return root.getObjectByName('speech-bubble') as THREE.Sprite | undefined;
+}
+
+describe('wrapWish', () => {
+  it('keeps a short Wish on one line', () => {
+    expect(wrapWish("It's dark in here! Put a number in B2.")).toEqual(["It's dark in here! Put a number in B2."]);
+  });
+
+  it('wraps at spaces into at most two lines, each within the line width', () => {
+    const wish = 'Please take me over to the other room, I would love to see the view from there!';
+    expect(wish.length).toBeLessThanOrEqual(SPEECH_MAX_CHARS);
+    const lines = wrapWish(wish);
+    expect(lines.length).toBe(2);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(40);
+    expect(lines.join(' ')).toBe(wish);
+  });
+
+  it('never gives more than two lines, and cuts long text with an ellipsis', () => {
+    const lines = wrapWish('word '.repeat(60), 20);
+    expect(lines.length).toBe(SPEECH_MAX_LINES);
+    expect(lines[1]!.endsWith('\u2026')).toBe(true);
+  });
+
+  it('gives no lines for empty text', () => {
+    expect(wrapWish('   ')).toEqual([]);
+  });
+});
+
+describe('createSpeechPart', () => {
+  it('builds nothing and shows nothing until a Wish arrives', () => {
+    const parent = new THREE.Group();
+    const part = createSpeechPart(parent);
+    expect(part.visible).toBe(false);
+    expect(part.text).toBeNull();
+    expect(bubble(parent)).toBeUndefined();
+  });
+
+  it('shows the Wish in the Caveat font while set and hides it when cleared', () => {
+    const parent = new THREE.Group();
+    const part = createSpeechPart(parent);
+    part.setWish('Take me to B1! Try =A1 there.');
+    expect(part.visible).toBe(true);
+    expect(part.text).toBe('Take me to B1! Try =A1 there.');
+    expect(bubble(parent)!.visible).toBe(true);
+    expect(painted.some((p) => p.text === 'Take me to B1! Try =A1 there.')).toBe(true);
+    expect(painted.every((p) => p.font.includes('Caveat'))).toBe(true);
+    expect(SPEECH_FONT).toContain('Caveat');
+    part.setWish(null);
+    expect(part.visible).toBe(false);
+    expect(part.text).toBeNull();
+    expect(bubble(parent)!.visible).toBe(false);
+  });
+
+  it('shows again after being hidden, and treats an empty string as no Wish', () => {
+    const parent = new THREE.Group();
+    const part = createSpeechPart(parent);
+    part.setWish('Hello');
+    part.setWish('');
+    expect(part.visible).toBe(false);
+    part.setWish('Hello again');
+    expect(part.visible).toBe(true);
+  });
+
+  it('pops in from a small scale to full size over the pop time', () => {
+    const parent = new THREE.Group();
+    const part = createSpeechPart(parent);
+    part.setWish('Hi');
+    const sprite = bubble(parent)!;
+    expect(sprite.scale.x).toBeLessThan(SPEECH_WIDTH * 0.5);
+    part.tick(10);
+    part.tick(10 + SPEECH_POP_SECONDS * 2);
+    expect(sprite.scale.x).toBeCloseTo(SPEECH_WIDTH, 6);
+    expect(sprite.scale.y).toBeCloseTo(SPEECH_HEIGHT, 6);
+  });
+
+  it('appears at full size at once under reduced motion', () => {
+    const parent = new THREE.Group();
+    const part = createSpeechPart(parent);
+    part.setReducedMotion(true);
+    part.setWish('Hi');
+    const sprite = bubble(parent)!;
+    expect(sprite.scale.x).toBeCloseTo(SPEECH_WIDTH, 6);
+    expect(sprite.scale.y).toBeCloseTo(SPEECH_HEIGHT, 6);
+  });
+
+  it('removes its sprite on dispose', () => {
+    const parent = new THREE.Group();
+    const part = createSpeechPart(parent);
+    part.setWish('Hi');
+    part.dispose();
+    expect(bubble(parent)).toBeUndefined();
+  });
+});
+
+describe('Guest Speech_Bubble', () => {
+  const POS = new THREE.Vector3(3, 1.1, 0);
+
+  it('shows the bubble over the Guest while a wish is given and hides it when the wish goes', () => {
+    const scene = new THREE.Scene();
+    const guest = createGuestPart(scene, 'g');
+    guest.update({ visible: true, trait: 'hat', position: POS, wish: "It's dark in here! Put a number in B2." });
+    expect(guest.wish).toBe("It's dark in here! Put a number in B2.");
+    const group = scene.getObjectByName('guest:g')!;
+    expect(bubble(group)!.visible).toBe(true);
+    guest.update({ visible: true, trait: 'hat', position: POS, wish: null });
+    expect(guest.wish).toBeNull();
+    expect(bubble(group)!.visible).toBe(false);
+  });
+
+  it('shows no bubble when the Guest has no wish, or is not visible', () => {
+    const scene = new THREE.Scene();
+    const guest = createGuestPart(scene, 'g');
+    guest.update({ visible: true, trait: 'hat', position: POS });
+    expect(guest.wish).toBeNull();
+    guest.update({ visible: false, trait: 'hat', position: POS, wish: 'Hi' });
+    expect(guest.wish).toBeNull();
+  });
+});

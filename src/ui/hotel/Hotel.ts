@@ -24,6 +24,7 @@ import { createLightningPart, type LightningPart } from './parts/lightning';
 import { createParticlePool, type ParticlePool } from './parts/particles';
 import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
+import { createSlotHover, type SlotHover } from './hover';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -37,6 +38,8 @@ export type Hotel = {
   warm(): void;
   /** Run `cb` once no Guest is walking (at once if none is). Level completion waits for arrival. */
   whenGuestsSettled(cb: () => void): void;
+  /** Report the Slot under the pointer as a Cell address, or null when none. Replaces any earlier callback. */
+  onSlotHover(cb: (address: string | null) => void): void;
   resize(width: number, height: number): void;
   dispose(): void;
 };
@@ -229,6 +232,10 @@ export function createHotel(
   let axes: AxesPart | null = null;
   // Furnished, unlit Empty_Slot parts (one per Grid Cell without a Room).
   let emptyParts: RoomPart[] = [];
+  // Every Slot part (Room or Empty_Slot) by Cell address, for the selection frame and for hover.
+  const slotParts = new Map<string, RoomPart>();
+  let highlightedCell: string | null = null;
+  let slotHover: SlotHover | null = null;
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
     for (const p of emptyParts) p.dispose();
@@ -249,6 +256,8 @@ export function createHotel(
     guestRoomIds.clear();
     roomPositions = new Map();
     slotPositions.clear();
+    slotParts.clear();
+    highlightedCell = null;
     prevScene = null;
   };
 
@@ -293,6 +302,7 @@ export function createHotel(
     backdrop.setFlash(lightning.intensity);
     lightning.tick(dt * 1000, reducedMotion);
     particles.tick(dt);
+    slotHover?.flush();
     composer.render(dt);
   };
   frame = requestAnimationFrame(loop);
@@ -322,6 +332,7 @@ export function createHotel(
           const part = createRoomPart(building, room.id, pos, { cellName: room.cell, variant });
           part.setReducedMotion(reducedMotion);
           roomParts.set(room.id, part);
+          slotParts.set(slot.cell, part);
         } else {
           const part = createRoomPart(building, `empty-${slot.cell}`, pos, {
             cellName: slot.cell,
@@ -330,6 +341,7 @@ export function createHotel(
           });
           part.setReducedMotion(reducedMotion);
           emptyParts.push(part);
+          slotParts.set(slot.cell, part);
         }
       }
       buildingCentreX = (facade.bounds.min.x + facade.bounds.max.x) / 2;
@@ -399,6 +411,12 @@ export function createHotel(
       };
       if (!reducedMotion) for (const action of diffJuice(prevScene, state)) answer(action);
       prevScene = state;
+      // Selection frame: off on the old Slot, on for the selected Cell (a Room or an Empty_Slot).
+      if (state.selectedCell !== highlightedCell) {
+        if (highlightedCell !== null) slotParts.get(highlightedCell)?.setHighlight(false);
+        slotParts.get(state.selectedCell)?.setHighlight(true);
+        highlightedCell = state.selectedCell;
+      }
       for (const g of state.guests) {
         const part = guestParts.get(g.guestId);
         const pos = roomPositions.get(g.roomId);
@@ -420,6 +438,7 @@ export function createHotel(
           trait: g.trait,
           position: pos,
           lookAt: slotPositions.get(state.selectedCell) ?? null,
+          wish: g.wish,
         });
       }
     },
@@ -452,6 +471,15 @@ export function createHotel(
         });
       }
     },
+    onSlotHover(cb: (address: string | null) => void): void {
+      slotHover?.dispose();
+      slotHover = createSlotHover(
+        renderer.domElement,
+        () => camera,
+        () => [...slotParts.values()].map((p) => p.hit),
+        cb,
+      );
+    },
     resize(w: number, h: number): void {
       renderer.setSize(w, h);
       composer.setSize(w, h);
@@ -462,6 +490,8 @@ export function createHotel(
     dispose(): void {
       running = false;
       cancelAnimationFrame(frame);
+      slotHover?.dispose();
+      slotHover = null;
       disposeParts();
       lightning.dispose();
       particles.dispose();

@@ -63,6 +63,9 @@ if (app) {
   const debug = parseDebugQuery(window.location.search);
   const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT, { forceFlash: debug.flash });
 
+  // Hovering a Slot in the Hotel marks its Cell in the Ledger. The callback carries a Cell address only.
+  hotel.onSlotHover((address) => ledgerView.setHoverCell(address));
+
   let loadedLevelId = '';
   const hotelRenderer: Renderer = {
     render(s: Snapshot) {
