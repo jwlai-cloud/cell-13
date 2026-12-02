@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAudioEngine, type AudioContextLike, type GainLike, type OscillatorLike, type ParamLike } from '../../../src/audio/engine';
+import { createAudioEngine, SFX_NAMES, type AudioContextLike, type GainLike, type OscillatorLike, type ParamLike } from '../../../src/audio/engine';
 import { valueToFrequency } from '../../../src/audio/pitch';
 import type { SceneState } from '../../../src/scene/deriveSceneState';
 
@@ -118,8 +118,7 @@ describe('audio engine', () => {
     });
     engine.update({ scene: lit(7), evaluation: {}, muted: false });
     engine.update({ scene: lit(9), evaluation: {}, muted: false });
-    engine.playChord();
-    engine.playKnocksAndCreak();
+    for (const name of SFX_NAMES) engine.playSfx(name);
     expect(created).toBe(0);
     expect(fake.oscillators).toHaveLength(0);
     expect(fake.gains).toHaveLength(0);
@@ -159,8 +158,7 @@ describe('audio engine', () => {
     await engine.start();
     engine.update({ scene: lit(5), evaluation: {}, muted: false });
     engine.update({ scene: lit(6), evaluation: {}, muted: false });
-    engine.playChord();
-    engine.playKnocksAndCreak();
+    for (const name of SFX_NAMES) engine.playSfx(name);
     expectNothingRunningAfter2s(fake);
     for (const o of fake.oscillators) {
       o.onended?.();
@@ -173,11 +171,10 @@ describe('audio engine', () => {
     const engine = createAudioEngine(() => fake.ctx);
     await engine.start();
     engine.update({ scene: lit(5), evaluation: {}, muted: false });
-    const chimeGain = fake.gains[1]!;
+    const chimeGain = fake.gains[2]!; // gains[1] is the pop
     expect(Math.max(...chimeGain.gain.peaks)).toBeLessThanOrEqual(0.08);
     engine.update({ scene: lit(6), evaluation: {}, muted: false });
-    engine.playChord();
-    engine.playKnocksAndCreak();
+    for (const name of SFX_NAMES) engine.playSfx(name);
     for (const g of fake.gains.slice(1)) {
       for (const p of g.gain.peaks) expect(p).toBeLessThanOrEqual(0.12);
     }
@@ -273,14 +270,55 @@ describe('audio engine', () => {
     expect(fake.log.resumeCalls).toBe(calls);
   });
 
-  it('plays the chord and three knocks plus a creak', async () => {
+  it('has every effect sound, each capped at 0.12 with a scheduled stop and no square or sawtooth', async () => {
+    for (const name of SFX_NAMES) {
+      const fake = makeFake();
+      const engine = createAudioEngine(() => fake.ctx);
+      await engine.start();
+      const gainsBefore = fake.gains.length;
+      engine.playSfx(name);
+      expect(fake.oscillators.length).toBeGreaterThan(0);
+      for (const g of fake.gains.slice(gainsBefore)) {
+        expect(g.gain.peaks.length).toBeGreaterThan(0);
+        for (const p of g.gain.peaks) expect(p).toBeLessThanOrEqual(0.12);
+      }
+      for (const o of fake.oscillators) {
+        expect(o.type === 'square' || o.type === 'sawtooth').toBe(false);
+        expect(['sine', 'triangle']).toContain(o.type);
+      }
+      expectNothingRunningAfter2s(fake);
+    }
+  });
+
+  it('plays no effect sound before the first gesture', () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    for (const name of SFX_NAMES) engine.playSfx(name);
+    expect(fake.oscillators).toHaveLength(0);
+  });
+
+  it('pops once when a room lights, not when its value changes', async () => {
     const fake = makeFake();
     const engine = createAudioEngine(() => fake.ctx);
     await engine.start();
-    engine.playChord();
-    expect(fake.oscillators).toHaveLength(4);
-    engine.playKnocksAndCreak();
-    expect(fake.oscillators.slice(4, 7).every((o) => o.type === 'square')).toBe(true);
-    expect(fake.oscillators[7]!.type).toBe('sawtooth');
+    const pops = () => fake.oscillators.filter((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]?.[0] === 520).length;
+    engine.update({ scene: lit(7), evaluation: {}, muted: false });
+    expect(pops()).toBe(1);
+    engine.update({ scene: lit(8), evaluation: {}, muted: false });
+    expect(pops()).toBe(1);
+  });
+
+  it('bonks when the invalid tick rises, and only then', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    const bonks = () => fake.oscillators.filter((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]?.[0] === 330).length;
+    const withTick = (tick: number): SceneState => ({ ...scene([]), invalid: { tick, roomId: null } });
+    engine.update({ scene: withTick(0), evaluation: {}, muted: false });
+    expect(bonks()).toBe(0);
+    engine.update({ scene: withTick(1), evaluation: {}, muted: false });
+    expect(bonks()).toBe(1);
+    engine.update({ scene: withTick(1), evaluation: {}, muted: false });
+    expect(bonks()).toBe(1);
   });
 });

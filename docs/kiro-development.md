@@ -464,3 +464,9 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Tests: `tests/unit/audio/engine.test.ts` updated (no context or sound before a gesture, music starts on the first `start()` and only once, lit values reach the bass layer, thud gone, dispose clears the timer).
 - Visual check: skipped, because this task changes no visible output.
 - Result: `npm test` 71 files, 593 tests passed; `npx tsc --noEmit` and `npm run build` passed.
+
+### Charm task 22: Effect sounds (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. `engine.playSfx(name)` plays pop, whoosh, sparkle, bonk, fanfare and nudge from sine and triangle blips (peaks at most 0.12, each ends in a decay and a scheduled stop). `playChord` is replaced by fanfare plus sparkle, and `playKnocksAndCreak` by the two-note bell nudge; the square and sawtooth sounds are gone. Triggers: pop when a Room newly lights and bonk when `invalid.tick` rises (both in `engine.update`), whoosh through a new `onGlideStart` Hotel option, fanfare and sparkle on solve, nudge before the idle hint (`main.ts`).
+- Tests: engine tests for every name (exists, peak cap, scheduled stop, no square or sawtooth, silent before a gesture) and for the pop and bonk wiring. The existing chime test now reads gains[2] because the pop takes gains[1].
+- Visual check: skipped, because this task changes no visible output.
+- Result: `npm test` 71 files, 596 tests passed; `npx tsc --noEmit` and `npm run build` passed.

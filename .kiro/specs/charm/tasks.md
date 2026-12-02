@@ -192,7 +192,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 1.2, 17.5, 17.6, 18.4_
 
-- [ ] 22. Effect sounds
+- [x] 22. Effect sounds
   - Add `playSfx(name)` to the engine for pop, whoosh, sparkle, bonk, fanfare and nudge with the recipes in the design, peaks at most 0.12, each ending in a decay and a scheduled stop. Replace `playChord` with fanfare plus sparkle, and `playKnocksAndCreak` with nudge (remove the square and sawtooth sounds).
   - Trigger: pop when a Room lights, whoosh at the start of a Glide, sparkle and fanfare on solve, bonk on invalid input, nudge on the idle hint. Wire in `main.ts` and the Hotel callbacks.
   - Tests: engine tests for every name (exists, cap, scheduled stop, no `square` or `sawtooth` oscillator type anywhere), wiring tests for pop and bonk.

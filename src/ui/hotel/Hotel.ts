@@ -137,6 +137,8 @@ export function slotPixelWidth(
 export type HotelOptions = {
   /** Show the shooting star and warm brightening on the first frame instead of waiting 20 to 40 s (debug query `flash=1`). */
   forceFlash?: boolean;
+  /** Called when a Guest starts a Glide along a Ribbon (the whoosh). */
+  onGlideStart?: () => void;
 };
 
 /** The whole building leans a few degrees so it looks crooked (radians, about 2.5 degrees). */
@@ -430,6 +432,7 @@ export function createHotel(
             const reverse = !corridorParts.has(`${prevRoom}->${g.roomId}`);
             const path = reverse ? new THREE.CatmullRomCurve3(ribbon.curve.getPoints(8).reverse()) : ribbon.curve;
             part.moveAlong(path, GLIDE_MAX_SECONDS);
+            options.onGlideStart?.();
           }
         }
         guestRoomIds.set(g.guestId, g.roomId);        // Every Guest is always shown: drowsy in an unlit Room, awake (already standing there) once lit.

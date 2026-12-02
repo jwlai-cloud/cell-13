@@ -33,6 +33,9 @@ export type AudioContextLike = {
 
 export type EngineInput = { scene: SceneState; evaluation: unknown; muted: boolean };
 
+export type SfxName = 'pop' | 'whoosh' | 'sparkle' | 'bonk' | 'fanfare' | 'nudge';
+export const SFX_NAMES: readonly SfxName[] = ['pop', 'whoosh', 'sparkle', 'bonk', 'fanfare', 'nudge'];
+
 export type AudioEngine = {
   /**
    * Create (first call) and resume the context. Call only from a real user gesture. Resolves true once the
@@ -45,8 +48,8 @@ export type AudioEngine = {
   isMusicEnabled(): boolean;
   /** React to a new snapshot: lit values go to the music layers, a chime plays when a room lights or its value changes. */
   update(input: EngineInput): void;
-  playChord(): void;
-  playKnocksAndCreak(): void;
+  /** Play one short effect sound. Does nothing before the first gesture. */
+  playSfx(name: SfxName): void;
   dispose(): void;
 };
 
@@ -59,8 +62,8 @@ export const CHIME_LENGTH_S = 1.15;
 /** No event sound may peak above this gain. */
 export const EVENT_PEAK_CAP = 0.12;
 export const CHORD_HZ: readonly number[] = [220, 261.63, 329.63, 440];
-/** Seconds between the three knocks, and the creak that follows them. */
-export const KNOCK_GAP_S = 0.35;
+/** Rising A minor pentatonic arpeggio for the sparkle (A5 to A6). */
+export const SPARKLE_HZ: readonly number[] = [880, 1046.5, 1174.66, 1318.51, 1567.98, 1760];
 
 /** Timer functions for the music look-ahead. Without them the engine plays no music. */
 export type EngineTimers = {
@@ -77,6 +80,7 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
   let litValues: number[] = [];
   let muted = false;
   const chimed = new Map<string, number>();
+  let lastInvalidTick = 0;
 
   /** A short enveloped tone: ramps up quickly, decays to silence, then stops and disconnects. */
   function blip(
@@ -106,6 +110,34 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
     };
     osc.start(at);
     osc.stop(at + length + 0.05);
+  }
+
+  function playSfx(name: SfxName): void {
+    if (!ctx || !master) return;
+    const c = ctx;
+    const out = master;
+    const now = c.currentTime;
+    switch (name) {
+      case 'pop':
+        blip(c, out, 'sine', 520, 880, now, 0.09, 0.1);
+        break;
+      case 'whoosh':
+        blip(c, out, 'triangle', 300, 900, now, 0.35, 0.05);
+        break;
+      case 'sparkle':
+        SPARKLE_HZ.forEach((hz, i) => blip(c, out, 'sine', hz, hz, now + i * 0.06, 0.25, 0.05));
+        break;
+      case 'bonk':
+        blip(c, out, 'sine', 330, 180, now, 0.18, 0.08);
+        break;
+      case 'fanfare':
+        CHORD_HZ.forEach((hz, i) => blip(c, out, 'sine', hz, hz, now + i * 0.12, 1.2, 0.05));
+        break;
+      case 'nudge':
+        blip(c, out, 'sine', 660, 660, now, 0.5, 0.05);
+        blip(c, out, 'sine', 880, 880, now + 0.3, 0.5, 0.05);
+        break;
+    }
   }
 
   function applyMute(): void {
@@ -163,6 +195,8 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
       const out = master;
       litValues = scene.rooms.filter((r) => r.lit).map((r) => r.value);
       music?.setLitValues(litValues);
+      if (scene.invalid.tick > lastInvalidTick) playSfx('bonk');
+      lastInvalidTick = scene.invalid.tick;
       for (const room of scene.rooms) {
         if (!room.lit) {
           chimed.delete(room.roomId);
@@ -171,23 +205,13 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
         if (chimed.get(room.roomId) === room.value) continue;
         // Before the first gesture nothing sounds and nothing is remembered, so the room chimes once audio starts.
         if (!c || !out) continue;
+        if (!chimed.has(room.roomId)) playSfx('pop');
         chimed.set(room.roomId, room.value);
         const f = valueToFrequency(room.value);
         blip(c, out, 'sine', f, f, c.currentTime, CHIME_LENGTH_S, CHIME_PEAK, 'exponential');
       }
     },
-    playChord() {
-      if (!ctx || !master) return;
-      const now = ctx.currentTime;
-      for (const hz of CHORD_HZ) blip(ctx, master, 'sine', hz, hz, now, 1.8, 0.03);
-    },
-    playKnocksAndCreak() {
-      if (!ctx || !master) return;
-      const now = ctx.currentTime;
-      for (let i = 0; i < 3; i += 1) blip(ctx, master, 'square', 90, 45, now + i * KNOCK_GAP_S, 0.12, 0.1);
-      // Door creak: a short sawtooth glide upward.
-      blip(ctx, master, 'sawtooth', 150, 320, now + 3 * KNOCK_GAP_S + 0.1, 0.7, 0.06);
-    },
+    playSfx,
     dispose() {
       chimed.clear();
       music?.stop();

@@ -10,7 +10,7 @@ import level2Text from '../levels/level-2.json?raw';
 import sandboxText from '../levels/sandbox.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
 import { createIdleTimer } from './auditor/idleTimer';
-import { createAudioEngine, type AudioContextLike } from './audio/engine';
+import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
 import { createGameState, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { COMPLETE_CARD, END_CARD, TITLE_CARD } from './auditor/uiCopy';
 import { createCompleteCard } from './ui/cards/completeCard';
@@ -61,7 +61,11 @@ if (app) {
 
   // Debug entry: ?level=&solved=&flash=. flash=1 fires the Lightning flash on the first frame.
   const debug = parseDebugQuery(window.location.search);
-  const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT, { forceFlash: debug.flash });
+  let playSfxByName: (name: SfxName) => void = () => {};
+  const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT, {
+    forceFlash: debug.flash,
+    onGlideStart: () => playSfxByName('whoosh'),
+  });
 
   // Hovering a Slot in the Hotel marks its Cell in the Ledger. The callback carries a Cell address only.
   hotel.onSlotHover((address) => ledgerView.setHoverCell(address));
@@ -88,7 +92,11 @@ if (app) {
   const audio: Renderer = {
     render: (s: Snapshot) => engine?.update({ scene: s.scene, evaluation: s.result, muted: s.muted }),
   };
-  const playSolvedChord = (): void => engine?.playChord();
+  playSfxByName = (name) => engine?.playSfx(name);
+  const playSolvedChord = (): void => {
+    engine?.playSfx('fanfare');
+    engine?.playSfx('sparkle');
+  };
   if (engine) {
     const resume = (): void => {
       void engine.start().then((running) => {
@@ -122,11 +130,11 @@ if (app) {
       ledgerView.announce(s.note);
     },
   };
-  // Three knocks and a creak play, then the hint is written.
+  // A soft two-note bell nudge plays, then the hint is written.
   const KNOCK_LEAD_MS = 2000;
   const idle = createIdleTimer({
     onIdle: () => {
-      engine?.playKnocksAndCreak();
+      engine?.playSfx('nudge');
       window.setTimeout(() => game?.showHint(), engine ? KNOCK_LEAD_MS : 0);
     },
     setTimer: (cb, ms) => window.setTimeout(cb, ms),
