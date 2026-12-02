@@ -222,7 +222,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 6.4, 6.5, 8.6_
 
-  - [~] 5.2 Hotel root, fixed camera and post-processing
+  - [x] 5.2 Hotel root, fixed camera and post-processing
     - Implement `src/ui/hotel/Hotel.ts`: `THREE.Scene`, one `PerspectiveCamera` fixed at about 40 degrees, no controls, render loop, and `EffectComposer` chain from `three/examples/jsm` (RenderPass, UnrealBloomPass, custom vignette and film-grain ShaderPass, OutputPass). At most one shadow-casting light. Palette from `visual-design.md`. Hotel reads only `SceneState`, never the Evaluator.
     - Commit.
     - _Requirements: 10.8, 16.1, 16.2, 16.3, 16.4_
