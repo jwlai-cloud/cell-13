@@ -249,7 +249,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit the screenshots and fixes.
   - _Requirements: 9.4, 8.3, 22.6, 22.7_
 
-- [ ] 30. Frame rates, documentation, deploy and stop
+- [x] 30. Frame rates, documentation, deploy and stop
   - Measure average fps over 5 s at 1280 by 720 (a `requestAnimationFrame` counter through `evaluate_script`) in the title, dark Level 1, lit Level 1 and Level 3 solved states; record the four numbers and the machine description in `docs/kiro-development.md`; fix or report anything under 30.
   - Update `README.md` (controls, music, debug parameters, formulas), add the final Dev_Log entry, run `npm test` and `npx tsc --noEmit` one last time, push, confirm the Pages workflow succeeds and the live URL loads.
   - Then STOP and ask the user to review. Do not start another spec.

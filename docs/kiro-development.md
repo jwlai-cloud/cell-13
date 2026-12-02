@@ -521,3 +521,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Check against visual-design.md: all six shots are colourful and have no near-black large areas. Rooms are about 150 px wide, which meets the 140 px minimum. Labels, ghosts and the bubble text are readable.
 - Tests: the bloom, moon, ghost and wallpaper tests were updated to the new values. New tests cover `moonWorldPosition`, the dusk and warm colour pulls, the door-plate value, ledger cell size and font, and the non-cropping note animation.
 - Result: `npm test` 79 files, 696 tests passed; `npx tsc --noEmit` and `npm run build` passed.
+
+### Charm task 30: Frame rates, documentation, deploy and stop (2026-12-02, Kiro CLI)
+- This task ran in Kiro CLI. I re-read the local visual review (handover 10, not committed). Its seven Must-fix items and two Should-fix items were already fixed in task 29, and the committed `docs/screenshots/` PNGs show the fixes (readable ghosts and bubble text, full-width Auditor note, rooms warm when lit and dusky when dark, moon at upper right, Level 3 floor-1 rooms lit with A1·4, B1·7, C1·9). No new code change was needed.
+- Frame rate: average fps over 5 s (a `requestAnimationFrame` counter through `evaluate_script`) at 1280x720, device pixel ratio 2, in the Browser_Checker on a MacBook with an Apple M1 Pro and 16 GB RAM, Chrome driven by the chrome-devtools MCP, dev server. Title: 120.0. Dark Level 1 (`?title=0&level=1&solved=0`): 120.1. Lit Level 1 (`?title=0&level=1&solved=1`): 120.2. Level 3 solved (`?title=0&level=3&solved=1`): 120.1. All are far above 30. The browser caps at its display refresh of 120 Hz, so these show the floor is met, not the real ceiling.
+- Browser check limits: the MCP still could not save screenshots into the repo and its inline image is unreadable to me, so I did not re-inspect the shots by eye. DOM checks at 1280x720: ledger cells 104 by 48 px with an 18 px font, no console errors.
+- README already documents controls, music, mute, debug parameters and formulas; no change was needed.
+- Result: `npm test` 79 files, 696 tests passed; `npx tsc --noEmit` and `npm run build` passed.
