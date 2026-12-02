@@ -4,6 +4,7 @@ import level2 from '../../../levels/level-2.json?raw';
 import {
   createGameState,
   START_SELECTION,
+  levelStampText,
   type GameState,
   type Renderers,
   type Snapshot,
@@ -124,5 +125,88 @@ describe('createGameState', () => {
     expect(created.ok).toBe(false);
     if (!created.ok) expect(created.fieldPath).toBe('rooms[0].cell');
     expect(calls.hotel).toHaveLength(0);
+  });
+});
+
+describe('Level progression', () => {
+  function startWithHook() {
+    const fakes = makeFakes();
+    const solved: Snapshot[] = [];
+    const created = createGameState([level1, level2], fakes.renderers, {
+      hooks: { onSolved: (s) => void solved.push(s) },
+    });
+    if (!created.ok) throw new Error(`level rejected at ${created.fieldPath}`);
+    return { ...fakes, solved, game: created.game as GameState };
+  }
+
+  it('fires onSolved once when the objective is met, not on every later commit', () => {
+    const { game, solved } = startWithHook();
+    game.commit('B2', '5');
+    game.commit('B2', '6');
+    expect(solved).toHaveLength(1);
+    expect(solved[0]!.level.id).toBe('level-1');
+  });
+
+  it('does not fire onSolved for a Level that starts already solved', () => {
+    const fakes = makeFakes();
+    const solved: Snapshot[] = [];
+    const created = createGameState([level1, level2], fakes.renderers, {
+      solved: true,
+      hooks: { onSolved: (s) => void solved.push(s) },
+    });
+    expect(created.ok).toBe(true);
+    expect(solved).toHaveLength(0);
+  });
+
+  it('advances to Level 2: cells reset to initialCells, B2 selected, opening note shown, renderers notified', () => {
+    const { game, calls } = startWithHook();
+    game.commit('B2', '5');
+    game.select('C3');
+    const before = calls.hotel.length;
+    expect(game.advance()).toEqual({ ok: true });
+    const s = game.getSnapshot();
+    expect(s.level.id).toBe('level-2');
+    expect(s.levelIndex).toBe(1);
+    expect(s.selection).toBe('B2');
+    expect(s.note).toBe(s.level.notes.opening);
+    expect(game.getCellText('B2')).toBe('');
+    expect(game.getCellText('A1')).toBe('7');
+    expect(s.objectives.allMet).toBe(false);
+    expect(calls.hotel).toHaveLength(before + 1);
+  });
+
+  it('Level 2 solved fires the hook and stays on its solved state: advance declines, no ending', () => {
+    const { game, solved } = startWithHook();
+    game.advance();
+    game.commit('B1', '=A1');
+    expect(solved.map((s) => s.level.id)).toEqual(['level-2']);
+    expect(game.advance()).toEqual({ ok: false, reason: 'last-level' });
+    const s = game.getSnapshot();
+    expect(s.level.id).toBe('level-2');
+    expect(s.objectives.allMet).toBe(true);
+  });
+
+  it('refuses to advance into an invalid Level and names the field, keeping the current Level', () => {
+    const bad = JSON.parse(level2) as { rooms: Array<{ cell: string }> };
+    bad.rooms[1]!.cell = 'Z9';
+    const fakes = makeFakes();
+    const created = createGameState([level1, JSON.stringify(bad)], fakes.renderers);
+    if (!created.ok) throw new Error('level 1 should load');
+    const result = created.game.advance();
+    expect(result.ok).toBe(false);
+    if (!result.ok && 'fieldPath' in result) expect(result.fieldPath).toBe('rooms[1].cell');
+    expect(created.game.getSnapshot().level.id).toBe('level-1');
+  });
+});
+
+describe('levelStampText', () => {
+  it('names the exact field and the reason', () => {
+    expect(levelStampText('rooms[1].cell', 'outside the grid')).toBe(
+      'Level rejected at rooms[1].cell: outside the grid',
+    );
+  });
+
+  it('names the file when there is no field path', () => {
+    expect(levelStampText('', 'not valid JSON')).toBe('Level rejected at (file): not valid JSON');
   });
 });

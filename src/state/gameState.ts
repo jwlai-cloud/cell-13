@@ -47,7 +47,25 @@ export type GameState = {
   select(address: CellAddress): void;
   setReducedMotion(on: boolean): void;
   setMuted(on: boolean): void;
+  /**
+   * Move to the next Level with no menu: validate it, reset the cells to its `initialCells`, select
+   * B2 and show its opening note. Returns `{ ok: false }` when already on the last Level (the
+   * game stays on its solved state, there is no ending) or a failure naming the invalid field.
+   */
+  advance(): AdvanceResult;
 };
+
+export type AdvanceResult = { ok: true } | { ok: false; reason: 'last-level' } | LevelFailure;
+
+/** Hooks the wiring code supplies. `onSolved` fires once per Level, when its objectives are first met. */
+export type GameHooks = {
+  onSolved?: (snapshot: Snapshot) => void;
+};
+
+/** Text of the red-ink stamp shown when a Level file is rejected. Names the exact field. */
+export function levelStampText(fieldPath: string, reason: string): string {
+  return `Level rejected at ${fieldPath || '(file)'}: ${reason}`;
+}
 
 export type CreateGameResult = { ok: true; game: GameState } | LevelFailure;
 
@@ -73,6 +91,7 @@ export function createGameState(
     startLevelIndex?: number;
     /** Debug entry: apply the Level's Stored_Solution before the first render. */
     solved?: boolean;
+    hooks?: GameHooks;
   } = {},
 ): CreateGameResult {
   const requested = options.startLevelIndex ?? 0;
@@ -80,7 +99,8 @@ export function createGameState(
   const loaded = loadLevelFromJson(levelTexts[levelIndex] ?? '');
   if (!loaded.ok) return loaded;
 
-  const level = loaded.level;
+  let level = loaded.level;
+  let currentIndex = levelIndex;
   const cellTexts = new Map<CellAddress, string>(Object.entries(level.initialCells));
   if (options.solved) {
     for (const edit of level.storedSolution) {
@@ -92,15 +112,18 @@ export function createGameState(
   let reducedMotion = options.reducedMotion ?? false;
   let muted = options.muted ?? false;
   let flickerTick = 0;
-  const note = level.notes.opening;
+  let note = level.notes.opening;
+  let solvedFired = false;
 
   let snapshot = build();
+  // A Level started already solved (debug entry) does not fire the solved hook.
+  solvedFired = snapshot.objectives.allMet;
 
   function build(): Snapshot {
     const result = evaluate(cellTexts, level.grid);
     const objectives = checkObjectives(level, result);
     const scene = deriveSceneState(level, result, objectives, flickerTick, false);
-    return { level, levelIndex, selection, result, objectives, scene, note, reducedMotion, muted };
+    return { level, levelIndex: currentIndex, selection, result, objectives, scene, note, reducedMotion, muted };
   }
 
   function notify(): void {
@@ -119,6 +142,26 @@ export function createGameState(
       else cellTexts.set(address, text);
       snapshot = build();
       notify();
+      if (snapshot.objectives.allMet && !solvedFired) {
+        solvedFired = true;
+        options.hooks?.onSolved?.(snapshot);
+      }
+    },
+    advance() {
+      const nextIndex = currentIndex + 1;
+      if (nextIndex >= levelTexts.length) return { ok: false, reason: 'last-level' };
+      const next = loadLevelFromJson(levelTexts[nextIndex] ?? '');
+      if (!next.ok) return next;
+      level = next.level;
+      currentIndex = nextIndex;
+      cellTexts.clear();
+      for (const [address, text] of Object.entries(level.initialCells)) cellTexts.set(address, text);
+      selection = START_SELECTION;
+      note = level.notes.opening;
+      snapshot = build();
+      solvedFired = snapshot.objectives.allMet;
+      notify();
+      return { ok: true };
     },
     select(address) {
       if (!inGrid(level, address) || address === selection) return;

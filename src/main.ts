@@ -8,7 +8,7 @@ import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
-import { createGameState, type GameState, type Renderer, type Snapshot } from './state/gameState';
+import { createGameState, levelStampText, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { createHotel } from './ui/hotel/Hotel';
 import { createLedger } from './ui/ledger/Ledger';
 import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from './ui/layout/Layout';
@@ -16,7 +16,7 @@ import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from './ui/layout/Layout';
 const app = document.querySelector<HTMLDivElement>('#app');
 
 function showLevelError(target: HTMLElement, fieldPath: string, reason: string): void {
-  target.textContent = `Level rejected at ${fieldPath || '(file)'}: ${reason}`;
+  target.textContent = levelStampText(fieldPath, reason);
   target.style.cssText = 'color:#8c1c13;font:20px "Caveat", cursive;padding:16px;';
 }
 
@@ -57,6 +57,10 @@ if (app) {
     },
   };
   const audio: Renderer = { render() {} };
+  // Solved chord hook: the Audio engine (task 7.10) plugs in here.
+  const playSolvedChord = (): void => {};
+  /** Pause before the next Level appears, so the warm glow and the chord are seen and heard. */
+  const ADVANCE_DELAY_MS = 1800;
   const auditor: Renderer = {
     render(s: Snapshot) {
       noteLine.textContent = s.note;
@@ -70,7 +74,26 @@ if (app) {
   const created = createGameState(
     [level1Text, level2Text],
     { ledger, hotel: hotelRenderer, audio, auditor },
-    { reducedMotion, startLevelIndex: debug.level - 1, solved: debug.solved },
+    {
+      reducedMotion,
+      startLevelIndex: debug.level - 1,
+      solved: debug.solved,
+      hooks: {
+        onSolved: () => {
+          playSolvedChord();
+          hotel.warm();
+          // No menu: move on by itself. On the last Level advance() declines and the Hotel stays solved.
+          window.setTimeout(() => {
+            const next = game?.advance();
+            if (next && !next.ok && next.reason !== 'last-level') {
+              const failure = next as { fieldPath: string; reason: string };
+              noteLine.textContent = levelStampText(failure.fieldPath, failure.reason);
+              noteLine.style.color = '#8c1c13';
+            }
+          }, ADVANCE_DELAY_MS);
+        },
+      },
+    },
   );
   if (!created.ok) {
     showLevelError(ledgerPanel, created.fieldPath, created.reason);

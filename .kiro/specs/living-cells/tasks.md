@@ -277,7 +277,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 20.1, 20.2, 20.3, 20.4_
 
-  - [~] 7.6 Level 1 "Lights On" behaviour
+  - [x] 7.6 Level 1 "Lights On" behaviour
     - Wire Hotel to `SceneState`: commit 1 to 999 to B2 lights the Room amber within 0.2 s, reveals the standing Guest with its trait, removes Eyes; 0 or empty returns the Room to dark; objective met plays the solved chord hook, warms the Hotel briefly and advances to Level 2 with no menu. Implement Level loading and progression in `main.ts` (reset cells to the next Level's `initialCells`; Level 2 stays on its solved state, no ending). Show a red-ink stamp naming the field when a Level file is invalid.
     - Add unit tests for progression and invalid-Level stamp text.
     - Commit.

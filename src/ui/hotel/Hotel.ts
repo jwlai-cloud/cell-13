@@ -22,6 +22,8 @@ export type Hotel = {
   /** Receive a new SceneState. Parts diff against it as they are added. */
   update(state: SceneState): void;
   setReducedMotion(on: boolean): void;
+  /** Warm the whole Hotel briefly (Level solved). Held steady under reduced motion. */
+  warm(): void;
   resize(width: number, height: number): void;
   dispose(): void;
 };
@@ -84,6 +86,11 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
   composer.addPass(new OutputPass());
 
   let reducedMotion = false;
+  // Solved glow: seconds of clock time left, ramped as a short pulse on the ambient light.
+  const WARM_SECONDS = 1.5;
+  let warmLeft = 0;
+  const ambientBase = ambient.color.clone();
+  const ambientWarm = new THREE.Color(PALETTE.warmAmber);
   let running = true;
   let frame = 0;
   const clock = new THREE.Clock();
@@ -105,6 +112,12 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
     frame = requestAnimationFrame(loop);
     const dt = clock.getDelta();
     const now = clock.elapsedTime;
+    if (warmLeft > 0) {
+      warmLeft = Math.max(0, warmLeft - dt);
+      const k = warmLeft === 0 ? 0 : reducedMotion ? 0.5 : Math.sin((warmLeft / WARM_SECONDS) * Math.PI);
+      ambient.color.copy(ambientBase).lerp(ambientWarm, 0.6 * k);
+      ambient.intensity = 0.8 + 1.2 * k;
+    }
     for (const p of roomParts.values()) p.tick(now);
     for (const p of guestParts.values()) p.tick(now);
     // Static noise frame under reduced motion: `time` stays fixed.
@@ -159,6 +172,9 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
       reducedMotion = on;
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
+    },
+    warm(): void {
+      warmLeft = WARM_SECONDS;
     },
     resize(w: number, h: number): void {
       renderer.setSize(w, h);
