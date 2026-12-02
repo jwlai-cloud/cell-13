@@ -75,3 +75,11 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Added `tests/unit/evaluator/parser.test.ts` (11 tests) and `tests/unit/evaluator/printer.test.ts` (3 tests). `npm test`: 23 tests in 4 files passed. `npx tsc --noEmit` passed.
 - Check: a search of `src/evaluator/` for `eval(`, `Function(`, `import(`, `three`, `window.`, `document.` and `localStorage` found nothing.
 - Surprise: the `execute_bash` hang recurred on a plain chained `cat`/`ls`/`git status`. The `/tmp` background-script workaround worked again.
+### Task 3.3: Property 2, parser never throws (2026-12-02)
+- Added `tests/property/parser-never-throws.property.test.ts`, tagged Property 2, Validates Requirements 9.10 and 17.2. It runs 500 cases (the minimum is 100).
+- Inputs: text from three arbitraries mixed with `fc.oneof`: any code point including lone surrogates (cut to 64 UTF-16 characters), an ASCII-heavy alphabet of grammar characters (`=`, digits, `A` to `H`, `Z`, lower case, `-`, `.`, `+`, spaces, brackets, `#`, `!`, `$`, `:`) so many cases come close to valid input, and printable ASCII. Grid shapes are random from 1x1 to 6x6. The Cell address is `''` or a random `A1` to `F6`.
+- Checks: `parse` does not throw; the outcome has exactly `ok` and `expr`, or exactly `ok` and `diagnostic`; a literal is an integer 0 to 999; a reference is a single letter plus a row with no leading zero, inside the given Grid; a diagnostic copies the passed address, has kind `parse` or `range` (never `cycle`), and a non-empty reason.
+- Decision: the test also fails if the reason is the defensive `catch` fallback text. Without that check, the `try/catch` added in task 3.2 would make "never throws" pass even if the parser body threw.
+- Result: passed on the first run, no counterexample, so no regression case and no parser change. `npm test`: 24 tests in 5 files passed. `npx tsc --noEmit` passed.
+- Surprise: the `execute_bash` hang recurred on a plain `grep` chain and on `sleep 5; cat`. The `/tmp` background-script workaround worked again.
+- Not pushed: pushing waits for the user's approval.
