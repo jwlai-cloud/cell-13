@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Evaluator property tests on save",
+      "description": "Requirement 4.1: when a file under src/evaluator/ is saved, run the property tests in tests/property (parser-never-throws, parse-print-roundtrip, evaluate-terminates, evaluation-order-independent, cycles-caught, empty-reference-is-zero, invalid-text-diagnosed and the rest). The whole folder runs so a renamed or new property file is never skipped.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)src/evaluator/.+\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npx vitest --run tests/property"
+      },
+      "timeout": 180
+    }
+  ]
+}

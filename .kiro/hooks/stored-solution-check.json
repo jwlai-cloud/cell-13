@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Stored_Solution check on level save",
+      "description": "Requirement 4.2: when a Level file under levels/ is saved, run Property 6 (every Level's Stored_Solution solves that Level). The test iterates every file in levels/, so all Levels are checked, not only the saved one. The filter matches tests/property/stored-solution-solves-level.property.test.ts.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)levels/[^/]+\\.json$",
+      "action": {
+        "type": "command",
+        "command": "npx vitest --run tests/property/stored-solution-solves-level"
+      },
+      "timeout": 120
+    }
+  ]
+}
