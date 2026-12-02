@@ -194,6 +194,10 @@ export function validateLevel(data: unknown): LevelValidation {
   if (objectivesFailure) return objectivesFailure;
   const solutionFailure = checkStoredSolution(data, grid);
   if (solutionFailure) return solutionFailure;
+  // Empty objectives are allowed only for a free-play Level, which has nothing to solve.
+  if ((data.objectives as unknown[]).length === 0 && (data.storedSolution as unknown[]).length > 0) {
+    return fail('objectives', 'objectives may be empty only when storedSolution is also empty');
+  }
   const notesFailure = checkNotes(data);
   if (notesFailure) return notesFailure;
 

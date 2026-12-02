@@ -167,3 +167,19 @@ describe('loadLevelFromJson', () => {
     }
   });
 });
+
+describe('empty objectives (free play)', () => {
+  it('accepts empty objectives when storedSolution is also empty', () => {
+    const data = fixture();
+    data.objectives = [];
+    data.storedSolution = [];
+    expect(validateLevel(data).ok).toBe(true);
+  });
+
+  it('rejects empty objectives with a non-empty storedSolution, naming objectives', () => {
+    const data = fixture();
+    data.objectives = [];
+    data.storedSolution = [{ cell: 'B2', text: '5' }];
+    expect(failureOf(data)).toMatchObject({ fieldPath: 'objectives' });
+  });
+});

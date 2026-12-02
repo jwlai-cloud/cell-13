@@ -7,11 +7,14 @@
 import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
+import sandboxText from '../levels/sandbox.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike } from './audio/engine';
-import { createGameState, levelStampText, type GameState, type Renderer, type Snapshot } from './state/gameState';
-import { TITLE_CARD } from './auditor/uiCopy';
+import { createGameState, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
+import { COMPLETE_CARD, END_CARD, TITLE_CARD } from './auditor/uiCopy';
+import { createCompleteCard } from './ui/cards/completeCard';
+import { createEndCard } from './ui/cards/endCard';
 import { createTitleCard } from './ui/cards/titleCard';
 import { createHotel } from './ui/hotel/Hotel';
 import { createLedger } from './ui/ledger/Ledger';
@@ -50,7 +53,6 @@ if (app) {
   const debug = parseDebugQuery(window.location.search);
   const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT, { forceFlash: debug.flash });
 
-  const ledger: Renderer = { render: (s: Snapshot) => ledgerView.render(s) };
   let loadedLevelId = '';
   const hotelRenderer: Renderer = {
     render(s: Snapshot) {
@@ -93,8 +95,6 @@ if (app) {
   });
   controls.element.style.alignSelf = 'flex-start';
   ledgerPanel.appendChild(controls.element);
-  /** Pause before the next Level appears, so the warm glow and the chord are seen and heard. */
-  const ADVANCE_DELAY_MS = 1800;
   // Night Auditor: write each new note in the margin and announce its full text.
   let lastNote: string | null = null;
   const auditor: Renderer = {
@@ -116,30 +116,68 @@ if (app) {
     clearTimer: (h) => window.clearTimeout(h as number),
   });
 
+  // Complete_Card and End_Card: inline cards over the Hotel. They show for the `complete` and `end`
+  // phases, make the Ledger inert while they show, and hand focus back to the Formula_Bar when they go.
+  const showError = (result: AdvanceResult): void => {
+    if (result.ok || !('fieldPath' in result)) return;
+    noteLine.textContent = levelStampText(result.fieldPath, result.reason);
+    noteLine.style.color = '#8c1c13';
+  };
+  const completeCard = createCompleteCard(
+    layout.hotelSlot,
+    COMPLETE_CARD,
+    () => {
+      if (game) showError(game.next());
+    },
+    ledgerPanel,
+  );
+  const endCard = createEndCard(
+    layout.hotelSlot,
+    END_CARD,
+    () => {
+      if (game) showError(game.startSandbox());
+    },
+    ledgerPanel,
+  );
+  let cardShown: 'none' | 'complete' | 'end' = 'none';
+  const cards: Renderer = {
+    render(s: Snapshot) {
+      const wanted = s.phase === 'complete' ? 'complete' : s.phase === 'end' ? 'end' : 'none';
+      if (wanted === cardShown) return;
+      cardShown = wanted;
+      completeCard.hide();
+      endCard.hide();
+      if (wanted === 'complete') {
+        idle.stop();
+        completeCard.setBody(s.level.notes.solved);
+        completeCard.show(s.reducedMotion);
+      } else if (wanted === 'end') {
+        idle.stop();
+        endCard.show(s.reducedMotion);
+      } else {
+        ledgerView.focus();
+        idle.reset();
+      }
+    },
+  };
+
   const created = createGameState(
     [level1Text, level2Text],
-    { ledger, hotel: hotelRenderer, audio, auditor },
+    { ledger: { render: (s: Snapshot) => { ledgerView.render(s); cards.render(s); } }, hotel: hotelRenderer, audio, auditor },
     {
+      sandboxText,
       reducedMotion,
       startPhase: debug.title ? 'title' : 'playing',
       startLevelIndex: debug.level - 1,
       solved: debug.solved,
       hooks: {
         onSolved: () => {
-          // The Level completes once the objective is met and the Guest has arrived.
+          // The Level completes once the objective is met and the Guest has arrived. The Complete_Card
+          // then slides in. Nothing advances by itself: the Player presses Next room.
           hotel.whenGuestsSettled(() => {
             playSolvedChord();
             hotel.warm();
-            // No menu: move on by itself. On the last Level advance() declines and the Hotel stays solved.
-            window.setTimeout(() => {
-              const next = game?.advance();
-              idle.reset();
-              if (next && !next.ok && next.reason !== 'last-level') {
-                const failure = next as { fieldPath: string; reason: string };
-                noteLine.textContent = levelStampText(failure.fieldPath, failure.reason);
-                noteLine.style.color = '#8c1c13';
-              }
-            }, ADVANCE_DELAY_MS);
+            game?.completeLevel();
           });
         },
       },

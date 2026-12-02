@@ -103,7 +103,8 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
         rooms,
         guests,
         objectives,
-        storedSolution: seed.storedSolution,
+        // The validator allows empty objectives only with an empty storedSolution (free play).
+        storedSolution: objectives.length === 0 ? [] : seed.storedSolution,
         notes: seed.notes,
       };
     });

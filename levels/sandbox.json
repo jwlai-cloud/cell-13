@@ -1,0 +1,329 @@
+{
+  "schemaVersion": 1,
+  "id": "sandbox",
+  "name": "The Whole Hotel",
+  "grid": {
+    "columns": 6,
+    "rows": 6
+  },
+  "initialCells": {},
+  "rooms": [
+    {
+      "id": "room-a1",
+      "cell": "A1",
+      "position": {
+        "col": 0,
+        "floor": 0
+      }
+    },
+    {
+      "id": "room-b1",
+      "cell": "B1",
+      "position": {
+        "col": 1,
+        "floor": 0
+      }
+    },
+    {
+      "id": "room-c1",
+      "cell": "C1",
+      "position": {
+        "col": 2,
+        "floor": 0
+      }
+    },
+    {
+      "id": "room-d1",
+      "cell": "D1",
+      "position": {
+        "col": 3,
+        "floor": 0
+      }
+    },
+    {
+      "id": "room-e1",
+      "cell": "E1",
+      "position": {
+        "col": 4,
+        "floor": 0
+      }
+    },
+    {
+      "id": "room-f1",
+      "cell": "F1",
+      "position": {
+        "col": 5,
+        "floor": 0
+      }
+    },
+    {
+      "id": "room-a2",
+      "cell": "A2",
+      "position": {
+        "col": 0,
+        "floor": 1
+      }
+    },
+    {
+      "id": "room-b2",
+      "cell": "B2",
+      "position": {
+        "col": 1,
+        "floor": 1
+      }
+    },
+    {
+      "id": "room-c2",
+      "cell": "C2",
+      "position": {
+        "col": 2,
+        "floor": 1
+      }
+    },
+    {
+      "id": "room-d2",
+      "cell": "D2",
+      "position": {
+        "col": 3,
+        "floor": 1
+      }
+    },
+    {
+      "id": "room-e2",
+      "cell": "E2",
+      "position": {
+        "col": 4,
+        "floor": 1
+      }
+    },
+    {
+      "id": "room-f2",
+      "cell": "F2",
+      "position": {
+        "col": 5,
+        "floor": 1
+      }
+    },
+    {
+      "id": "room-a3",
+      "cell": "A3",
+      "position": {
+        "col": 0,
+        "floor": 2
+      }
+    },
+    {
+      "id": "room-b3",
+      "cell": "B3",
+      "position": {
+        "col": 1,
+        "floor": 2
+      }
+    },
+    {
+      "id": "room-c3",
+      "cell": "C3",
+      "position": {
+        "col": 2,
+        "floor": 2
+      }
+    },
+    {
+      "id": "room-d3",
+      "cell": "D3",
+      "position": {
+        "col": 3,
+        "floor": 2
+      }
+    },
+    {
+      "id": "room-e3",
+      "cell": "E3",
+      "position": {
+        "col": 4,
+        "floor": 2
+      }
+    },
+    {
+      "id": "room-f3",
+      "cell": "F3",
+      "position": {
+        "col": 5,
+        "floor": 2
+      }
+    },
+    {
+      "id": "room-a4",
+      "cell": "A4",
+      "position": {
+        "col": 0,
+        "floor": 3
+      }
+    },
+    {
+      "id": "room-b4",
+      "cell": "B4",
+      "position": {
+        "col": 1,
+        "floor": 3
+      }
+    },
+    {
+      "id": "room-c4",
+      "cell": "C4",
+      "position": {
+        "col": 2,
+        "floor": 3
+      }
+    },
+    {
+      "id": "room-d4",
+      "cell": "D4",
+      "position": {
+        "col": 3,
+        "floor": 3
+      }
+    },
+    {
+      "id": "room-e4",
+      "cell": "E4",
+      "position": {
+        "col": 4,
+        "floor": 3
+      }
+    },
+    {
+      "id": "room-f4",
+      "cell": "F4",
+      "position": {
+        "col": 5,
+        "floor": 3
+      }
+    },
+    {
+      "id": "room-a5",
+      "cell": "A5",
+      "position": {
+        "col": 0,
+        "floor": 4
+      }
+    },
+    {
+      "id": "room-b5",
+      "cell": "B5",
+      "position": {
+        "col": 1,
+        "floor": 4
+      }
+    },
+    {
+      "id": "room-c5",
+      "cell": "C5",
+      "position": {
+        "col": 2,
+        "floor": 4
+      }
+    },
+    {
+      "id": "room-d5",
+      "cell": "D5",
+      "position": {
+        "col": 3,
+        "floor": 4
+      }
+    },
+    {
+      "id": "room-e5",
+      "cell": "E5",
+      "position": {
+        "col": 4,
+        "floor": 4
+      }
+    },
+    {
+      "id": "room-f5",
+      "cell": "F5",
+      "position": {
+        "col": 5,
+        "floor": 4
+      }
+    },
+    {
+      "id": "room-a6",
+      "cell": "A6",
+      "position": {
+        "col": 0,
+        "floor": 5
+      }
+    },
+    {
+      "id": "room-b6",
+      "cell": "B6",
+      "position": {
+        "col": 1,
+        "floor": 5
+      }
+    },
+    {
+      "id": "room-c6",
+      "cell": "C6",
+      "position": {
+        "col": 2,
+        "floor": 5
+      }
+    },
+    {
+      "id": "room-d6",
+      "cell": "D6",
+      "position": {
+        "col": 3,
+        "floor": 5
+      }
+    },
+    {
+      "id": "room-e6",
+      "cell": "E6",
+      "position": {
+        "col": 4,
+        "floor": 5
+      }
+    },
+    {
+      "id": "room-f6",
+      "cell": "F6",
+      "position": {
+        "col": 5,
+        "floor": 5
+      }
+    }
+  ],
+  "guests": [
+    {
+      "id": "guest-hat",
+      "roomId": "room-a1",
+      "trait": "hat"
+    },
+    {
+      "id": "guest-suitcase",
+      "roomId": "room-c3",
+      "trait": "suitcase"
+    },
+    {
+      "id": "guest-monocle",
+      "roomId": "room-e4",
+      "trait": "monocle"
+    },
+    {
+      "id": "guest-hat-2",
+      "roomId": "room-b6",
+      "trait": "hat"
+    }
+  ],
+  "objectives": [],
+  "storedSolution": [],
+  "notes": {
+    "opening": "The whole hotel is yours. Light a room, then try a reference like =A1.",
+    "hint": "Pick any cell, type a number from 1 to 999 and press Enter.",
+    "solved": "The hotel is humming. Nobody is keeping score. Try =A1 in another cell."
+  }
+}

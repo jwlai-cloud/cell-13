@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TITLE_CARD } from '../../../src/auditor/uiCopy';
+import { COMPLETE_CARD, END_CARD, TITLE_CARD } from '../../../src/auditor/uiCopy';
+import { ACTION_CARD_CSS, CARD_MIN_FONT_PX, CARD_SLIDE_SECONDS } from '../../../src/ui/cards/actionCard';
+import { createCompleteCard } from '../../../src/ui/cards/completeCard';
+import { createEndCard } from '../../../src/ui/cards/endCard';
 import {
   createTitleCard,
   START_BUTTON_MIN_PX,
@@ -163,6 +166,116 @@ describe('Title_Card behaviour', () => {
   it('dispose removes the card and releases the Ledger', () => {
     const { card, root, ledger } = makeCard();
     card.show();
+    card.dispose();
+    expect(root.removed).toBe(true);
+    expect(ledger.inert).toBe(false);
+  });
+});
+
+function makeActionCard(kind: 'complete' | 'end') {
+  const parent = new FakeElement('div');
+  const ledger = new FakeElement('section');
+  const actions: number[] = [];
+  const make = kind === 'complete' ? createCompleteCard : createEndCard;
+  const copy = (kind === 'complete' ? COMPLETE_CARD : END_CARD) as never;
+  const card = make(parent as unknown as HTMLElement, copy, () => actions.push(1), ledger as unknown as HTMLElement);
+  return { card, ledger, actions, root: card.element as unknown as FakeElement, button: card.button as unknown as FakeElement };
+}
+
+describe('Complete_Card', () => {
+  it('shows "Level complete", the Next room button and the solved note', () => {
+    const { card, root, button } = makeActionCard('complete');
+    card.setBody('The porter has arrived.');
+    const texts = root.descendants().map((d) => d.textContent);
+    expect(texts).toContain('Level complete');
+    expect(texts).toContain('The porter has arrived.');
+    expect(button.textContent).toBe('Next room');
+  });
+
+  it('is an inline region, never a dialog', () => {
+    const { root } = makeActionCard('complete');
+    expect(root.getAttribute('role')).toBe('region');
+    expect(root.getAttribute('aria-label')).toBe(COMPLETE_CARD.regionLabel);
+    for (const el of [root, ...root.descendants()]) expect(el.getAttribute('role')).not.toBe('dialog');
+  });
+
+  it('is hidden until shown; show focuses Next room and makes the Ledger inert; hide releases it', () => {
+    const { card, root, button, ledger } = makeActionCard('complete');
+    expect(root.hidden).toBe(true);
+    card.show(false);
+    expect(root.hidden).toBe(false);
+    expect(button.focused).toBe(1);
+    expect(ledger.inert).toBe(true);
+    card.hide();
+    expect(root.hidden).toBe(true);
+    expect(ledger.inert).toBe(false);
+  });
+
+  it('slides in over 0.4 s, and not at all under reduced motion', () => {
+    const { card, root } = makeActionCard('complete');
+    expect(CARD_SLIDE_SECONDS).toBe(0.4);
+    expect(ACTION_CARD_CSS).toContain('animation: c13-card-slide 0.4s');
+    card.show(false);
+    expect(root.className).toContain('c13-slide');
+    card.hide();
+    card.show(true);
+    expect(root.className).not.toContain('c13-slide');
+  });
+
+  it('Next room works by click, Enter and Space, and fires once per show', () => {
+    const { card, button, actions } = makeActionCard('complete');
+    card.show(true);
+    button.fire('click');
+    expect(actions).toHaveLength(1);
+    card.show(true);
+    let prevented = 0;
+    button.fire('keydown', { key: 'Enter', preventDefault: () => (prevented += 1) });
+    button.fire('click');
+    expect(prevented).toBe(1);
+    expect(actions).toHaveLength(2);
+    card.show(true);
+    button.fire('keydown', { key: ' ', preventDefault: () => {} });
+    expect(actions).toHaveLength(3);
+  });
+
+  it('ignores other keys', () => {
+    const { card, button, actions } = makeActionCard('complete');
+    card.show(true);
+    button.fire('keydown', { key: 'a', preventDefault: () => {} });
+    expect(actions).toHaveLength(0);
+  });
+
+  it('uses a button of at least 44 by 44 px and text of at least 16 px', () => {
+    const m = /button \{ min-width: (\d+)px; min-height: (\d+)px/.exec(ACTION_CARD_CSS)!;
+    expect(Number(m[1])).toBeGreaterThanOrEqual(44);
+    expect(Number(m[2])).toBeGreaterThanOrEqual(44);
+    expect(CARD_MIN_FONT_PX).toBeGreaterThanOrEqual(16);
+    const sizes = [...ACTION_CARD_CSS.matchAll(/font: (?:\d+ )?(\d+)px/g)].map((x) => Number(x[1]));
+    for (const px of sizes) expect(px).toBeGreaterThanOrEqual(16);
+  });
+});
+
+describe('End_Card', () => {
+  it('shows "You built the hotel" and a "Play in the sandbox" button', () => {
+    const { root, button } = makeActionCard('end');
+    const texts = root.descendants().map((d) => d.textContent);
+    expect(texts).toContain('You built the hotel');
+    expect(button.textContent).toBe('Play in the sandbox');
+    expect(root.getAttribute('role')).toBe('region');
+  });
+
+  it('focuses its button, makes the Ledger inert and fires the sandbox handler', () => {
+    const { card, button, ledger, actions } = makeActionCard('end');
+    card.show(false);
+    expect(button.focused).toBe(1);
+    expect(ledger.inert).toBe(true);
+    button.fire('click');
+    expect(actions).toHaveLength(1);
+  });
+
+  it('dispose removes the card and releases the Ledger', () => {
+    const { card, root, ledger } = makeActionCard('end');
+    card.show(true);
     card.dispose();
     expect(root.removed).toBe(true);
     expect(ledger.inert).toBe(false);

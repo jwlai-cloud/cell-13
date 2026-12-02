@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import level1 from '../../../levels/level-1.json?raw';
 import level2 from '../../../levels/level-2.json?raw';
+import sandbox from '../../../levels/sandbox.json?raw';
 import {
   createGameState,
   START_SELECTION,
@@ -298,5 +299,149 @@ describe('phase and startPlaying', () => {
     game.startPlaying();
     expect(calls.ledger).toHaveLength(before);
     expect(game.getSnapshot().phase).toBe('playing');
+  });
+});
+
+describe('complete, end and sandbox flow', () => {
+  function startFlow(texts: string[] = [level1, level2]) {
+    const fakes = makeFakes();
+    const solved: Snapshot[] = [];
+    const created = createGameState(texts, fakes.renderers, {
+      sandboxText: sandbox,
+      hooks: { onSolved: (s) => void solved.push(s) },
+    });
+    if (!created.ok) throw new Error(`level rejected at ${created.fieldPath}`);
+    return { ...fakes, solved, game: created.game as GameState };
+  }
+
+  it('does not advance by itself when a Level is solved', () => {
+    const { game, solved } = startFlow();
+    game.commit('B2', '5');
+    expect(solved).toHaveLength(1);
+    const s = game.getSnapshot();
+    expect(s.level.id).toBe('level-1');
+    expect(s.phase).toBe('playing');
+  });
+
+  it('completeLevel moves playing to complete and notifies; it does nothing twice', () => {
+    const { game, calls } = startFlow();
+    game.commit('B2', '5');
+    const before = calls.ledger.length;
+    game.completeLevel();
+    expect(game.getSnapshot().phase).toBe('complete');
+    expect(calls.ledger).toHaveLength(before + 1);
+    game.completeLevel();
+    expect(calls.ledger).toHaveLength(before + 1);
+  });
+
+  it('next loads the next Level and returns to playing', () => {
+    const { game } = startFlow();
+    game.commit('B2', '5');
+    game.completeLevel();
+    expect(game.next()).toEqual({ ok: true });
+    const s = game.getSnapshot();
+    expect(s.level.id).toBe('level-2');
+    expect(s.phase).toBe('playing');
+    expect(s.note).toBe(s.level.notes.opening);
+  });
+
+  it('next is refused outside the complete phase', () => {
+    const { game } = startFlow();
+    expect(game.next()).toEqual({ ok: false, reason: 'not-available' });
+    expect(game.getSnapshot().level.id).toBe('level-1');
+  });
+
+  it('after the last Level, next goes to the end phase and the Level stays', () => {
+    const { game } = startFlow();
+    game.advance();
+    game.commit('B1', '=A1');
+    game.completeLevel();
+    expect(game.next()).toEqual({ ok: true });
+    expect(game.getSnapshot().phase).toBe('end');
+    expect(game.getSnapshot().level.id).toBe('level-2');
+  });
+
+  it('startSandbox loads the 6 by 6 sandbox from the end phase, with Free play and no objectives', () => {
+    const { game } = startFlow();
+    game.advance();
+    game.commit('B1', '=A1');
+    game.completeLevel();
+    game.next();
+    expect(game.startSandbox()).toEqual({ ok: true });
+    const s = game.getSnapshot();
+    expect(s.phase).toBe('sandbox');
+    expect(s.level.id).toBe('sandbox');
+    expect(s.level.grid).toEqual({ columns: 6, rows: 6 });
+    expect(s.selection).toBe('B2');
+    expect(s.goals.levelNumber).toBeNull();
+    expect(s.goals.items).toEqual([]);
+    expect(s.levelCount).toBe(2);
+    expect(s.objectives.allMet).toBe(false);
+    expect(s.scene.levelComplete).toBe(false);
+  });
+
+  it('the sandbox lights rooms and never completes', () => {
+    const { game, solved } = startFlow([level1]);
+    game.commit('B2', '5');
+    game.completeLevel();
+    game.next();
+    game.startSandbox();
+    game.commit('C4', '9');
+    expect(game.getSnapshot().scene.rooms.find((r) => r.roomId === 'room-c4')?.lit).toBe(true);
+    expect(solved).toHaveLength(1);
+    expect(game.getSnapshot().phase).toBe('sandbox');
+  });
+
+  it('startSandbox is refused before the end phase', () => {
+    const { game } = startFlow();
+    expect(game.startSandbox()).toEqual({ ok: false, reason: 'not-available' });
+  });
+
+  it('startSandbox reports an invalid sandbox file and stays on the end phase', () => {
+    const fakes = makeFakes();
+    const bad = JSON.parse(sandbox) as { rooms: Array<{ cell: string }> };
+    bad.rooms[0]!.cell = 'Z9';
+    const created = createGameState([level1], fakes.renderers, { sandboxText: JSON.stringify(bad) });
+    if (!created.ok) throw new Error('rejected');
+    created.game.commit('B2', '5');
+    created.game.completeLevel();
+    created.game.next();
+    const result = created.game.startSandbox();
+    expect(result.ok).toBe(false);
+    if (!result.ok && 'fieldPath' in result) expect(result.fieldPath).toBe('rooms[0].cell');
+    expect(created.game.getSnapshot().phase).toBe('end');
+  });
+
+  it('restart resets the Cells, selection and note and keeps the phase', () => {
+    const { game, calls } = startFlow();
+    game.commit('B2', '5');
+    game.select('C3');
+    game.touch('C3');
+    const before = calls.hotel.length;
+    game.restart();
+    const s = game.getSnapshot();
+    expect(game.getCellText('B2')).toBe('');
+    expect(s.selection).toBe('B2');
+    expect(s.note).toBe(s.level.notes.opening);
+    expect(s.touched.size).toBe(0);
+    expect(s.objectives.allMet).toBe(false);
+    expect(s.phase).toBe('playing');
+    expect(calls.hotel).toHaveLength(before + 1);
+  });
+
+  it('after restart the Level can be solved and fires the solved hook again', () => {
+    const { game, solved } = startFlow();
+    game.commit('B2', '5');
+    game.restart();
+    game.commit('B2', '7');
+    expect(solved).toHaveLength(2);
+  });
+
+  it('restart does nothing on the complete phase', () => {
+    const { game } = startFlow();
+    game.commit('B2', '5');
+    game.completeLevel();
+    game.restart();
+    expect(game.getCellText('B2')).toBe('5');
   });
 });

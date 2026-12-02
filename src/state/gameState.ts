@@ -74,9 +74,23 @@ export type GameState = {
   showHint(): void;
   /** Title -> playing: select B2 and notify. Does nothing in any other phase. */
   startPlaying(): void;
+  /** Playing -> complete: the Guests have settled, so the Complete_Card may show. Nothing advances by itself. */
+  completeLevel(): void;
+  /**
+   * The Next_Room_Button: from `complete`, load the next Level and go back to `playing`, or after the
+   * last Level go to `end`. Any other phase, or an invalid next Level, leaves the game unchanged.
+   */
+  next(): AdvanceResult;
+  /** End_Card button: load the sandbox (6 by 6, no objectives). Only from `end`. */
+  startSandbox(): AdvanceResult;
+  /** Reset the Cells to the Level's start, select B2, show the opening note. Playing and sandbox only. */
+  restart(): void;
 };
 
-export type AdvanceResult = { ok: true } | { ok: false; reason: 'last-level' } | LevelFailure;
+export type AdvanceResult =
+  | { ok: true }
+  | { ok: false; reason: 'last-level' | 'not-available' }
+  | LevelFailure;
 
 /** Hooks the wiring code supplies. `onSolved` fires once per Level, when its objectives are first met. */
 export type GameHooks = {
@@ -114,6 +128,8 @@ export function createGameState(
     solved?: boolean;
     /** First phase: `title` shows the Title_Card; the default `playing` skips it. */
     startPhase?: Phase;
+    /** Sandbox Level JSON text, loaded by `startSandbox()`. It is not counted in `levelCount`. */
+    sandboxText?: string;
     hooks?: GameHooks;
   } = {},
 ): CreateGameResult {
@@ -150,7 +166,8 @@ export function createGameState(
     const scene = deriveSceneState(level, result, objectives, flickerTick, justCommittedEasterEgg);
     // The tick only ever grows, one step per committed 13, so the Hotel can tell a new egg from a re-render.
     flickerTick = scene.easterEggFlickerTick;
-    const goals = buildGoalList(level, currentIndex + 1, levelTexts.length, objectives, GOAL_DEFAULTS);
+    const levelNumber = currentIndex >= 0 ? currentIndex + 1 : null;
+    const goals = buildGoalList(level, levelNumber, levelTexts.length, objectives, GOAL_DEFAULTS);
     return {
       level,
       levelIndex: currentIndex,
@@ -173,6 +190,19 @@ export function createGameState(
     renderers.hotel.render(snapshot);
     renderers.audio.render(snapshot);
     renderers.auditor.render(snapshot);
+  }
+
+  /** Load `next` as the current Level (index -1 is the sandbox): fresh Cells, B2 selected, opening note. */
+  function resetTo(next: LevelSchema, index: number): void {
+    level = next;
+    currentIndex = index;
+    cellTexts.clear();
+    touchedCells.clear();
+    for (const [address, text] of Object.entries(level.initialCells)) cellTexts.set(address, text);
+    selection = START_SELECTION;
+    note = level.notes.opening;
+    snapshot = build();
+    solvedFired = snapshot.objectives.allMet;
   }
 
   const game: GameState = {
@@ -201,20 +231,46 @@ export function createGameState(
     },
     advance() {
       const nextIndex = currentIndex + 1;
-      if (nextIndex >= levelTexts.length) return { ok: false, reason: 'last-level' };
+      if (currentIndex < 0 || nextIndex >= levelTexts.length) return { ok: false, reason: 'last-level' };
       const next = loadLevelFromJson(levelTexts[nextIndex] ?? '');
       if (!next.ok) return next;
-      level = next.level;
-      currentIndex = nextIndex;
-      cellTexts.clear();
-      touchedCells.clear();
-      for (const [address, text] of Object.entries(level.initialCells)) cellTexts.set(address, text);
-      selection = START_SELECTION;
-      note = level.notes.opening;
-      snapshot = build();
-      solvedFired = snapshot.objectives.allMet;
+      resetTo(next.level, nextIndex);
+      if (phase === 'complete') phase = nextPhase(phase, { type: 'next', hasNextLevel: true });
+      snapshot = { ...snapshot, phase };
       notify();
       return { ok: true };
+    },
+    completeLevel() {
+      const next = nextPhase(phase, { type: 'solved' });
+      if (next === phase) return;
+      phase = next;
+      snapshot = { ...snapshot, phase };
+      notify();
+    },
+    next() {
+      if (phase !== 'complete') return { ok: false, reason: 'not-available' };
+      if (currentIndex + 1 >= levelTexts.length) {
+        phase = nextPhase(phase, { type: 'next', hasNextLevel: false });
+        snapshot = { ...snapshot, phase };
+        notify();
+        return { ok: true };
+      }
+      return game.advance();
+    },
+    startSandbox() {
+      if (phase !== 'end' || options.sandboxText === undefined) return { ok: false, reason: 'not-available' };
+      const loadedSandbox = loadLevelFromJson(options.sandboxText);
+      if (!loadedSandbox.ok) return loadedSandbox;
+      phase = nextPhase(phase, { type: 'openSandbox' });
+      resetTo(loadedSandbox.level, -1);
+      snapshot = { ...snapshot, phase };
+      notify();
+      return { ok: true };
+    },
+    restart() {
+      if (phase !== 'playing' && phase !== 'sandbox') return;
+      resetTo(level, currentIndex);
+      notify();
     },
     showHint() {
       note = selectNote({ event: 'hint', notes: level.notes });

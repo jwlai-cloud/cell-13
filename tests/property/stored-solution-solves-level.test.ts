@@ -38,6 +38,17 @@ describe('Property 6: Every Level stored solution solves that Level', () => {
     const level = load(path, text);
     const inOrder = level.storedSolution.map((_, i) => i);
 
+    if (level.objectives.length === 0) {
+      // A free-play Level (the sandbox) has nothing to solve, so it must carry no stored solution either.
+      describe(path, () => {
+        it('is free play: no objectives and an empty stored solution', () => {
+          expect(level.storedSolution).toEqual([]);
+          expect(solve(level, []).allMet).toBe(false);
+        });
+      });
+      continue;
+    }
+
     describe(path, () => {
       it('has objectives and a stored solution', () => {
         expect(level.objectives.length).toBeGreaterThan(0);

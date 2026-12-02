@@ -52,3 +52,10 @@ describe('checkObjectives', () => {
     expect(report.statuses.find((s) => s.objective === objective)?.met).toBe(false);
   });
 });
+
+describe('a Level with no objectives', () => {
+  it('is never reported as all met', () => {
+    const none = { ...level1, objectives: [] };
+    expect(check(none, { B2: '5' }).allMet).toBe(false);
+  });
+});

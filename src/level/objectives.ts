@@ -30,5 +30,6 @@ export function checkObjectives(level: LevelSchema, result: Evaluation_Result): 
     return { objective, met };
   });
 
-  return { statuses, allMet: statuses.every((s) => s.met) };
+  // A Level with no objectives (the sandbox) is never "solved": it has nothing to complete.
+  return { statuses, allMet: statuses.length > 0 && statuses.every((s) => s.met) };
 }

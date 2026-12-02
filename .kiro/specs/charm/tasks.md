@@ -63,7 +63,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 21.4_
 
-- [ ] 5. Level complete card, end card and sandbox
+- [x] 5. Level complete card, end card and sandbox
   - Create `src/ui/cards/completeCard.ts` ("Level complete", the Level's `solved` note, a Next_Room_Button focused on show, Enter works) and `src/ui/cards/endCard.ts` ("You built the hotel", a "Play in the sandbox" button). Slide in over 0.4 s (instant under reduced motion).
   - Remove the 1.8 s auto-advance timer from `src/main.ts`. After the Guests settle, move to `complete`; Next loads the next Level or, after the last, the End_Card; the sandbox button calls `startSandbox()`. The Ledger is `inert` while a card shows.
   - Create `levels/sandbox.json` (6 by 6, a Room for every Cell with cell-implied positions, four Guests, no objectives, empty `storedSolution`). Let the validator accept empty `objectives` only when `storedSolution` is also empty. Add `restart()` and `startSandbox()` to `GameState`; the sandbox is not counted in `levelCount`.
