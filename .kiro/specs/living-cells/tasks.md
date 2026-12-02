@@ -305,7 +305,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.9_
 
-  - [~] 7.11 Sign part
+  - [x] 7.11 Sign part
     - Implement `src/ui/hotel/parts/sign.ts`: "CELL 13" roof sign (canvas texture from the heading font), flickering from load, steady when reduced motion is on. At least one visible animation starts in the Hotel within 5 s of load.
     - Commit.
     - _Requirements: 7.5, 16.11_

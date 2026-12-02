@@ -11,7 +11,8 @@ import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
 import { VignetteGrainShader } from './vignetteGrain';
-import { createRoomPart, roomWorldPosition, type RoomPart } from './parts/room';
+import { createRoomPart, roomWorldPosition, ROOM_HEIGHT, type RoomPart } from './parts/room';
+import { createSignPart, type SignPart } from './parts/sign';
 import { createGuestPart, type GuestPart } from './parts/guest';
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
 
@@ -104,10 +105,14 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
   let guestParts = new Map<string, GuestPart>();
   // One Corridor part per SceneState.corridors[] entry, keyed "from->to".
   let corridorParts = new Map<string, CorridorPart>();
+  // The roof Sign: one per loaded Level, flickering from load.
+  let signPart: SignPart | null = null;
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
     for (const p of guestParts.values()) p.dispose();
     for (const p of corridorParts.values()) p.dispose();
+    signPart?.dispose();
+    signPart = null;
     roomParts = new Map();
     guestParts = new Map();
     corridorParts = new Map();
@@ -128,6 +133,7 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
     for (const p of roomParts.values()) p.tick(now);
     for (const p of guestParts.values()) p.tick(now);
     for (const p of corridorParts.values()) p.tick(now);
+    signPart?.tick(now);
     // Static noise frame under reduced motion: `time` stays fixed.
     if (!reducedMotion) {
       grain.uniforms['time']!.value = ((grain.uniforms['time']!.value as number) + dt) % 1000;
@@ -155,6 +161,10 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
         box.getCenter(target);
         camera.position.copy(cameraPositionFor(target));
         camera.lookAt(target);
+        // Roof Sign: centred over the Rooms, just above the top floor.
+        const signPos = new THREE.Vector3(target.x, box.max.y + ROOM_HEIGHT / 2 + 0.7, 0);
+        signPart = createSignPart(scene, signPos);
+        signPart.setReducedMotion(reducedMotion);
       }
       for (const guest of level.guests) {
         const part = createGuestPart(scene, guest.id);
@@ -198,6 +208,7 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
       reducedMotion = on;
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
+      signPart?.setReducedMotion(on);
     },
     warm(): void {
       warmLeft = WARM_SECONDS;

@@ -40,12 +40,7 @@ if (app) {
   const noteLine = ledgerView.margin;
   layout.ledgerSlot.appendChild(ledgerPanel);
 
-  const sign = document.createElement('div');
-  sign.textContent = 'CELL 13';
-  sign.style.cssText =
-    'position:absolute;top:56px;left:0;right:0;text-align:center;z-index:1;pointer-events:none;' +
-    'font:28px "JetBrains Mono", monospace;letter-spacing:0.3em;color:#b58a51;';
-  layout.hotelSlot.appendChild(sign);
+  // The "CELL 13" Sign is a Hotel part (parts/sign.ts), drawn on the roof.
 
   const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT);
 
