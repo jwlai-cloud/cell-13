@@ -11,10 +11,11 @@ import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
 import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
 import { VignetteGrainShader } from './vignetteGrain';
-import { createRoomPart, roomWorldPosition, ROOM_HEIGHT, type RoomPart } from './parts/room';
+import { createRoomPart, roomWorldPosition, ROOM_DEPTH, ROOM_HEIGHT, type RoomPart } from './parts/room';
 import { createSignPart, type SignPart } from './parts/sign';
 import { createGuestPart, type GuestPart } from './parts/guest';
 import { createCorridorPart, type CorridorPart } from './parts/corridor';
+import { createLightningPart, type LightningPart } from './parts/lightning';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -46,7 +47,20 @@ export function cameraPositionFor(
   );
 }
 
-export function createHotel(container: HTMLElement, width: number, height: number): Hotel {
+export type HotelOptions = {
+  /** Fire the Lightning flash on the first frame instead of waiting 20 to 40 s (debug query `flash=1`). */
+  forceFlash?: boolean;
+};
+
+/** Window centre relative to its Room centre (matches the window drawn by the Room part). */
+const WINDOW_OFFSET = new THREE.Vector3(0, 0.2, -ROOM_DEPTH / 2 + 0.11);
+
+export function createHotel(
+  container: HTMLElement,
+  width: number,
+  height: number,
+  options: HotelOptions = {},
+): Hotel {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height);
@@ -107,6 +121,11 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
   let corridorParts = new Map<string, CorridorPart>();
   // The roof Sign: one per loaded Level, flickering from load.
   let signPart: SignPart | null = null;
+  // Lightning flashes the whole Hotel at random 20 to 40 s intervals. One per Hotel, never under reduced motion.
+  const lightning: LightningPart = createLightningPart(scene);
+  if (options.forceFlash) lightning.forceFlash();
+  const unlitWindows = new Map<string, THREE.Vector3>();
+  const refreshWindows = (): void => lightning.setUnlitWindows([...unlitWindows.values()]);
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
     for (const p of guestParts.values()) p.dispose();
@@ -117,6 +136,8 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
     guestParts = new Map();
     corridorParts = new Map();
     roomPositions = new Map();
+    unlitWindows.clear();
+    refreshWindows();
   };
 
   const loop = (): void => {
@@ -134,6 +155,7 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
     for (const p of guestParts.values()) p.tick(now);
     for (const p of corridorParts.values()) p.tick(now);
     signPart?.tick(now);
+    lightning.tick(dt * 1000, reducedMotion);
     // Static noise frame under reduced motion: `time` stays fixed.
     if (!reducedMotion) {
       grain.uniforms['time']!.value = ((grain.uniforms['time']!.value as number) + dt) % 1000;
@@ -177,7 +199,11 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
       for (const r of state.rooms) {
         lit.set(r.roomId, r.lit && r.value > 0);
         roomParts.get(r.roomId)?.update(r);
+        const at = roomPositions.get(r.roomId);
+        if (at && !(r.lit && r.value > 0)) unlitWindows.set(r.roomId, at.clone().add(WINDOW_OFFSET));
+        else unlitWindows.delete(r.roomId);
       }
+      refreshWindows();
       // Diff corridors[] against the tracked parts: create on appear, dispose on disappear.
       const wanted = new Set<string>();
       for (const c of state.corridors) {
@@ -237,6 +263,7 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
       running = false;
       cancelAnimationFrame(frame);
       disposeParts();
+      lightning.dispose();
       composer.dispose();
       ground.geometry.dispose();
       (ground.material as THREE.Material).dispose();

@@ -42,7 +42,9 @@ if (app) {
 
   // The "CELL 13" Sign is a Hotel part (parts/sign.ts), drawn on the roof.
 
-  const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT);
+  // Debug entry: ?level=&solved=&flash=. flash=1 fires the Lightning flash on the first frame.
+  const debug = parseDebugQuery(window.location.search);
+  const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT, { forceFlash: debug.flash });
 
   const ledger: Renderer = { render: (s: Snapshot) => ledgerView.render(s) };
   let loadedLevelId = '';
@@ -117,8 +119,6 @@ if (app) {
   });
 
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  // Debug entry: ?level=&solved=&flash=. The flash flag is read for the Lightning part (a later task).
-  const debug = parseDebugQuery(window.location.search);
   const created = createGameState(
     [level1Text, level2Text],
     { ledger, hotel: hotelRenderer, audio, auditor },

@@ -310,7 +310,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 7.5, 16.11_
 
-  - [~] 7.12 Lightning part
+  - [x] 7.12 Lightning part
     - Implement `src/ui/hotel/parts/lightning.ts`: whole-Hotel flash every 20 to 40 s revealing a silhouette in an unlit window; disabled under reduced motion.
     - Commit.
     - _Requirements: 16.12_
