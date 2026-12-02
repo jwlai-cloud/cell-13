@@ -134,6 +134,63 @@ describe('Ledger arrows and clicks', () => {
   });
 });
 
+describe('Ledger with the Formula_Bar', () => {
+  it('setDraft opens an edit that the Cell mirrors', () => {
+    const t = setup();
+    t.model.setDraft('=A1');
+    expect(t.model.getState()).toEqual({ editing: true, draft: '=A1' });
+  });
+
+  it('a pasted draft is cut to 64 characters', () => {
+    const t = setup();
+    t.model.setDraft('8'.repeat(200));
+    expect(t.model.getState().draft).toHaveLength(MAX_CELL_CHARS);
+  });
+
+  it('Enter after a bar draft commits once; Escape after a bar draft commits nothing', () => {
+    const t = setup({ B2: '5' });
+    t.model.setDraft('6');
+    t.press('Enter');
+    expect(t.commits).toEqual([['B2', '6']]);
+    t.model.setDraft('7');
+    t.press('Escape');
+    expect(t.commits).toHaveLength(1);
+    expect(t.texts.get('B2')).toBe('6');
+  });
+
+  it('a printable key on the grid seeds the draft that the bar then shows', () => {
+    const t = setup();
+    t.press('=');
+    expect(t.model.getState()).toEqual({ editing: true, draft: '=' });
+  });
+
+  it('Backspace and Delete on a resting Cell open an empty edit', () => {
+    const t = setup({ B2: '5' });
+    t.press('Delete');
+    expect(t.model.getState()).toEqual({ editing: true, draft: '' });
+  });
+
+  it('arrows move the selection when no draft is in progress and not during one', () => {
+    const t = setup();
+    t.press('ArrowRight');
+    expect(t.selection()).toBe('C2');
+    t.model.setDraft('1');
+    t.press('ArrowLeft');
+    expect(t.selection()).toBe('C2');
+    t.model.click('A1');
+    t.press('ArrowDown');
+    expect(t.selection()).toBe('A2');
+  });
+
+  it('a click ends any draft so focus can move to the bar with the committed text', () => {
+    const t = setup({ A3: '9' });
+    t.model.setDraft('4');
+    t.model.click('A3');
+    expect(t.model.getState().editing).toBe(false);
+    expect(t.texts.get('A3')).toBe('9');
+  });
+});
+
 describe('Ledger flash order', () => {
   it('flashes the changed Cell, then readers in dependency order', () => {
     const result = evaluate(new Map([['A1', '7'], ['B1', '=A1'], ['C1', '=B1']]), GRID);

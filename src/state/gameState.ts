@@ -34,6 +34,8 @@ export type Snapshot = {
   levelCount: number;
   /** Game phase. Always `playing` until the title and card flow arrives. */
   phase: Phase;
+  /** Cells the Player has typed in during this Level (reset when a Level loads). */
+  touched: ReadonlySet<CellAddress>;
   scene: SceneState;
   /** The Night Auditor's note currently showing. */
   note: string;
@@ -58,6 +60,8 @@ export type GameState = {
   /** Commit text to a Cell: evaluate once, then notify all renderers. Invalid addresses are ignored. */
   commit(address: CellAddress, text: string): void;
   select(address: CellAddress): void;
+  /** Record that the Player typed in this Cell during this Level. Repeats and invalid addresses are ignored. */
+  touch(address: CellAddress): void;
   setReducedMotion(on: boolean): void;
   setMuted(on: boolean): void;
   /**
@@ -129,6 +133,7 @@ export function createGameState(
   let flickerTick = 0;
   let note = level.notes.opening;
   let solvedFired = false;
+  const touchedCells = new Set<CellAddress>();
 
   let snapshot = build();
   // A Level started already solved (debug entry) does not fire the solved hook.
@@ -150,6 +155,7 @@ export function createGameState(
       goals,
       levelCount: levelTexts.length,
       phase: 'playing',
+      touched: new Set(touchedCells),
       scene,
       note,
       reducedMotion,
@@ -196,6 +202,7 @@ export function createGameState(
       level = next.level;
       currentIndex = nextIndex;
       cellTexts.clear();
+      touchedCells.clear();
       for (const [address, text] of Object.entries(level.initialCells)) cellTexts.set(address, text);
       selection = START_SELECTION;
       note = level.notes.opening;
@@ -213,6 +220,12 @@ export function createGameState(
       if (!inGrid(level, address) || address === selection) return;
       selection = address;
       snapshot = { ...snapshot, selection };
+      notify();
+    },
+    touch(address) {
+      if (!inGrid(level, address) || touchedCells.has(address)) return;
+      touchedCells.add(address);
+      snapshot = { ...snapshot, touched: new Set(touchedCells) };
       notify();
     },
     setReducedMotion(on) {

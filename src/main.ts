@@ -32,6 +32,7 @@ if (app) {
   const ledgerView = createLedger({
     getCellText: (address) => game?.getCellText(address) ?? '',
     select: (address) => game?.select(address),
+    touch: (address) => game?.touch(address),
     commit: (address, text) => {
       game?.commit(address, text);
       idle.reset();

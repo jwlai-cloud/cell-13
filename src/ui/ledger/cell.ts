@@ -51,6 +51,8 @@ export type LedgerModel = {
   getState(): LedgerEditState;
   /** Select a Cell. Any edit in progress is discarded. */
   click(address: CellAddress): void;
+  /** The Formula_Bar text changed (typed or pasted): start or update the draft, cut to 64 characters. */
+  setDraft(text: string): void;
   /** Returns true when the key was used, so the caller can stop the browser's default action. */
   handleKey(info: KeyInfo): boolean;
 };
@@ -78,6 +80,11 @@ export function createLedgerModel(deps: LedgerModelDeps): LedgerModel {
       if (!locate(address, deps.grid())) return;
       stop();
       deps.select(address);
+    },
+
+    setDraft(text) {
+      editing = true;
+      draft = text.slice(0, MAX_CELL_CHARS);
     },
 
     handleKey(info) {

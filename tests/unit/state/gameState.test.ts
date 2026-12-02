@@ -243,3 +243,26 @@ describe('snapshot goal list (Requirements 3.2, 3.4)', () => {
   });
 });
 });
+
+describe('touch', () => {
+  it('records a typed Cell once and notifies', () => {
+    const { game, calls } = start();
+    expect(game.getSnapshot().touched.size).toBe(0);
+    game.touch('B2');
+    expect([...game.getSnapshot().touched]).toEqual(['B2']);
+    expect(calls.ledger).toHaveLength(2);
+    game.touch('B2');
+    expect(calls.ledger).toHaveLength(2);
+  });
+
+  it('ignores addresses outside the Grid and clears on the next Level', () => {
+    const { game } = start();
+    game.touch('Z9');
+    expect(game.getSnapshot().touched.size).toBe(0);
+    game.touch('B2');
+    game.commit('B2', '5');
+    expect([...game.getSnapshot().touched]).toEqual(['B2']);
+    game.advance();
+    expect(game.getSnapshot().touched.size).toBe(0);
+  });
+});

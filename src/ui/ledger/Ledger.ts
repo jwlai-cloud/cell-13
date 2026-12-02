@@ -14,6 +14,7 @@ import {
   stampFor,
   type LedgerGrid,
 } from './cell';
+import { createFormulaBar, FORMULA_BAR_CSS } from './formulaBar';
 import { createGoalBar, GOAL_BAR_CSS } from './goalBar';
 import { createLiveRegion } from './liveRegion';
 
@@ -21,6 +22,8 @@ export type LedgerDeps = {
   getCellText: (address: CellAddress) => string;
   select: (address: CellAddress) => void;
   commit: (address: CellAddress, text: string) => void;
+  /** The Player started typing in this Cell (first draft). */
+  touch: (address: CellAddress) => void;
 };
 
 export type Ledger = {
@@ -69,7 +72,8 @@ const LEDGER_CSS = `
 @keyframes c13-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
-${GOAL_BAR_CSS}`;
+${GOAL_BAR_CSS}
+${FORMULA_BAR_CSS}`;
 
 export function createLedger(deps: LedgerDeps): Ledger {
   const style = document.createElement('style');
@@ -95,13 +99,38 @@ export function createLedger(deps: LedgerDeps): Ledger {
   liveEl.className = 'c13-live';
   const live = createLiveRegion(liveEl);
   const goalBar = createGoalBar({ announce: (text) => live.announce(text) });
-  root.append(heading, goalBar.element, gridEl, stampNote, margin, liveEl);
+  const bar = createFormulaBar({
+    onInput(text) {
+      const wasEditing = model.getState().editing;
+      model.setDraft(text);
+      if (!wasEditing) deps.touch(currentSelection());
+      draw();
+    },
+    onEnter() {
+      if (model.getState().editing) model.handleKey({ key: 'Enter' });
+      gridEl.focus();
+      draw();
+    },
+    onEscape() {
+      model.handleKey({ key: 'Escape' });
+      draw();
+    },
+    onBlur() {
+      // Leaving the bar abandons an unfinished edit, like Escape.
+      if (!model.getState().editing) return;
+      model.handleKey({ key: 'Escape' });
+      draw();
+    },
+  });
+  root.append(heading, goalBar.element, bar.element, gridEl, stampNote, margin, liveEl);
 
   let snapshot: Snapshot | null = null;
   let builtFor = '';
   const cellEls = new Map<CellAddress, HTMLElement>();
   let lastTexts = new Map<CellAddress, string>();
   let lastLevelId = '';
+
+  const currentSelection = (): CellAddress => snapshot?.selection ?? 'B2';
 
   const model = createLedgerModel({
     grid: () => snapshot?.level.grid ?? { columns: 0, rows: 0 },
@@ -139,7 +168,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
         cell.addEventListener('mousedown', (event) => {
           event.preventDefault();
           model.click(address);
-          gridEl.focus();
+          bar.focus();
           draw();
         });
         gridEl.appendChild(cell);
@@ -152,6 +181,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
     if (!snapshot) return;
     const { level, result, selection } = snapshot;
     const edit = model.getState();
+    bar.show(selection, edit.editing ? edit.draft : deps.getCellText(selection));
     for (const [address, el] of cellEls) {
       const selected = address === selection;
       const isEditing = selected && edit.editing;
@@ -213,13 +243,13 @@ export function createLedger(deps: LedgerDeps): Ledger {
   }
 
   gridEl.addEventListener('keydown', (event) => {
+    const wasEditing = model.getState().editing;
     if (model.handleKey(event)) event.preventDefault();
+    const editing = model.getState().editing;
+    if (editing && !wasEditing) deps.touch(currentSelection());
     draw();
-  });
-  gridEl.addEventListener('blur', () => {
-    // Leaving the grid abandons an unfinished edit, like Escape.
-    model.handleKey({ key: 'Escape' });
-    draw();
+    // A printable key, Backspace or Enter on the grid opens an edit: hand it to the Formula_Bar.
+    if (editing && !wasEditing) bar.focus();
   });
 
   return {
@@ -252,7 +282,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
       margin.replaceChildren(ink);
     },
     announce: (text) => live.announce(text),
-    focus: () => gridEl.focus(),
+    focus: () => bar.focus(),
     dispose() {
       root.remove();
       style.remove();

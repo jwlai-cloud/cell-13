@@ -47,7 +47,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 3.1, 3.2, 3.5, 3.6, 3.7, 3.8, 3.9, 21.5_
 
-- [ ] 3. Formula bar and real text input
+- [x] 3. Formula bar and real text input
   - Create `src/ui/ledger/formulaBar.ts` with a real `<input type="text">` (`maxlength=64`, autocomplete, spellcheck and autocapitalize off, `aria-label` naming the selected Cell, 36 px tall, 16 px text) and an address chip.
   - Change `Ledger.ts` and `cell.ts`: click selects and focuses the bar; a printable key on the grid focuses the bar and seeds the draft; the Cell mirrors the draft live; Enter commits; Escape reverts; arrows move the selection when no draft is in progress. Keep the red-ink stamp and the selection and focus indicators.
   - Add `touch(address)` to `GameState` (records that the Cell was typed in this Level) and call it from the first draft.
