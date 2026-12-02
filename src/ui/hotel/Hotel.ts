@@ -25,6 +25,8 @@ export type Hotel = {
   setReducedMotion(on: boolean): void;
   /** Warm the whole Hotel briefly (Level solved). Held steady under reduced motion. */
   warm(): void;
+  /** Run `cb` once no Guest is walking (at once if none is). Level completion waits for arrival. */
+  whenGuestsSettled(cb: () => void): void;
   resize(width: number, height: number): void;
   dispose(): void;
 };
@@ -199,6 +201,20 @@ export function createHotel(container: HTMLElement, width: number, height: numbe
     },
     warm(): void {
       warmLeft = WARM_SECONDS;
+    },
+    whenGuestsSettled(cb: () => void): void {
+      const parts = [...guestParts.values()];
+      let pending = parts.length;
+      if (pending === 0) {
+        cb();
+        return;
+      }
+      for (const p of parts) {
+        p.whenSettled(() => {
+          pending -= 1;
+          if (pending === 0) cb();
+        });
+      }
     },
     resize(w: number, h: number): void {
       renderer.setSize(w, h);

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { GuestTrait } from '../../../level/schema';
 import { PALETTE } from '../palette';
-import { ROOM_HEIGHT } from './room';
+import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
 
 export type GuestPartState = {
   visible: boolean;
@@ -16,6 +16,10 @@ export type GuestPartState = {
 
 export type GuestPart = {
   update(state: GuestPartState): void;
+  /** True from the start of a walk until the Guest has settled in the destination Room. */
+  isWalking(): boolean;
+  /** Call `cb` once the Guest is standing still. Runs at once when no walk is in progress. */
+  whenSettled(cb: () => void): void;
   /** Advance the bobbing. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
@@ -27,6 +31,48 @@ export const GUEST_OPACITY = 0.55;
 /** Bob amplitude in world units and angular speed in radians per second. */
 export const BOB_AMPLITUDE = 0.06;
 export const BOB_SPEED = 2.2;
+
+/** Walk along the Corridor, then drift through the destination wall. Seconds. */
+export const WALK_SECONDS = 1.2;
+export const DRIFT_SECONDS = 0.6;
+/** Trail afterimages: spawn spacing and fade time. The fade stays under the 1.5 s limit. */
+export const TRAIL_SPAWN_SECONDS = 0.1;
+export const TRAIL_FADE_SECONDS = 1.2;
+export const TRAIL_MAX = 16;
+const TRAIL_OPACITY = 0.3;
+/** Sheet opacity while the Guest is inside the destination wall. */
+const WALL_OPACITY = 0.2;
+
+export type WalkPose = { x: number; y: number; z: number; opacity: number; phase: 'walk' | 'drift' | 'done' };
+
+/**
+ * Pose of a Guest `elapsed` seconds into a move from `from` to `to` (Room floor positions).
+ * Walk phase: straight along the Corridor to the destination wall. Drift phase: through the wall to
+ * the Room centre, fading to WALL_OPACITY at the wall and back. Pure and deterministic.
+ */
+export function walkPose(elapsed: number, from: THREE.Vector3, to: THREE.Vector3): WalkPose {
+  const dir = to.clone().sub(from);
+  const len = dir.length();
+  if (len === 0) return { x: to.x, y: to.y, z: to.z, opacity: GUEST_OPACITY, phase: 'done' };
+  dir.divideScalar(len);
+  const wall = to.clone().addScaledVector(dir, -ROOM_WIDTH / 2);
+  if (elapsed < WALK_SECONDS) {
+    const k = Math.max(0, elapsed) / WALK_SECONDS;
+    const p = from.clone().lerp(wall, k);
+    return { x: p.x, y: p.y, z: p.z, opacity: GUEST_OPACITY, phase: 'walk' };
+  }
+  const d = (elapsed - WALK_SECONDS) / DRIFT_SECONDS;
+  if (d >= 1) return { x: to.x, y: to.y, z: to.z, opacity: GUEST_OPACITY, phase: 'done' };
+  const p = wall.clone().lerp(to, d);
+  const dip = Math.sin(Math.PI * d);
+  return { x: p.x, y: p.y, z: p.z, opacity: GUEST_OPACITY - (GUEST_OPACITY - WALL_OPACITY) * dip, phase: 'drift' };
+}
+
+/** Trail afterimage opacity at an age in seconds. Zero from TRAIL_FADE_SECONDS on. */
+export function trailOpacity(age: number): number {
+  if (age < 0 || age >= TRAIL_FADE_SECONDS) return 0;
+  return TRAIL_OPACITY * (1 - age / TRAIL_FADE_SECONDS);
+}
 
 /** Vertical bob offset at a time. Deterministic. */
 export function bobOffset(timeSec: number, phase: number): number {
@@ -123,27 +169,119 @@ export function createGuestPart(scene: THREE.Scene, guestId: string): GuestPart 
 
   scene.add(group);
 
+  // Trail: a pool of faint sheet silhouettes left behind while walking. Own group in the scene so
+  // they stay where they were spawned.
+  const trailGroup = new THREE.Group();
+  trailGroup.name = `trail:${guestId}`;
+  scene.add(trailGroup);
+  const trailGeo = new THREE.CylinderGeometry(0.22, 0.42, 1.0, 12);
+  geometries.push(trailGeo);
+  const trail: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; born: number }[] = [];
+  for (let i = 0; i < TRAIL_MAX; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: PALETTE.ghostCyan,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    materials.push(mat);
+    const mesh = new THREE.Mesh(trailGeo, mat);
+    mesh.visible = false;
+    trailGroup.add(mesh);
+    trail.push({ mesh, mat, born: -Infinity });
+  }
+  let nextTrail = 0;
+  let lastSpawn = -Infinity;
+
   let reducedMotion = false;
   let phase = 0;
   for (let i = 0; i < guestId.length; i++) phase += guestId.charCodeAt(i) * (i + 1);
 
+  // Walk state. `placed` is the floor position the Guest currently stands at (or walks toward).
+  const FLOOR_OFFSET = ROOM_HEIGHT / 2 - 0.05;
+  let placedRoom: THREE.Vector3 | null = null;
+  let wasVisible = false;
+  let walk: { from: THREE.Vector3; to: THREE.Vector3; start: number | null } | null = null;
+  const settledCallbacks: Array<() => void> = [];
+  const flushSettled = (): void => {
+    for (const cb of settledCallbacks.splice(0)) cb();
+  };
+  const endWalk = (): void => {
+    walk = null;
+    sheetMat.opacity = GUEST_OPACITY;
+    flushSettled();
+  };
+  const floorOf = (p: THREE.Vector3): THREE.Vector3 => new THREE.Vector3(p.x, p.y - FLOOR_OFFSET, p.z);
+
   return {
     update(state: GuestPartState): void {
+      const target = state.position;
+      const moved = placedRoom !== null && !placedRoom.equals(target);
+      if (moved && wasVisible && state.visible && !reducedMotion) {
+        // Walk from where the Guest stands now (mid-walk moves restart from the current spot).
+        const from = walk ? group.position.clone() : floorOf(placedRoom!);
+        walk = { from, to: floorOf(target), start: null };
+      } else if (moved) {
+        // Reduced motion or not on screen: show the end state at once.
+        if (walk) endWalk();
+      }
+      placedRoom = target.clone();
+      wasVisible = state.visible;
       group.visible = state.visible;
-      group.position.copy(state.position);
-      // Stand on the Room floor (the Room centre sits half a room height above it).
-      group.position.y -= ROOM_HEIGHT / 2 - 0.05;
+      if (!walk) {
+        group.position.copy(target);
+        // Stand on the Room floor (the Room centre sits half a room height above it).
+        group.position.y -= FLOOR_OFFSET;
+      }
       if (state.trait !== currentTrait) buildTrait(state.trait);
+    },
+    isWalking(): boolean {
+      return walk !== null;
+    },
+    whenSettled(cb: () => void): void {
+      if (walk === null) cb();
+      else settledCallbacks.push(cb);
     },
     tick(timeSec: number): void {
       body.position.y = reducedMotion ? 0 : bobOffset(timeSec, phase);
+      if (walk) {
+        if (walk.start === null) walk.start = timeSec;
+        const elapsed = timeSec - walk.start;
+        const pose = walkPose(elapsed, walk.from, walk.to);
+        group.position.set(pose.x, pose.y, pose.z);
+        sheetMat.opacity = pose.opacity;
+        if (timeSec - lastSpawn >= TRAIL_SPAWN_SECONDS && pose.phase !== 'done') {
+          lastSpawn = timeSec;
+          const t = trail[nextTrail]!;
+          nextTrail = (nextTrail + 1) % TRAIL_MAX;
+          t.born = timeSec;
+          t.mesh.position.set(pose.x, pose.y + 0.5, pose.z);
+          t.mesh.visible = true;
+        }
+        if (pose.phase === 'done') endWalk();
+      }
+      for (const t of trail) {
+        if (!t.mesh.visible) continue;
+        const o = trailOpacity(timeSec - t.born);
+        t.mat.opacity = o;
+        if (o === 0) t.mesh.visible = false;
+      }
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
-      if (on) body.position.y = 0;
+      if (on) {
+        body.position.y = 0;
+        for (const t of trail) t.mesh.visible = false;
+        if (walk && placedRoom) {
+          group.position.copy(placedRoom);
+          group.position.y -= FLOOR_OFFSET;
+          endWalk();
+        }
+      }
     },
     dispose(): void {
       scene.remove(group);
+      scene.remove(trailGroup);
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       glow.dispose();

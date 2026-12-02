@@ -288,7 +288,7 @@ Rules that apply to every sub-task below (not repeated in each one):
     - Commit.
     - _Requirements: 13.1, 13.2, 13.4, 13.8, 13.9_
 
-  - [~] 7.8 Guest walk, wall drift and Trail
+  - [x] 7.8 Guest walk, wall drift and Trail
     - In the Guest part and Hotel root: when `guests[].roomId` changes, walk the Guest along the Corridor, drift through the destination wall into the Room, spawn a faint Trail that fades within 1.5 s. Level 2 completes (chord, no ending) once the objective is met and the Guest has arrived.
     - Commit.
     - _Requirements: 13.3, 13.6, 13.10, 16.13_

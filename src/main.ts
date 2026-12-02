@@ -80,17 +80,20 @@ if (app) {
       solved: debug.solved,
       hooks: {
         onSolved: () => {
-          playSolvedChord();
-          hotel.warm();
-          // No menu: move on by itself. On the last Level advance() declines and the Hotel stays solved.
-          window.setTimeout(() => {
-            const next = game?.advance();
-            if (next && !next.ok && next.reason !== 'last-level') {
-              const failure = next as { fieldPath: string; reason: string };
-              noteLine.textContent = levelStampText(failure.fieldPath, failure.reason);
-              noteLine.style.color = '#8c1c13';
-            }
-          }, ADVANCE_DELAY_MS);
+          // The Level completes once the objective is met and the Guest has arrived.
+          hotel.whenGuestsSettled(() => {
+            playSolvedChord();
+            hotel.warm();
+            // No menu: move on by itself. On the last Level advance() declines and the Hotel stays solved.
+            window.setTimeout(() => {
+              const next = game?.advance();
+              if (next && !next.ok && next.reason !== 'last-level') {
+                const failure = next as { fieldPath: string; reason: string };
+                noteLine.textContent = levelStampText(failure.fieldPath, failure.reason);
+                noteLine.style.color = '#8c1c13';
+              }
+            }, ADVANCE_DELAY_MS);
+          });
         },
       },
     },
