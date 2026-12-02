@@ -91,3 +91,15 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 26 tests in 6 files passed. `npx tsc --noEmit` passed.
 - Surprise: the `execute_bash` hang recurred on a plain `ls`/`git log` chain. The `/tmp` background-script workaround worked again.
 - Not pushed: pushing waits for the user's approval.
+### Task 3.5: dependency graph and Evaluator (2026-12-02)
+- Added `src/evaluator/graph.ts` (`buildGraph`, `analyseGraph`, `DependencyGraph`) and `src/evaluator/evaluate.ts` (`evaluate`).
+- `buildGraph` gives a reference one edge and literals and empty Cells none. `analyseGraph` is an iterative three-colour depth-first walk with an explicit stack, no recursion. A back edge to an in-progress Cell marks the stack segment as cycle members. A pass over the finish order then marks every transitive dependant. The finish order is the evaluation order.
+- Decision: a Cell with a parse or range diagnostic gets value 0 and no dependencies. Its dependants read that 0 like any value and get no diagnostic of their own. Error propagation (`#REF!` bricking a door) belongs to Spec 2. Documented at the top of `evaluate.ts`.
+- Decision: cycle Cells and their dependants each get one `kind: 'cycle'` diagnostic and value 0. The reason says whether the Cell is part of the circular reference or depends on one.
+- Decision: Grid sides must be positive integers and are capped at 6, so at most 36 Cells are evaluated. An invalid Grid size gives an empty result. Only exact upper-case in-grid keys of `cellTexts` are read; other keys (`Z9`, `a1`) are ignored and get no entry. Every in-grid Cell has an entry in `values` and `dependencies`, including Cells absent from `cellTexts`.
+- Decision: `values`, `dependencies` and `diagnostics` follow Grid reading order (A1, B1, ..., A2, ...), so insertion order of `cellTexts` cannot change the result. Each Cell resolves its direct references once (capped at 36), reading values already computed in dependency order.
+- Added `tests/unit/evaluator/graph.test.ts` (6 tests) and `tests/unit/evaluator/evaluate.test.ts` (9 tests): three-reference chain, self-reference, two-Cell cycle, dependant of a cycle, reference to an empty or absent Cell, reference to a literal, parse/range Cells and their dependants, entries for every in-grid Cell, and insertion order. `npm test`: 41 tests in 8 files passed on the first run. `npx tsc --noEmit` passed.
+- Check: a grep of `src/evaluator/` for `eval(`, `Function(` and `import(` found nothing.
+- Surprise: the first draft computed cycle taint while finishing each node and then re-propagated afterwards. Both passes were not needed, so the in-loop check was removed and only the post-pass kept.
+- Surprise: the `execute_bash` hang recurred on `ls`, `grep` and `date`. The `/tmp` background-script workaround worked again.
+- Not pushed: pushing waits for the user's approval.
