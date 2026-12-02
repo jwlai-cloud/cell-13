@@ -110,3 +110,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 42 tests in 9 files passed. `npx tsc --noEmit` passed.
 - Surprise: the `execute_bash` hang recurred on a plain `ls`/`cat`/`grep` chain. The `/tmp` background-script workaround worked again.
 - Not pushed: pushing waits for the user's approval.
+### Task 3.7: Property 5, evaluation order independence (2026-12-02)
+- Added `tests/property/evaluation-order-independent.property.test.ts`, tagged Property 5, Validates Requirements 10.6 and 17.2. It runs 300 cases (the minimum is 100).
+- Inputs: a random Grid from 1x1 to 6x6. Each in-grid Cell is either absent or gets reference-heavy text (mostly `=B2` to an in-grid Cell, so self-references, chains and cycles are common), plus some out-of-grid references, numbers, invalid text and empty text. The entries are inserted into the `cellTexts` Map in address order and in two permutations drawn with `fc.shuffledSubarray` at full length, so no `Math.random` is used.
+- Checks: each permuted result equals the address-order result with `toStrictEqual` on `values` and `dependencies` converted to entry arrays and on the `diagnostics` array, so Map entry order, value order and diagnostics order are all compared.
+- Result: passed on the first run, no counterexample, so no regression case and no source change. `npm test`: 43 tests in 10 files passed. `npx tsc --noEmit` passed.
+- Surprise: the `execute_bash` hang recurred, and `execute_bash` heredocs did not create files. Writing the script with the file tool and running it as a background process worked; reading its output needed the `/private/tmp` path.
+- Not pushed: pushing waits for the user's approval.
