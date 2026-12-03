@@ -1,8 +1,8 @@
 # Cell 13: The Hotel That Calculates
 
-A haunted hotel is run by its ledger: every formula you write builds the hotel, and every spreadsheet error becomes a haunting you can use.
+A haunted hotel is run from its reception desk: every formula you write builds the hotel, and every spreadsheet error becomes a haunting you can use.
 
-Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein category). The left side of the screen is a paper ledger. The right side is a small 3D hotel. What you write in the ledger decides which rooms light up, which corridors exist, and where the guests go.
+Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein category). The left side of the screen is the hotel's reception desk: a rack of brass room keys, one key per cell, with a formula bar and brass buttons under it. The right side is a small 3D hotel. What you write at the desk decides which rooms light up, which corridors exist, and where the guests go.
 
 **Play online:** https://jwlai-cloud.github.io/cell-13/
 
@@ -20,29 +20,33 @@ The game is a static site. It has no backend, no accounts, no API keys and no ru
 
 ## How to play
 
-1. The game opens on the Title_Card ("Cell 13", one line and a **Start** button) over the title backdrop. Start also unlocks sound.
+1. The game opens on the Title_Card ("Cell 13", one line and a **Start** button) over the title backdrop. Start also unlocks sound. A small **Free play** link under Start opens the sandbox: the full 6 by 6 grid with no goals and no Stars.
 2. Level 1 is guided. The screen dims except for room B2 and its key, a pointing hand shows where to click, and the ghost says each step: click my room, type a number, press Enter. A **Skip tutorial** link is always there. The tutorial runs once per page load.
-3. Select a cell by clicking its room in the hotel, its key in the ledger, or with the arrow keys.
-4. Build the value with the brass Formula_Buttons under the formula bar (digits for Level 1, `=` for Level 2, `=`, `SUM(` and `)` from Level 3) or type it into the formula bar. While a formula that starts with `=` is open, clicking a room types its address (for example `A1`), and dragging from one room to another types a range (for example `A1:C1`). Press **Enter** (the green button or the key) to commit, or **Escape** to throw the edit away. While you type, the hotel shows a faint preview of what Enter will do.
+3. Select a cell by clicking its room in the hotel, its brass key on the reception desk, or with the arrow keys.
+4. Build the value with the brass Formula_Buttons under the formula bar (each level shows only the buttons it needs: digits for Level 1, `=` for Levels 2 and 3, `=`, `SUM(` and `)` from Level 4) or type it into the formula bar. While a formula that starts with `=` is open, clicking a room types its address (for example `A1`), and dragging from one room to another types a range (for example `A1:C1`). Press **Enter** (the green button or the key) to commit, or **Escape** to throw the edit away. While you type, the hotel shows a faint preview of what Enter will do.
 5. Watch the hotel. A room bound to a cell lights up when that cell holds a number above 0.
 6. Read the instruction line above the key rack. It always says the next thing to do. A wrong try gets a short line from the guest in its speech bubble. **Hint** and **Restart** buttons are always there; the Hint button pulses after two wrong tries or after 20 seconds with no edit, and the hint opens by itself after three wrong tries.
-7. When a level is solved, a "Level complete" card appears with up to three Stars: one for solving, one for solving without a hint and one for solving in under a minute. Missing Stars say why. Press **Next room** to move on. Solving Level 5 opens the hidden thirteenth room and an end card with your Star total, then a free-play sandbox (no Stars there).
+7. When a level is solved, a "Level complete" card appears with up to three Stars: one for solving, one for solving without a hint and one for solving in under a minute. Missing Stars say why. Some levels end with a small moment of their own first: in Level 3 the porter drops his suitcase and bows, in Level 6 bats circle the tower, and in Level 7 the Night Auditor's shadow rises, tips his hat and sinks. Press **Next room** to move on.
+8. Solving Level 8 opens the hidden thirteenth room and the end card: "Cell 13 is open. You built the hotel." with your Star total out of 24. **Play again** goes back to Level 1 with the Stars reset.
 
-The goal bar above the ledger reads "Level N of 8" with the level name, and lists the goals with tick boxes.
+The goal bar above the key rack reads "Level N of 8" with the level name, and lists the goals with tick boxes.
 
-Five levels in this version:
+Eight levels in this version:
 
 - **Level 1, "Lights On"**: put a number in the room's cell and the room lights up.
 - **Level 2, "The Corridor"**: point one room's cell at another with a reference such as `=A1`. A corridor grows between the two rooms and a guest walks along it.
-- **Level 3, "The Long Table"**: three ghosts hold 4, 7 and 9 in A1, B1 and C1. Write `=SUM(A1:C1)` in B2. The dining room widens across three slots and the ghosts sit down, one per seat. A plain number in B2 does not count, even if it equals the total.
-- **Level 4, "The Loop"**: three rooms on floor 2 wait on each other in a circle, so the hotel opens haunted. Break the loop so all three rooms light. The notes nudge but do not give the answer.
-- **Level 5, "Cell 13"**: make C3 equal exactly 13 with a formula. Typing 13 does not count, and several formulas work. Solving it unfolds a thirteenth room on the roof, the ghosts fly up to it, and the end card opens a sandbox on the full grid.
+- **Level 3, "The Chain"**: the porter in A1 sends his suitcase to B1 and then on to C1. Write `=A1` in B1 and `=B1` in C1; the porter walks two corridors, one after the other. `=A1` in C1 does not count for the second hop.
+- **Level 4, "The Long Table"**: three ghosts hold 4, 7 and 9 in A1, B1 and C1. Write `=SUM(A1:C1)` in B2. The dining room widens across three slots and the ghosts sit down, one per seat. A plain number in B2 does not count, even if it equals the total.
+- **Level 5, "The Loop"**: three rooms on floor 2 wait on each other in a circle, so the hotel opens haunted. Break the loop so all three rooms light. The notes nudge but do not give the answer.
+- **Level 6, "The Tower"**: the tower in column A holds 2, 5 and 1 and the cellar in B1 holds 4. Add the tower up in B2 with a SUM down the column (8), then make C3 equal 12 with a formula, for example `=SUM(B1:B2)`.
+- **Level 7, "The Séance"**: B1 holds `=SUM(A1:C1)`, a sum that counts its own room, so the hotel opens haunted. Break the loop (clear B1 or give it a plain number), then make B2 equal 13 with a formula. More than one answer works.
+- **Level 8, "Cell 13"**: make C3 equal exactly 13 with a formula. Typing 13 does not count, and several formulas work. Solving it unfolds a thirteenth room on the roof, the ghosts fly up to it, and the end card shows your Stars.
 
 ### The haunting
 
 When a formula loops back on itself (for example `A2` points at `C2`, `B2` at `A2` and `C2` at `B2`), the hotel is haunted. The sky turns red, red eyes open in the windows, lamps go out, the loop rooms flicker, the ghosts are frightened, a huge shadow of the Night Auditor rises behind the roof, lightning flashes and the music drops to a slow waltz. It always ends the moment the loop is broken, and the hotel returns to its calm state. In the calm state there is a far flash of lightning and a bat across the moon every 20 to 40 seconds. With reduced motion switched on there is no shake and no flash.
 
-Controls: mouse and keyboard only (click a cell or use the arrow keys, type in the formula bar, **Enter** to commit, **Escape** to cancel). The ledger has a **Mute** button, a music switch, a volume control and a **Reduced motion** switch, all reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
+Controls: mouse and keyboard only (click a cell or use the arrow keys, type in the formula bar, **Enter** to commit, **Escape** to cancel). The reception desk has a **Mute** button, a music switch, a volume control and a **Reduced motion** switch, all reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
 
 ## Debug query
 
@@ -108,7 +112,11 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `objectives[]` (`noCycle`) | `{ kind: "noCycle" }` | Met while no cell in the grid is part of a circular reference. |
 | `objectives[]` (`roomsLit`) | `{ kind: "roomsLit"; roomIds: string[] }` | Met while every listed room's cell holds a number above 0. |
 | `objectives[]` (`cellEqualsViaFormula`) | `{ kind: "cellEqualsViaFormula"; cell: CellAddress; value: number }` | Met while the cell evaluates to `value` and its text is a formula (starts with `=`). Typing the number itself does not count. |
-| `finale` | `"thirteenthRoom"` (optional) | Played when the level is solved: the hidden thirteenth room unfolds on the roof, the ghosts fly up to it, and the end card opens the sandbox. |
+| `finale` | `"thirteenthRoom"` (optional) | Played when the level is solved: the hidden thirteenth room unfolds on the roof, the ghosts fly up to it, and the end card follows with the Star total and **Play again**. |
+| `moment` | `object` (optional) | The level's own short solve moment, under two seconds, played with the confetti. None under reduced motion. |
+| `moment` (`guestBow`) | `{ kind: "guestBow"; guestId: string }` | The guest drops its trait and bows (Level 3). |
+| `moment` (`batsCircle`) | `{ kind: "batsCircle"; roomIds: string[] }` | The celebration bats circle these rooms (Level 6, the tower). |
+| `moment` (`shadowTipHat`) | `{ kind: "shadowTipHat" }` | The Night Auditor's shadow rises a little, tips his hat and sinks (Level 7). |
 | `storedSolution` | `Array<{ cell: CellAddress; text: string }>` | An ordered list of cell edits that solves the level. Tests check that it does. |
 | `notes` | `{ opening: string; hint: string; solved: string }` | The Night Auditor's notes for this level. |
 | `notes.opening` | `string` | Shown when the level starts. |
@@ -120,7 +128,7 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `guide.tutorial` | `boolean` (optional) | Run the guided tutorial on this level (Level 1). |
 | `guide.answer` | `string` (optional) | In `goal` mode, the second Hint press shows this text. |
 
-Example (Level 5):
+Example (Level 8):
 
 ```json
 "guide": {
@@ -132,13 +140,13 @@ Example (Level 5):
 
 `CellAddress` is a column letter followed by a row number, such as `"B2"`.
 
-### Level 4 and Level 5 examples
+### Level 5, Level 7 and Level 8 examples
 
-Level 4 opens haunted because its starting cells loop. Its two objectives use `noCycle` and `roomsLit`:
+Level 5 opens haunted because its starting cells loop. Its two objectives use `noCycle` and `roomsLit`:
 
 ```json
 {
-  "id": "level-4",
+  "id": "level-5",
   "initialCells": { "A2": "=C2", "B2": "=A2", "C2": "=B2" },
   "objectives": [
     { "kind": "noCycle", "label": "Break the loop" },
@@ -147,11 +155,25 @@ Level 4 opens haunted because its starting cells loop. Its two objectives use `n
 }
 ```
 
-Level 5 uses `cellEqualsViaFormula` and the `finale` field:
+Level 7 also opens haunted, and its `moment` lets the Auditor's shadow tip his hat when it is solved:
 
 ```json
 {
-  "id": "level-5",
+  "id": "level-7",
+  "initialCells": { "A1": "6", "B1": "=SUM(A1:C1)", "C1": "7" },
+  "objectives": [
+    { "kind": "noCycle", "label": "Break the loop" },
+    { "kind": "cellEqualsViaFormula", "cell": "B2", "value": 13, "label": "Make B2 equal 13 with a formula" }
+  ],
+  "moment": { "kind": "shadowTipHat" }
+}
+```
+
+Level 8 uses `cellEqualsViaFormula` and the `finale` field:
+
+```json
+{
+  "id": "level-8",
   "finale": "thirteenthRoom",
   "objectives": [
     { "kind": "cellEqualsViaFormula", "cell": "C3", "value": 13, "label": "Make C3 equal 13 with a formula. Typing 13 does not count." }
@@ -159,7 +181,7 @@ Level 5 uses `cellEqualsViaFormula` and the `finale` field:
 }
 ```
 
-Both are excerpts. A real level file also needs every field in the table above.
+All three are excerpts. A real level file also needs every field in the table above.
 
 ### Complete example
 
@@ -194,7 +216,7 @@ Both are excerpts. A real level file also needs every field in the table above.
   "notes": {
     "opening": "The annex is dark and the porter is restless. Try pointing B1 at A1.",
     "hint": "A number in B1 lights a lamp, not a corridor. Try typing =A1 into B1.",
-    "solved": "The porter has arrived. Nobody tipped him. Try the next page of the ledger."
+    "solved": "The porter has arrived. Nobody tipped him. Click Next room."
   }
 }
 ```
