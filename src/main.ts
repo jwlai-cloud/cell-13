@@ -19,7 +19,7 @@ import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
 import { createGameState, DEFAULT_VOLUME, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
 import { COMPLETE_CARD, END_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD } from './auditor/uiCopy';
-import { renderStars } from './ui/cards/stars';
+import { renderStars, renderStarTotal } from './ui/cards/stars';
 import { createCoach, type CoachRect } from './ui/guide/coach';
 import { tutorialTargets } from './guide/tutorial';
 import { createCompleteCard } from './ui/cards/completeCard';
@@ -187,7 +187,7 @@ if (app) {
     layout.hotelSlot,
     END_CARD,
     () => {
-      if (game) showError(game.startSandbox());
+      if (game) showError(game.playAgain());
     },
     ledgerPanel,
   );
@@ -206,9 +206,12 @@ if (app) {
         completeCard.show(s.reducedMotion);
       } else if (wanted === 'end') {
         idle.stop();
-        // The last Level's Stars and the total over every Level (none after a debug-solved start).
+        // The last Level's Stars and the total over every Level, out of 24 (only the total after a
+        // debug-solved start, where the last Level gave no Stars).
         endCard.setExtra(
-          s.guide.lastStars ? renderStars(s.guide.lastStars, STAR_COPY, { reducedMotion: s.reducedMotion, total: s.guide.total }) : null,
+          s.guide.lastStars
+            ? renderStars(s.guide.lastStars, STAR_COPY, { reducedMotion: s.reducedMotion, total: s.guide.total })
+            : renderStarTotal(s.guide.total, STAR_COPY),
         );
         endCard.show(s.reducedMotion);
       } else {
@@ -315,6 +318,13 @@ if (app) {
             game?.startPlaying();
             ledgerView.focus();
             idle.reset();
+            void engine?.start();
+          },
+          // The sandbox is reachable only from here now (handover 18), not from the End_Card.
+          onFreePlay: () => {
+            titleCard.hide();
+            if (game) showError(game.startSandbox());
+            ledgerView.focus();
             void engine?.start();
           },
         },

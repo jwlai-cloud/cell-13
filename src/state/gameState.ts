@@ -126,8 +126,13 @@ export type GameState = {
    * last Level go to `end`. Any other phase, or an invalid next Level, leaves the game unchanged.
    */
   next(): AdvanceResult;
-  /** End_Card button: load the sandbox (6 by 6, no objectives). Only from `end`. */
+  /** The Title_Card's Free play link: load the sandbox (6 by 6, no objectives). Only from `title`. */
   startSandbox(): AdvanceResult;
+  /**
+   * The End_Card's Play again button: back to Level 1 in `playing`, with every Star forgotten (the total
+   * starts again from 0). Only from `end`. The Tutorial still runs only once per page load.
+   */
+  playAgain(): AdvanceResult;
   /** Reset the Cells to the Level's start, select B2, show the opening note. Playing and sandbox only. */
   restart(): void;
   /**
@@ -419,11 +424,22 @@ export function createGameState(
       return game.advance();
     },
     startSandbox() {
-      if (phase !== 'end' || options.sandboxText === undefined) return { ok: false, reason: 'not-available' };
+      if (phase !== 'title' || options.sandboxText === undefined) return { ok: false, reason: 'not-available' };
       const loadedSandbox = loadLevelFromJson(options.sandboxText);
       if (!loadedSandbox.ok) return loadedSandbox;
       phase = nextPhase(phase, { type: 'openSandbox' });
       resetTo(loadedSandbox.level, -1);
+      snapshot = { ...snapshot, phase };
+      notify();
+      return { ok: true };
+    },
+    playAgain() {
+      if (phase !== 'end') return { ok: false, reason: 'not-available' };
+      const first = loadLevelFromJson(levelTexts[0] ?? '');
+      if (!first.ok) return first;
+      guide.resetStars();
+      phase = nextPhase(phase, { type: 'playAgain' });
+      resetTo(first.level, 0);
       snapshot = { ...snapshot, phase };
       notify();
       return { ok: true };

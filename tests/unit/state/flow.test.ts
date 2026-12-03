@@ -7,7 +7,20 @@ describe('nextPhase', () => {
     expect(nextPhase('playing', { type: 'solved' })).toBe('complete');
     expect(nextPhase('complete', { type: 'next', hasNextLevel: true })).toBe('playing');
     expect(nextPhase('complete', { type: 'next', hasNextLevel: false })).toBe('end');
-    expect(nextPhase('end', { type: 'openSandbox' })).toBe('sandbox');
+    expect(nextPhase('end', { type: 'playAgain' })).toBe('playing');
+    expect(nextPhase('title', { type: 'openSandbox' })).toBe('sandbox');
+  });
+
+  it('opens the sandbox only from the title (the Free play link), never from the end card', () => {
+    for (const p of ['playing', 'complete', 'end', 'sandbox'] as Phase[]) {
+      expect(nextPhase(p, { type: 'openSandbox' })).toBe(p);
+    }
+  });
+
+  it('plays again only from the end card', () => {
+    for (const p of ['title', 'playing', 'complete', 'sandbox'] as Phase[]) {
+      expect(nextPhase(p, { type: 'playAgain' })).toBe(p);
+    }
   });
 
   it('sends a finale solve straight to the end, skipping the complete card', () => {
@@ -39,6 +52,9 @@ describe('nextPhase', () => {
     expect(nextPhase('complete', { type: 'solved' })).toBe('complete');
     expect(nextPhase('end', { type: 'start' })).toBe('end');
     expect(nextPhase('sandbox', { type: 'solved' })).toBe('sandbox');
-    for (const e of events) expect(nextPhase('title', e)).toBe(e.type === 'start' ? 'playing' : 'title');
+    for (const e of events) {
+      const want = e.type === 'start' ? 'playing' : e.type === 'openSandbox' ? 'sandbox' : 'title';
+      expect(nextPhase('title', e)).toBe(want);
+    }
   });
 });

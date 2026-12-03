@@ -52,6 +52,8 @@ export type GuideState = {
   pulseIdle(): void;
   /** The solved hook fired: Stars for this attempt, or null (Sandbox, debug-solved start). */
   onSolved(): StarResult | null;
+  /** Play again (handover 18): forget every Level's best Stars, so the total starts from 0 of 24. */
+  resetStars(): void;
   view(): GuideView;
 };
 
@@ -171,6 +173,10 @@ export function createGuideState(opts: { now: () => number; levelCount: number }
       lastStars = starsFor({ startedAt, solvedAt: opts.now(), hintShown });
       best.set(levelIndex, bestStars(best.get(levelIndex), lastStars));
       return lastStars;
+    },
+    resetStars() {
+      best.clear();
+      lastStars = null;
     },
     view() {
       return {

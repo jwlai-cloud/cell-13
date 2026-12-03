@@ -288,6 +288,47 @@ describe('Cards never scroll the pane they open in', () => {
   });
 });
 
+describe('Title_Card Free play link (handover 18)', () => {
+  function makeWithFreePlay() {
+    const parent = new FakeElement('div');
+    const starts: number[] = [];
+    const frees: number[] = [];
+    const card = createTitleCard(parent as unknown as HTMLElement, TITLE_CARD, {
+      onStart: () => starts.push(1),
+      onFreePlay: () => frees.push(1),
+    });
+    return { card, starts, frees, root: card.element as unknown as FakeElement };
+  }
+
+  it('puts a small "Free play" text link right under Start', () => {
+    const { card, root } = makeWithFreePlay();
+    const link = card.freePlay as unknown as FakeElement;
+    expect(link).not.toBeNull();
+    expect(link.textContent).toBe('Free play');
+    expect(TITLE_CARD.freePlayLabel).toBe('Free play');
+    const kids = root.children;
+    expect(kids.indexOf(link)).toBe(kids.indexOf(card.button as unknown as FakeElement) + 1);
+    expect(TITLE_CARD_CSS).toMatch(/\.c13-title-freeplay \{[^}]*text-decoration: underline/);
+    expect(TITLE_CARD_CSS).toMatch(/\.c13-title-freeplay \{[^}]*min-height: 44px/);
+  });
+
+  it('opens free play once per show and never also fires Start', () => {
+    const { card, starts, frees } = makeWithFreePlay();
+    card.show();
+    const link = card.freePlay as unknown as FakeElement;
+    link.fire('click');
+    link.fire('click');
+    (card.button as unknown as FakeElement).fire('click');
+    expect(frees).toHaveLength(1);
+    expect(starts).toHaveLength(0);
+  });
+
+  it('is left out when no handler is given', () => {
+    const { card } = makeCard();
+    expect(card.freePlay).toBeNull();
+  });
+});
+
 describe('Complete_Card', () => {
   it('shows "Level complete", the Next room button and the solved note', () => {
     const { card, root, button } = makeActionCard('complete');
@@ -362,12 +403,14 @@ describe('Complete_Card', () => {
 });
 
 describe('End_Card', () => {
-  it('shows "Cell 13 is open. You built the hotel." and a "Play in the sandbox" button', () => {
+  it('shows "Cell 13 is open. You built the hotel." and one main button, "Play again", with no sandbox button', () => {
     const { root, button } = makeActionCard('end');
     const texts = root.descendants().map((d) => d.textContent);
     expect(texts).toContain('Cell 13 is open. You built the hotel.');
     expect(END_CARD.title).toBe('Cell 13 is open. You built the hotel.');
-    expect(button.textContent).toBe('Play in the sandbox');
+    expect(button.textContent).toBe('Play again');
+    expect(root.descendants().filter((d) => d.tag === 'button')).toHaveLength(1);
+    expect(texts.some((t) => /sandbox/i.test(t ?? ''))).toBe(false);
     expect(root.getAttribute('role')).toBe('region');
     for (const el of [root, ...root.descendants()]) {
       expect(el.getAttribute('role')).not.toBe('dialog');
@@ -375,7 +418,7 @@ describe('End_Card', () => {
     }
   });
 
-  it('focuses its button, makes the Ledger inert and fires the sandbox handler', () => {
+  it('focuses its button, makes the Ledger inert and fires the Play again handler', () => {
     const { card, button, ledger, actions } = makeActionCard('end');
     card.show(false);
     expect(button.focused).toBe(1);

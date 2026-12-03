@@ -23,10 +23,10 @@ export type CardColor = keyof typeof CARD_THEME;
 /** Text colour on background colour, for every text the cards draw. */
 export const CARD_CONTRAST_PAIRS: ReadonlyArray<{ text: CardColor; on: CardColor; use: string }> = [
   { text: 'inkRed', on: 'parchment', use: 'card headings' },
-  { text: 'ink', on: 'parchment', use: 'card lines, star text and the loading line' },
+  { text: 'ink', on: 'parchment', use: 'card lines, star text, the loading line and the Free play link' },
   { text: 'ink', on: 'parchmentEdge', use: 'text near the aged edge of the sheet' },
   { text: 'ink', on: 'parchmentLight', use: 'the Title_Card picture captions' },
-  { text: 'parchment', on: 'velvetBg', use: 'the Start, Next room and sandbox button labels' },
+  { text: 'parchment', on: 'velvetBg', use: 'the Start, Next room and Play again button labels' },
   { text: 'parchment', on: 'velvetFold', use: 'a button label while hovered' },
 ];
 

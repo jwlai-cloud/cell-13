@@ -180,10 +180,22 @@ describe('Level 5 ending (Haunting 10.6, 10.7, 10.8)', () => {
     expect(game.next()).toEqual({ ok: false, reason: 'not-available' });
   });
 
-  it('opens the sandbox from the end phase with no finale, so the room and the figure are gone', () => {
+  it('plays again from the end phase: back to Level 1 of the run, no finale, no haunting', () => {
     const { game } = make([level8], { sandboxText: sandbox });
     game.commit('C3', '=SUM(B1:B2)');
     game.completeLevel();
+    expect(game.startSandbox()).toEqual({ ok: false, reason: 'not-available' });
+    expect(game.playAgain()).toEqual({ ok: true });
+    const s = game.getSnapshot();
+    expect(s.phase).toBe('playing');
+    expect(s.level.id).toBe('level-8');
+    expect(s.objectives.allMet).toBe(false);
+    expect(s.scene.finale.active).toBe(false);
+    expect(s.scene.haunted.active).toBe(false);
+  });
+
+  it('opens the sandbox from the title with no finale, so the room and the figure are gone', () => {
+    const { game } = make([level8], { sandboxText: sandbox, startPhase: 'title' });
     expect(game.startSandbox()).toEqual({ ok: true });
     const s = game.getSnapshot();
     expect(s.phase).toBe('sandbox');

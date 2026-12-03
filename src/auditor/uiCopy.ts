@@ -16,6 +16,7 @@ export const TITLE_CARD = {
   line: 'Write formulas. Build a haunted hotel.',
   captions: ['1. Click a room.', '2. Press the brass keys.', '3. Watch the hotel.'],
   startLabel: 'Start',
+  freePlayLabel: 'Free play',
   regionLabel: 'Welcome to Cell 13',
   loadingLine: 'Setting the tables… {done} of {total}',
 } as const;
@@ -29,7 +30,7 @@ export const COMPLETE_CARD = {
 export const END_CARD = {
   title: 'Cell 13 is open. You built the hotel.',
   line: 'Every room is lit and every guest is home.',
-  sandboxLabel: 'Play in the sandbox',
+  playAgainLabel: 'Play again',
   regionLabel: 'The end',
 } as const;
 

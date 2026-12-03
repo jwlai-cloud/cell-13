@@ -94,9 +94,7 @@ describe('guide state: the Level_Clock and Stars', () => {
     expect(solved.game.getSnapshot().guide.lastStars).toBeNull();
     expect(solved.game.getSnapshot().guide.total.stars).toBe(0);
 
-    const { game } = start({ index: 4 });
-    for (const edit of [{ cell: 'C3', text: '=SUM(B1:B2)' }]) game.commit(edit.cell, edit.text);
-    game.completeLevel();
+    const { game } = start({ title: true });
     game.startSandbox();
     expect(game.getSnapshot().phase).toBe('sandbox');
     expect(game.getSnapshot().guide.lastStars).toBeNull();

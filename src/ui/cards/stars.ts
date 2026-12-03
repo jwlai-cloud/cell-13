@@ -72,11 +72,21 @@ export function renderStars(
     why.textContent = reason;
     block.appendChild(why);
   }
-  if (opts.total) {
-    const total = document.createElement('p');
-    total.className = 'c13-star-text c13-star-total';
-    total.textContent = fill(copy.total, opts.total);
-    block.appendChild(total);
-  }
+  if (opts.total) block.appendChild(totalLine(opts.total, copy));
+  return block;
+}
+
+function totalLine(total: { stars: number; max: number }, copy: StarCopy): HTMLElement {
+  const line = document.createElement('p');
+  line.className = 'c13-star-text c13-star-total';
+  line.textContent = fill(copy.total, total);
+  return line;
+}
+
+/** The End_Card's total on its own ("n of 24 stars"), for a run whose last Level gave no Stars (debug start). */
+export function renderStarTotal(total: { stars: number; max: number }, copy: StarCopy): HTMLElement {
+  const block = document.createElement('div');
+  block.className = 'c13-stars';
+  block.appendChild(totalLine(total, copy));
   return block;
 }

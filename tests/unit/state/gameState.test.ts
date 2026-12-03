@@ -362,12 +362,11 @@ describe('complete, end and sandbox flow', () => {
     expect(game.getSnapshot().level.id).toBe('level-2');
   });
 
-  it('startSandbox loads the 6 by 6 sandbox from the end phase, with Free play and no objectives', () => {
-    const { game } = startFlow();
-    game.advance();
-    game.commit('B1', '=A1');
-    game.completeLevel();
-    game.next();
+  it('startSandbox loads the 6 by 6 sandbox from the title (the Free play link), with Free play and no objectives', () => {
+    const fakes = makeFakes();
+    const created = createGameState([level1, level2], fakes.renderers, { sandboxText: sandbox, startPhase: 'title' });
+    if (!created.ok) throw new Error('rejected');
+    const game = created.game;
     expect(game.startSandbox()).toEqual({ ok: true });
     const s = game.getSnapshot();
     expect(s.phase).toBe('sandbox');
@@ -382,35 +381,81 @@ describe('complete, end and sandbox flow', () => {
   });
 
   it('the sandbox lights rooms and never completes', () => {
+    const fakes = makeFakes();
+    const solved: Snapshot[] = [];
+    const created = createGameState([level1], fakes.renderers, {
+      sandboxText: sandbox,
+      startPhase: 'title',
+      hooks: { onSolved: (s) => void solved.push(s) },
+    });
+    if (!created.ok) throw new Error('rejected');
+    const game = created.game;
+    game.startSandbox();
+    game.commit('C4', '9');
+    expect(game.getSnapshot().scene.rooms.find((r) => r.roomId === 'room-c4')?.lit).toBe(true);
+    expect(solved).toHaveLength(0);
+    expect(game.getSnapshot().phase).toBe('sandbox');
+  });
+
+  it('startSandbox is refused in play and on the end card (handover 18: the end card has no sandbox)', () => {
+    const { game } = startFlow();
+    expect(game.startSandbox()).toEqual({ ok: false, reason: 'not-available' });
+    game.commit('B2', '5');
+    game.completeLevel();
+    game.next();
+    game.commit('B1', '=A1');
+    game.completeLevel();
+    game.next();
+    expect(game.getSnapshot().phase).toBe('end');
+    expect(game.startSandbox()).toEqual({ ok: false, reason: 'not-available' });
+    expect(game.getSnapshot().phase).toBe('end');
+  });
+
+  it('startSandbox reports an invalid sandbox file and stays on the title', () => {
+    const fakes = makeFakes();
+    const bad = JSON.parse(sandbox) as { rooms: Array<{ cell: string }> };
+    bad.rooms[0]!.cell = 'Z9';
+    const created = createGameState([level1], fakes.renderers, { sandboxText: JSON.stringify(bad), startPhase: 'title' });
+    if (!created.ok) throw new Error('rejected');
+    const result = created.game.startSandbox();
+    expect(result.ok).toBe(false);
+    if (!result.ok && 'fieldPath' in result) expect(result.fieldPath).toBe('rooms[0].cell');
+    expect(created.game.getSnapshot().phase).toBe('title');
+  });
+
+  it('playAgain goes from the end card back to Level 1 in play, with fresh Cells and the Stars reset', () => {
+    const { game } = startFlow();
+    expect(game.playAgain()).toEqual({ ok: false, reason: 'not-available' });
+    game.commit('B2', '5');
+    game.completeLevel();
+    game.next();
+    game.commit('B1', '=A1');
+    game.completeLevel();
+    game.next();
+    expect(game.getSnapshot().phase).toBe('end');
+    expect(game.getSnapshot().guide.total.stars).toBeGreaterThan(0);
+    expect(game.playAgain()).toEqual({ ok: true });
+    const s = game.getSnapshot();
+    expect(s.phase).toBe('playing');
+    expect(s.level.id).toBe('level-1');
+    expect(s.levelIndex).toBe(0);
+    expect(game.getCellText('B2')).toBe('');
+    expect(s.objectives.allMet).toBe(false);
+    expect(s.guide.total).toEqual({ stars: 0, max: 6 });
+    expect(s.guide.lastStars).toBeNull();
+    expect(s.goals.levelNumber).toBe(1);
+  });
+
+  it('after playAgain the Level can be solved again and the solved hook fires again', () => {
     const { game, solved } = startFlow([level1]);
     game.commit('B2', '5');
     game.completeLevel();
     game.next();
-    game.startSandbox();
-    game.commit('C4', '9');
-    expect(game.getSnapshot().scene.rooms.find((r) => r.roomId === 'room-c4')?.lit).toBe(true);
-    expect(solved).toHaveLength(1);
-    expect(game.getSnapshot().phase).toBe('sandbox');
-  });
-
-  it('startSandbox is refused before the end phase', () => {
-    const { game } = startFlow();
-    expect(game.startSandbox()).toEqual({ ok: false, reason: 'not-available' });
-  });
-
-  it('startSandbox reports an invalid sandbox file and stays on the end phase', () => {
-    const fakes = makeFakes();
-    const bad = JSON.parse(sandbox) as { rooms: Array<{ cell: string }> };
-    bad.rooms[0]!.cell = 'Z9';
-    const created = createGameState([level1], fakes.renderers, { sandboxText: JSON.stringify(bad) });
-    if (!created.ok) throw new Error('rejected');
-    created.game.commit('B2', '5');
-    created.game.completeLevel();
-    created.game.next();
-    const result = created.game.startSandbox();
-    expect(result.ok).toBe(false);
-    if (!result.ok && 'fieldPath' in result) expect(result.fieldPath).toBe('rooms[0].cell');
-    expect(created.game.getSnapshot().phase).toBe('end');
+    expect(game.getSnapshot().phase).toBe('end');
+    game.playAgain();
+    game.commit('B2', '5');
+    expect(solved).toHaveLength(2);
+    expect(game.getSnapshot().guide.total.stars).toBeGreaterThan(0);
   });
 
   it('restart resets the Cells, selection and note and keeps the phase', () => {
@@ -502,13 +547,10 @@ describe('target pulse, hint and restart (Requirements 4.1 to 4.4, 6.12)', () =>
   });
 
   it('has no target Cell in the sandbox', () => {
-    const { game } = startPlay();
-    game.commit('B2', '5');
-    game.completeLevel();
-    game.next();
-    game.commit('B1', '=A1');
-    game.completeLevel();
-    game.next();
+    const fakes = makeFakes();
+    const created = createGameState([level1, level2], fakes.renderers, { sandboxText: sandbox, startPhase: 'title' });
+    if (!created.ok) throw new Error('rejected');
+    const game = created.game;
     game.startSandbox();
     expect(game.getSnapshot().phase).toBe('sandbox');
     expect(game.getSnapshot().targetCell).toBeNull();

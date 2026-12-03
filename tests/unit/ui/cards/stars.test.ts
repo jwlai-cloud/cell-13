@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { missingStarReasons, renderStars } from '../../../../src/ui/cards/stars';
+import { missingStarReasons, renderStars, renderStarTotal } from '../../../../src/ui/cards/stars';
 import { COMPLETE_CARD, STAR_COPY } from '../../../../src/auditor/uiCopy';
 import { createCompleteCard } from '../../../../src/ui/cards/completeCard';
 import type { StarResult } from '../../../../src/guide/stars';
@@ -13,6 +13,12 @@ const one: StarResult = { stars: 1, solved: true, noHint: false, fast: false, se
 const three: StarResult = { stars: 3, solved: true, noHint: true, fast: true, seconds: 9 };
 
 describe('Stars on the cards', () => {
+  it('renderStarTotal draws only the total line, "n of 24 stars", for the End_Card', () => {
+    const block = renderStarTotal({ stars: 17, max: 24 }, STAR_COPY) as unknown as FakeEl;
+    expect(block.descendants().filter((d) => d.tag === 'svg')).toHaveLength(0);
+    expect(block.descendants().map((d) => d.textContent)).toContain('17 of 24 stars');
+  });
+
   it('draws three star shapes, filled or hollow, with "n of 3 stars"', () => {
     const block = renderStars(two, STAR_COPY, { reducedMotion: false }) as unknown as FakeEl;
     const svgs = block.descendants().filter((d) => d.tag === 'svg');

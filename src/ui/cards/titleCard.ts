@@ -11,6 +11,8 @@ export type TitleCardCopy = {
   readonly line: string;
   readonly captions: readonly [string, string, string];
   readonly startLabel: string;
+  /** The small Free play text link under Start (handover 18). No link without a label and a handler. */
+  readonly freePlayLabel?: string;
   readonly regionLabel: string;
   /** Loading line while models load; `{done}` and `{total}` are filled in. */
   readonly loadingLine: string;
@@ -19,6 +21,8 @@ export type TitleCardCopy = {
 export type TitleCardHandlers = {
   /** The Player activated Start (click, Enter or Space). Fired once per `show()`. */
   onStart: () => void;
+  /** The Player activated the Free play link: open the sandbox. Fired once per `show()`, never with Start. */
+  onFreePlay?: () => void;
 };
 
 export type TitleCard = {
@@ -26,6 +30,8 @@ export type TitleCard = {
   readonly button: HTMLButtonElement;
   /** The small loading line under Start. Hidden once loading is done. */
   readonly loading: HTMLElement;
+  /** The Free play text link under Start, or null when the copy or handler is missing. */
+  readonly freePlay: HTMLButtonElement | null;
   /** Show the card, focus the Start button and make `inertTarget` inert. */
   show(): void;
   /** Hide the card and release `inertTarget`. */
@@ -67,6 +73,10 @@ ${parchmentCardCss('.c13-titlecard')}
 .c13-titlecard button:disabled { cursor: progress; opacity: 0.6; transform: none; }
 .c13-titlecard .c13-title-loading { margin: 12px 0 0; font: 400 16px "JetBrains Mono", monospace; }
 .c13-titlecard .c13-title-loading[hidden] { display: none; }
+.c13-titlecard .c13-title-freeplay { display: block; margin: 10px auto 0; min-width: 0; min-height: 44px; padding: 4px 12px;
+  background: none; border: none; box-shadow: none; color: ${CARD_THEME.ink}; text-decoration: underline;
+  font: 400 18px "IM Fell English", Georgia, serif; }
+.c13-titlecard .c13-title-freeplay:hover { background: none; color: ${CARD_THEME.inkRed}; }
 `;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -212,7 +222,15 @@ export function createTitleCard(
   loading.id = 'c13-title-loading';
   loading.hidden = true;
 
-  element.append(name, line, steps, button, loading);
+  let freePlay: HTMLButtonElement | null = null;
+  if (copy.freePlayLabel && handlers.onFreePlay) {
+    freePlay = document.createElement('button');
+    freePlay.type = 'button';
+    freePlay.className = 'c13-title-freeplay';
+    freePlay.textContent = copy.freePlayLabel;
+  }
+
+  element.append(name, line, steps, button, ...(freePlay ? [freePlay] : []), loading);
   parent.appendChild(element);
 
   let fired = false;
@@ -221,6 +239,12 @@ export function createTitleCard(
     fired = true;
     handlers.onStart();
   };
+  const openFreePlay = (): void => {
+    if (fired || button.disabled) return;
+    fired = true;
+    handlers.onFreePlay?.();
+  };
+  freePlay?.addEventListener('click', openFreePlay);
   button.addEventListener('click', start);
   // Enter and Space activate a real button natively; handling the keys here as well keeps Start
   // working even when focus handling differs. preventDefault stops the native click from firing twice.
@@ -235,6 +259,7 @@ export function createTitleCard(
     element,
     button,
     loading,
+    freePlay,
     show() {
       fired = false;
       element.hidden = false;

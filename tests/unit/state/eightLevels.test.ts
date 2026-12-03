@@ -46,4 +46,33 @@ describe('eight Levels', () => {
     const haunted = TEXTS.map((_, i) => start(`?level=${i + 1}`).scene.haunted.active);
     expect(haunted).toEqual([false, false, false, false, true, false, true, false]);
   });
+
+  it('a full run of all eight Levels ends on the End_Card with n of 24 Stars, and Play again starts over at 0 of 24', () => {
+    let t = 0;
+    const made = createGameState(TEXTS, { ledger: quiet, hotel: quiet, audio: quiet, auditor: quiet }, { now: () => t });
+    if (!made.ok) throw new Error(made.reason);
+    const game = made.game;
+    for (let n = 1; n <= 8; n += 1) {
+      const s = game.getSnapshot();
+      expect(s.level.name).toBe(NAMES[n - 1]);
+      game.skipTutorial();
+      t += 5000;
+      for (const edit of s.level.storedSolution) game.commit(edit.cell, edit.text);
+      expect(game.getSnapshot().objectives.allMet, NAMES[n - 1]).toBe(true);
+      game.completeLevel();
+      if (n < 8) {
+        expect(game.getSnapshot().phase).toBe('complete');
+        expect(game.next()).toEqual({ ok: true });
+      }
+    }
+    const end = game.getSnapshot();
+    expect(end.phase).toBe('end');
+    expect(end.guide.total).toEqual({ stars: 24, max: 24 });
+    expect(game.playAgain()).toEqual({ ok: true });
+    const again = game.getSnapshot();
+    expect(again.phase).toBe('playing');
+    expect(again.level.name).toBe('Lights On');
+    expect(again.guide.total).toEqual({ stars: 0, max: 24 });
+    expect(goalBarTitle(again.goals)).toBe('Level 1 of 8 \u2014 Lights On');
+  });
 });
