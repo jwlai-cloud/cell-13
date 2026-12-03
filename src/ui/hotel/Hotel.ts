@@ -15,7 +15,7 @@ import { createRoomPart, slotIndex, variantForSlot, ROOM_DEPTH, type RoomPart } 
 import { allSlots, cellToSlot, slotToCell, slotWorldCenter, SLOT_INNER_HEIGHT } from './slots';
 import { createAxesPart, type AxesPart } from './parts/axes';
 import { createFacadePart, type FacadePart } from './parts/facade';
-import { createBackdropPart, MOON_POSITION } from './parts/backdrop';
+import { createBackdropPart, HORIZON_Z, MOON_POSITION } from './parts/backdrop';
 import { createSignPart, type SignPart } from './parts/sign';
 import { createRoofPart, type RoofPart } from './parts/roof';
 import { createGuestPart, GLIDE_MAX_SECONDS, type GuestPart } from './parts/guest';
@@ -26,7 +26,8 @@ import { createCelebrationPart, type CelebrationPart } from './parts/celebration
 import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
 import { createSlotHover, type SlotHover } from './hover';
-import { createEyesPart, type EyesPart } from './parts/eyes';
+import { createEyesPart, sleepyEyeCells, type EyesPart } from './parts/eyes';
+import { createFogPart, type FogPart } from './parts/fog';
 import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker, stormShake } from './haunt';
 import { createShadowPart, type ShadowPart } from './parts/shadow';
 import { createThirteenthPart, THIRTEENTH_HEIGHT, type ThirteenthPart } from './parts/thirteenth';
@@ -164,7 +165,7 @@ export function moonWorldPosition(
 }
 
 export type HotelOptions = {
-  /** Show the shooting star and warm brightening on the first frame instead of waiting 20 to 40 s (debug query `flash=1`). */
+  /** Show Far_Lightning and the Moon_Bat on the first frame instead of waiting 20 to 40 s (debug query `flash=1`). */
   forceFlash?: boolean;
   /** Called when a Guest starts a Glide along a Ribbon (the whoosh). */
   onGlideStart?: () => void;
@@ -252,8 +253,9 @@ export function createHotel(
   const guestRoomIds = new Map<string, string>();
   // The roof Sign: one per loaded Level, flickering from load.
   let signPart: SignPart | null = null;
-  // The shooting star and warm brightening come every 20 to 40 s. One per Hotel, never under reduced motion.
-  const lightning: LightningPart = createLightningPart(building);
+  // Far_Lightning and the Moon_Bat come every 20 to 40 s in the calm state (the Storm uses it while haunted).
+  // It lives in the scene itself so the bat shares the moon's frame. Never runs under reduced motion.
+  const lightning: LightningPart = createLightningPart(scene);
   if (options.forceFlash) lightning.forceFlash();
   // Sparkles and confetti: one fixed pool for the whole Hotel.
   const particles: ParticlePool = createParticlePool(building);
@@ -276,6 +278,10 @@ export function createHotel(
   let hauntDir = 1;
   let hauntElapsed = SKY_SECONDS;
   let eyes: EyesPart | null = null;
+  // Calm-state eyes: every Slot with its Room id (null for an Empty_Slot), and the Slots that get Sleepy_Eyes.
+  let eyeSlots: Array<{ cell: string; roomId: string | null }> = [];
+  let sleepyCells = new Set<string>();
+  let fog: FogPart | null = null;
   let lastEndTick = 0;
   // The Shadow_Figure behind the roof, the last startTick answered, and the camera position before any shake.
   let shadow: ShadowPart | null = null;
@@ -328,6 +334,10 @@ export function createHotel(
     prevScene = null;
     eyes?.dispose();
     eyes = null;
+    eyeSlots = [];
+    sleepyCells = new Set();
+    fog?.dispose();
+    fog = null;
     shadow?.dispose();
     shadow = null;
     thirteenth?.dispose();
@@ -358,6 +368,7 @@ export function createHotel(
     facade?.setHaunt(k);
     signPart?.setHaunt(k);
     roofPart?.setHaunt(k);
+    fog?.setHaunt(k);
     ambient.color.copy(calmAmbient).lerp(hauntAmbient, k);
     (scene.background as THREE.Color).copy(calmBackground).lerp(hauntBackground, k);
   }
@@ -486,10 +497,12 @@ export function createHotel(
       if (hauntActive) {
         for (const [cell, part] of slotParts) eyes.setMode(cell, part.hidden ? 'off' : 'red');
       } else {
-        eyes.setAllModes('off');
+        // Calm: Sleepy_Eyes only in unlit Slots that hold no Guest (the Guest's own drowsy eyes cover the rest).
+        for (const [cell, part] of slotParts) eyes.setMode(cell, !part.hidden && sleepyCells.has(cell) ? 'sleepy' : 'off');
       }
       eyes.tick(dt);
     }
+    fog?.tick(dt);
     const lightScale = eggScale * (celebration?.lightScale ?? 1);
     for (const p of roomParts.values()) p.tick(now, lightScale);
     // An Empty_Slot disappears once the widening Room reaches it, and comes back when the Room narrows.
@@ -503,7 +516,8 @@ export function createHotel(
     facade?.tick(now, eggScale);
     roofPart?.tick(now);
     backdrop.tick(now);
-    backdrop.setFlash(lightning.intensity);
+    // Far_Lightning brightens the sky a little (at most 0.15); the Storm brightens it fully.
+    backdrop.setFlash(Math.max(lightning.intensity, lightning.farBrightening / 0.5));
     lightning.tick(dt * 1000, reducedMotion);
     // Camera shake on each Storm flash (0.25 s, 0.05 at most). Never under reduced motion.
     const shake = !reducedMotion && lightning.stormElapsed >= 0 ? stormShake(lightning.stormElapsed) : null;
@@ -580,6 +594,7 @@ export function createHotel(
         }),
       );
       eyes.setReducedMotion(reducedMotion);
+      eyeSlots = allSlots(level.grid).map((slot) => ({ cell: slot.cell, roomId: byCell.get(slot.cell)?.id ?? null }));
       roomOrder = level.rooms
         .slice()
         .sort((a, b) => slotIndex(cellToSlot(a.cell).col, cellToSlot(a.cell).floor) - slotIndex(cellToSlot(b.cell).col, cellToSlot(b.cell).floor))
@@ -615,12 +630,17 @@ export function createHotel(
       roofPart.setReducedMotion(reducedMotion);
       celebration = createCelebrationPart(building, particles, facade.signPosition.clone());
       celebration.setReducedMotion(reducedMotion);
-      // The shooting star crosses the sky above the roof line, behind the building (building frame = world).
+      // Far_Lightning flashes low on the horizon behind the building; the Moon_Bat crosses the live moon.
       const sky = facade.bounds;
-      lightning.setSkyPath(
-        new THREE.Vector3(sky.min.x - 2, sky.max.y + 1.2, -6),
-        new THREE.Vector3(sky.max.x + 3, sky.max.y - 1.4, -6),
-      );
+      lightning.setSky({
+        moon: backdrop.moonPosition,
+        horizon: new THREE.Vector3((sky.min.x + sky.max.x) / 2, 1.2, HORIZON_Z + 1),
+        horizonWidth: sky.max.x - sky.min.x + 24,
+      });
+      // Ground_Fog drifts behind the building at ground level, so it never covers a Room, label or the Sign.
+      fog = createFogPart(building, { minX: sky.min.x, maxX: sky.max.x, groundY: 0, z: -2.6 });
+      fog.setHaunt(hauntK);
+      fog.setReducedMotion(reducedMotion);
       for (const guest of level.guests) {
         const part = createGuestPart(building, guest.id);
         part.setReducedMotion(reducedMotion);
@@ -693,7 +713,14 @@ export function createHotel(
       };
       if (!reducedMotion) for (const action of diffJuice(prevScene, state)) answer(action);
       prevScene = state;
-      // Selection frame: off on the old Slot, on for the selected Cell (a Room or an Empty_Slot).
+      // Sleepy_Eyes: unlit Slots that hold no Guest, with pupils toward the selected Cell.
+      sleepyCells = sleepyEyeCells(
+        eyeSlots,
+        new Set([...lit].filter(([, on]) => on).map(([id]) => id)),
+        new Set(state.guests.map((g) => g.roomId)),
+      );
+      const looked = slotPositions.get(state.selectedCell);
+      if (looked) eyes?.lookAt(looked.x, looked.y);
       if (state.selectedCell !== highlightedCell) {
         if (highlightedCell !== null) slotParts.get(highlightedCell)?.setHighlight(false);
         slotParts.get(state.selectedCell)?.setHighlight(true);
@@ -776,6 +803,7 @@ export function createHotel(
         lampReturns.clear();
       }
       eyes?.setReducedMotion(on);
+      fog?.setReducedMotion(on);
       shadow?.setReducedMotion(on);
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);

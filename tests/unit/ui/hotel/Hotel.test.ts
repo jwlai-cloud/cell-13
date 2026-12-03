@@ -121,7 +121,7 @@ describe('Hotel haunting (Haunting 3.1, 3.2, 3.8, 3.9, 3.11, 6)', () => {
 
   it('opens Red_Eyes in every window while haunted and closes them after', () => {
     expect(hotelSource).toContain("part.hidden ? 'off' : 'red'");
-    expect(hotelSource).toContain("eyes.setAllModes('off')");
+    expect(hotelSource).toContain("eyes.setMode(cell, !part.hidden && sleepyCells.has(cell) ? 'sleepy' : 'off')");
   });
 
   it('shows the haunted end state at once under reduced motion', () => {
@@ -244,5 +244,28 @@ describe('Hotel Finale (Haunting 9.7, 9.11, 10.1 to 10.4, 10.8, 10.9)', () => {
     expect(hotelSource).toContain('thirteenth?.close()');
     expect(hotelSource).toContain('thirteenth?.dispose()');
     expect(hotelSource).toContain('p.stopFly()');
+  });
+});
+
+describe('Hotel calm mood (Haunting 13.1 to 13.7, 13.9)', () => {
+  it('uses Far_Lightning and the Moon_Bat, with the moon as the bat path and no shooting star', () => {
+    expect(hotelSource).toContain('lightning.setSky(');
+    expect(hotelSource).toContain('moon: backdrop.moonPosition');
+    expect(hotelSource).not.toContain('setSkyPath');
+    expect(hotelSource).toContain('lightning.farBrightening');
+  });
+
+  it('gives Sleepy_Eyes only to unlit Slots without a Guest, looking at the selected Cell', () => {
+    expect(hotelSource).toContain('sleepyEyeCells(');
+    expect(hotelSource).toContain("sleepyCells.has(cell) ? 'sleepy' : 'off'");
+    expect(hotelSource).toContain('eyes?.lookAt(looked.x, looked.y)');
+  });
+
+  it('adds Ground_Fog behind the building, tinted by the haunt and still under reduced motion', () => {
+    expect(hotelSource).toContain('createFogPart(building');
+    expect(hotelSource).toContain('fog?.setHaunt(k)');
+    expect(hotelSource).toContain('fog?.setReducedMotion(on)');
+    expect(hotelSource).toContain('fog?.tick(dt)');
+    expect(hotelSource).toContain('fog?.dispose()');
   });
 });

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   SLEEPY_OPENNESS,
   createEyesPart,
+  sleepyEyeCells,
   type EyesSlot,
 } from '../../../../../src/ui/hotel/parts/eyes';
 import { EYES_BLINK_MAX_SECONDS, EYES_BLINK_MIN_SECONDS } from '../../../../../src/ui/hotel/haunt';
@@ -108,6 +109,22 @@ describe('createEyesPart', () => {
     }
   });
 
+  it('lookAt turns each Slot toward the point from its own place', () => {
+    const part = createEyesPart(new THREE.Scene(), SLOTS);
+    part.setAllModes('sleepy');
+    const m = new THREE.Matrix4();
+    const x = (i: number): number => {
+      part.mesh.getMatrixAt(i, m);
+      return new THREE.Vector3().setFromMatrixPosition(m).x;
+    };
+    const rest = [x(0), x(2), x(4)];
+    part.lookAt(3, 0.5); // the middle Slot
+    expect(x(0)).toBeGreaterThan(rest[0]!); // left Slot looks right
+    expect(x(2)).toBeCloseTo(rest[1]!, 6); // the middle Slot looks at itself: no shift
+    expect(x(4)).toBeLessThan(rest[2]!); // right Slot looks left
+    expect(x(0) - rest[0]!).toBeLessThan(0.1);
+  });
+
   it('turns the pupils a little toward a point', () => {
     const part = createEyesPart(new THREE.Scene(), SLOTS);
     part.setMode('A1', 'sleepy');
@@ -119,5 +136,27 @@ describe('createEyesPart', () => {
     const after = new THREE.Vector3().setFromMatrixPosition(m);
     expect(after.x - before.x).toBeGreaterThan(0);
     expect(after.x - before.x).toBeLessThan(0.1);
+  });
+});
+
+describe('sleepyEyeCells (Haunting 13.4, 13.5)', () => {
+  const slots = [
+    { cell: 'A1', roomId: 'r1' },
+    { cell: 'B1', roomId: 'r2' },
+    { cell: 'C1', roomId: 'r3' },
+    { cell: 'A2', roomId: null },
+  ];
+  it('gives Sleepy_Eyes to Empty_Slots and to unlit Rooms with no Guest only', () => {
+    const cells = sleepyEyeCells(slots, new Set(['r2']), new Set(['r1']));
+    // r1 is unlit but holds a Guest (drowsy Guest eyes), r2 is lit, r3 is unlit and empty, A2 is an Empty_Slot.
+    expect([...cells].sort()).toEqual(['A2', 'C1']);
+  });
+  it('never puts a pair in a Room that has a Guest', () => {
+    const cells = sleepyEyeCells(slots, new Set(), new Set(['r1', 'r2', 'r3']));
+    expect([...cells]).toEqual(['A2']);
+  });
+  it('gives none to a lit Room', () => {
+    const cells = sleepyEyeCells(slots, new Set(['r1', 'r2', 'r3']), new Set());
+    expect([...cells]).toEqual(['A2']);
   });
 });

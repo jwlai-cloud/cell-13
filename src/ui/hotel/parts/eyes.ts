@@ -24,6 +24,8 @@ export type EyesPart = {
   blinkIn(cell: string): number;
   /** Turn the pupils toward a point in world space (a small shift only). */
   lookToward(x: number, y: number): void;
+  /** Turn every Slot's pupils toward a point (each looks from its own place). */
+  lookAt(x: number, y: number): void;
   /** Advance blinking. `dt` in seconds. Does nothing under reduced motion. */
   tick(dt: number): void;
   setReducedMotion(on: boolean): void;
@@ -43,6 +45,24 @@ const LOOK_RANGE = 0.05;
 
 const RED = new THREE.Color(PALETTE.redEyes);
 const SLEEPY = new THREE.Color(PALETTE.moonCream).multiplyScalar(0.8);
+
+/**
+ * Slots that get Sleepy_Eyes in the Calm_State: every unlit Slot that holds no Guest. An Empty_Slot (no Room)
+ * is always unlit. An unlit Room with a Guest keeps the Guest's own drowsy eyes, so it gets none here.
+ * `roomId` is null for an Empty_Slot. Pure.
+ */
+export function sleepyEyeCells(
+  slots: ReadonlyArray<{ cell: string; roomId: string | null }>,
+  litRoomIds: ReadonlySet<string>,
+  guestRoomIds: ReadonlySet<string>,
+): Set<string> {
+  const out = new Set<string>();
+  for (const s of slots) {
+    if (s.roomId === null) out.add(s.cell);
+    else if (!litRoomIds.has(s.roomId) && !guestRoomIds.has(s.roomId)) out.add(s.cell);
+  }
+  return out;
+}
 
 export function createEyesPart(
   parent: THREE.Object3D,
@@ -69,6 +89,7 @@ export function createEyesPart(
 
   let reducedMotion = false;
   let look = { x: 0, y: 0 };
+  let lookPoint: { x: number; y: number } | null = null;
   const matrix = new THREE.Matrix4();
   const quat = new THREE.Quaternion();
   const scale = new THREE.Vector3();
@@ -87,8 +108,15 @@ export function createEyesPart(
       const open = openness(s);
       const size = s.mode === 'off' ? 0.0001 : 1;
       // Pupils shift a little toward the look target (only while the eyes are shown).
-      const dx = s.mode === 'off' ? 0 : look.x * LOOK_RANGE;
-      const dy = s.mode === 'off' ? 0 : look.y * LOOK_RANGE;
+      let dir = look;
+      if (lookPoint) {
+        const vx = lookPoint.x - slot.position.x;
+        const vy = lookPoint.y - slot.position.y;
+        const len = Math.hypot(vx, vy);
+        dir = len > 0.001 ? { x: vx / len, y: vy / len } : { x: 0, y: 0 };
+      }
+      const dx = s.mode === 'off' ? 0 : dir.x * LOOK_RANGE;
+      const dy = s.mode === 'off' ? 0 : dir.y * LOOK_RANGE;
       colour.copy(s.mode === 'red' ? RED : SLEEPY);
       for (const side of [-1, 1] as const) {
         const k = i * 2 + (side < 0 ? 0 : 1);
@@ -147,7 +175,14 @@ export function createEyesPart(
     },
     lookToward(x: number, y: number): void {
       const len = Math.hypot(x, y);
+      lookPoint = null;
       look = len > 0 ? { x: x / len, y: y / len } : { x: 0, y: 0 };
+      refresh();
+    },
+    lookAt(x: number, y: number): void {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (lookPoint && lookPoint.x === x && lookPoint.y === y) return;
+      lookPoint = { x, y };
       refresh();
     },
     tick(dt: number): void {

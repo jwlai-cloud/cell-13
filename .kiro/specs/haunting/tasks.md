@@ -105,7 +105,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 9.7, 9.11, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 14.4, 15.1_
 
-- [ ] 10. Calm mood: far lightning, moon bat, sleepy eyes and ground fog
+- [x] 10. Calm mood: far lightning, moon bat, sleepy eyes and ground fog
   - In `parts/lightning.ts` replace the shooting star and warm brightening with Far_Lightning (a faint horizon flash, at most 0.15 sky brightening, 0.25 to 0.6 s, no shake) and a Moon_Bat crossing the moon in 2 s, every 20 to 40 s; keep `forceFlash` so `?flash=1` still works. Update the Spec 2 lightning tests and log the change.
   - In `parts/eyes.ts` use `sleepy` mode in unlit Slots that hold no visible Guest, with pupils that follow the selected Cell; leave unlit Rooms with a Guest to the Guest's drowsy eyes.
   - Create `parts/fog.ts`: light drifting fog at the base (opacity at most 0.25, 0.35 tinted red while haunted), kept clear of Rooms, labels and the Sign.
