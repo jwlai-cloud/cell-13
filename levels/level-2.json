@@ -28,5 +28,6 @@
     "opening": "A1 is lit and B1 is dark. The porter wants to visit B1. Make B1 follow A1, then press Enter.",
     "hint": "A number in B1 lights a lamp, not a corridor. Type =A1 into B1 and press Enter.",
     "solved": "The porter has arrived with his suitcase. Nobody tipped him. Dinner is next. Click Next room."
-  }
+  },
+  "guide": { "mode": "steps", "buttons": ["="] }
 }

@@ -52,7 +52,30 @@ export type SceneState = {
   invalid: { tick: number; roomId: string | null };
   haunted: HauntedSceneState;
   finale: FinaleSceneState;
+  /** Play help the store fills (Mansion design D). `deriveSceneState` leaves it empty. */
+  guide: GuideSceneState;
 };
+
+/** What the Draft in the Formula_Bar would do if committed (Mansion design C). */
+export type PreviewSceneState = {
+  cell: CellAddress;
+  roomId: string | null;
+  /** Null when the Draft does not parse or would leave a Cycle. */
+  value: number | null;
+  lit: boolean;
+  /** Edges the Draft would add that are not in the current scene. */
+  corridors: CorridorSceneState[];
+};
+
+export type GuideSceneState = {
+  /** A Failure_Line or Tutorial line in a Guest's Speech_Bubble (task 8). `tick` rises with each new line. */
+  say: { guestId: string; text: string; tick: number } | null;
+  /** The Slot the Coach_Mark rings in the Hotel, or null (task 8). */
+  coachCell: CellAddress | null;
+  preview: PreviewSceneState | null;
+};
+
+export const EMPTY_GUIDE_SCENE: GuideSceneState = { say: null, coachCell: null, preview: null };
 
 /** The selection part of SceneState for a Level and a selected Cell. Pure. */
 export function selectionState(
@@ -61,6 +84,25 @@ export function selectionState(
 ): Pick<SceneState, 'selectedRoomId' | 'selectedCell'> {
   const room = level.rooms.find((r) => r.cell === selection);
   return { selectedRoomId: room ? room.id : null, selectedCell: selection };
+}
+
+/** One Corridor per dependency edge between two Room-bound Cells, in Level Room order. Pure. */
+export function corridorsFor(level: LevelSchema, result: Evaluation_Result): CorridorSceneState[] {
+  const roomByCell = new Map<string, string>();
+  for (const room of level.rooms) roomByCell.set(room.cell, room.id);
+  const corridors: CorridorSceneState[] = [];
+  const seen = new Set<string>();
+  for (const room of level.rooms) {
+    for (const dep of result.dependencies.get(room.cell) ?? []) {
+      const fromRoomId = roomByCell.get(dep);
+      if (fromRoomId === undefined) continue;
+      const key = `${fromRoomId}\u0000${room.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      corridors.push({ fromRoomId, toRoomId: room.id });
+    }
+  }
+  return corridors;
 }
 
 export function deriveSceneState(
@@ -105,18 +147,7 @@ export function deriveSceneState(
   });
 
   // One Corridor per dependency edge between two Room-bound Cells. Objectives are not consulted.
-  const corridors: CorridorSceneState[] = [];
-  const seen = new Set<string>();
-  for (const room of level.rooms) {
-    for (const dep of result.dependencies.get(room.cell) ?? []) {
-      const fromRoomId = roomByCell.get(dep);
-      if (fromRoomId === undefined) continue;
-      const key = `${fromRoomId}\u0000${room.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      corridors.push({ fromRoomId, toRoomId: room.id });
-    }
-  }
+  const corridors = corridorsFor(level, result);
 
   // A Guest leaves home only while a met guestReachesRoom objective names it.
   const wishes = new Map(guestWishes(level, objectives).map((w) => [w.guestId, w.wish] as const));
@@ -164,6 +195,7 @@ export function deriveSceneState(
       endTick: prevHaunted.endTick + (!hauntedActive && prevHaunted.active ? 1 : 0),
     },
     finale: { kind: finaleKind, active: finaleKind !== null && objectives.allMet && !hauntedActive },
+    guide: EMPTY_GUIDE_SCENE,
     ...selectionState(level, selection),
   };
 }

@@ -2,6 +2,7 @@
 // Validation runs top-down and returns the first failure, so `fieldPath` is deterministic.
 import type { GridShape } from '../evaluator/types';
 import type { LevelFailure, LevelSchema, LevelValidation } from './schema';
+import { GUIDANCE_MODES, GUIDE_BUTTONS, MAX_GUIDE_ANSWER } from './schema';
 
 const MAX_SIDE = 6;
 const MAX_CELL_TEXT = 64;
@@ -265,8 +266,42 @@ export function validateLevel(data: unknown): LevelValidation {
   }
   const notesFailure = checkNotes(data);
   if (notesFailure) return notesFailure;
+  const guideFailure = checkGuide(data);
+  if (guideFailure) return guideFailure;
 
   return { ok: true, level: data as unknown as LevelSchema };
+}
+
+/** The optional `guide` field (Mansion design A), with exact field paths. */
+function checkGuide(data: Record<string, unknown>): LevelFailure | null {
+  if (!('guide' in data) || data.guide === undefined) return null;
+  const guide = data.guide;
+  if (typeof guide !== 'object' || guide === null || Array.isArray(guide)) return fail('guide', 'guide must be an object');
+  const g = guide as Record<string, unknown>;
+  if (!(GUIDANCE_MODES as readonly unknown[]).includes(g.mode)) {
+    return fail('guide.mode', 'guide.mode must be "steps", "nudge" or "goal"');
+  }
+  if ('buttons' in g && g.buttons !== undefined) {
+    if (!Array.isArray(g.buttons)) return fail('guide.buttons', 'guide.buttons must be an array');
+    const seen = new Set<unknown>();
+    for (let j = 0; j < g.buttons.length; j += 1) {
+      const b: unknown = g.buttons[j];
+      if (!(GUIDE_BUTTONS as readonly unknown[]).includes(b)) {
+        return fail(`guide.buttons[${j}]`, 'a button must be "digits", "=", "SUM(" or ")"');
+      }
+      if (seen.has(b)) return fail(`guide.buttons[${j}]`, 'buttons must be distinct');
+      seen.add(b);
+    }
+  }
+  if ('tutorial' in g && g.tutorial !== undefined && typeof g.tutorial !== 'boolean') {
+    return fail('guide.tutorial', 'guide.tutorial must be true or false');
+  }
+  if ('answer' in g && g.answer !== undefined) {
+    if (typeof g.answer !== 'string' || g.answer.length < 1 || g.answer.length > MAX_GUIDE_ANSWER) {
+      return fail('guide.answer', `guide.answer must be a string of 1 to ${MAX_GUIDE_ANSWER} characters`);
+    }
+  }
+  return null;
 }
 
 /** Load boundary: parse JSON text, then validate. A syntax error becomes the same failure shape. */

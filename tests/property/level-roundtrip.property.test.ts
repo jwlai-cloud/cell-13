@@ -62,6 +62,19 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
       finale: fc.boolean(),
       storedSolution: fc.array(fc.record({ cell: addressArb, text: cellTextArb }, { noNullPrototype: true }), { maxLength: 6 }),
       notes: fc.record({ opening: wordArb, hint: wordArb, solved: wordArb }, { noNullPrototype: true }),
+      // Mansion: the optional guide field (mode, distinct buttons, tutorial flag, answer of 1 to 120 characters).
+      guide: fc.option(
+        fc.record(
+          {
+            mode: fc.constantFrom('steps' as const, 'nudge' as const, 'goal' as const),
+            buttons: fc.uniqueArray(fc.constantFrom('digits' as const, '=' as const, 'SUM(' as const, ')' as const)),
+            tutorial: fc.boolean(),
+            answer: fc.string({ minLength: 1, maxLength: 120 }),
+          },
+          { requiredKeys: ['mode'], noNullPrototype: true },
+        ),
+        { nil: undefined },
+      ),
     })
     .map((seed): LevelSchema => {
       const rooms = seed.rooms.map((room, i) => ({
@@ -115,6 +128,7 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
         // The validator allows empty objectives only with an empty storedSolution (free play).
         storedSolution: objectives.length === 0 ? [] : seed.storedSolution,
         notes: seed.notes,
+        ...(seed.guide === undefined ? {} : { guide: seed.guide }),
       };
     });
 });

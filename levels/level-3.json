@@ -31,5 +31,6 @@
     "opening": "Three ghosts, one long table in B2. Make B2 count all three rooms, then press Enter.",
     "hint": "A plain number will not seat anyone. Type =SUM(A1:C1) into B2 and press Enter.",
     "solved": "Twenty covers, three seats, no tip. Click Next room."
-  }
+  },
+  "guide": { "mode": "steps", "buttons": ["=", "SUM(", ")"] }
 }

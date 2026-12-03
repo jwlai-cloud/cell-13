@@ -27,6 +27,11 @@ import { createGoalBar, GOAL_BAR_CSS } from './goalBar';
 import { createLiveRegion } from './liveRegion';
 import { BUTTON_LABELS, HAUNT_ENDED_ANNOUNCEMENT, HAUNT_INK } from '../../auditor/uiCopy';
 import { hauntEndAnnouncement, shouldFocusOnLevelStart } from './levelStart';
+import { BUTTONS_CSS, createFormulaButtons } from './buttons';
+import { backspaceAt, dragRange } from '../../guide/draftEdit';
+import { keyAction, slotAction } from './insert';
+import { instructionFor, type Instruction } from '../../guide/instruction';
+import { INSTRUCTION_COPY } from '../../auditor/uiCopy';
 import { DISPLAY_FONT, LEDGER_THEME, NUMBER_FONT, TILE_HEIGHT_PX, TILE_HEIGHT_SANDBOX_PX } from './theme';
 
 export type LedgerDeps = {
@@ -39,6 +44,12 @@ export type LedgerDeps = {
   onHint: () => void;
   /** The Restart_Button: reset the Level (no dialog). */
   onRestart: () => void;
+  /** A room click with no `=` Draft: select the Cell (and tell the Tutorial). */
+  clickCell: (address: CellAddress) => void;
+  /** The Draft changed (null: no edit open). Drives the preview; changes no Cell. */
+  setDraft: (address: CellAddress, text: string | null) => void;
+  /** An insert would pass 64 characters: the Guest shrugs. */
+  shrug: (address: CellAddress) => void;
 };
 
 export type Ledger = {
@@ -56,8 +67,14 @@ export type Ledger = {
   setHoverCell(address: CellAddress | null): void;
   /** The icon row at the bottom of the desk; main.ts mounts the sound and motion controls here. */
   readonly toolbar: HTMLElement;
-  /** Empty slot between the guest book line and the icon row, kept for the Formula_Buttons (task 7). */
+  /** The Formula_Buttons between the guest book line and the icon row. */
   readonly keysSlot: HTMLElement;
+  /** A click on a room in the Hotel: insert its address into an `=` Draft, else select it. */
+  slotClicked(cell: CellAddress): void;
+  /** A drag between rooms in the Hotel: insert the range into an `=` Draft, else a click on the press Cell. */
+  slotDragged(from: CellAddress, to: CellAddress): void;
+  /** The Instruction_Line showing right now. */
+  readonly instruction: Instruction | null;
   /** The Hint_Button and Restart_Button in the footer. */
   readonly hintButton: HTMLButtonElement;
   readonly restartButton: HTMLButtonElement;
@@ -155,7 +172,7 @@ const LEDGER_CSS = `
   border-right: 9px solid ${T.parchment}; border-left: 0; }
 .c13-margin:empty { visibility: hidden; }
 .c13-margin .c13-ink { display: block; }
-.c13-ledger[data-haunted] .c13-margin { color: ${HAUNT_INK}; font-weight: 700; }
+.c13-ledger[data-haunted] .c13-margin[data-kind="alert"] { color: ${HAUNT_INK}; font-weight: 700; }
 .c13-margin .c13-ink.c13-write { animation: c13-write 0.9s ease-out both; }
 .c13-keys:empty { display: none; }
 .c13-footer { margin-top: auto; display: flex; gap: 4px; align-items: flex-start; justify-content: space-between; }
@@ -199,8 +216,13 @@ const LEDGER_CSS = `
 @keyframes c13-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-6px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } }
 @keyframes c13-flash { 0% { box-shadow: 0 0 0 3px ${T.amber}, 0 0 24px 8px rgba(255,193,94,0.9); } 100% { box-shadow: none; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
+.c13-margin.c13-instruction { font-size: 26px; }
+.c13-margin.c13-instruction[data-long] { font-size: 22px; }
+.c13-margin .c13-lamp { display: inline-block; width: 20px; height: 20px; margin-right: 4px; vertical-align: -3px;
+  background: ${CANDLE_SVG} no-repeat center / contain; }
 ${GOAL_BAR_CSS}
-${FORMULA_BAR_CSS}`;
+${FORMULA_BAR_CSS}
+${BUTTONS_CSS}`;
 
 export function createLedger(deps: LedgerDeps): Ledger {
   const style = document.createElement('style');
@@ -219,7 +241,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
   const stampNote = document.createElement('p');
   stampNote.className = 'c13-stamp-note';
   const margin = document.createElement('div');
-  margin.className = 'c13-margin';
+  margin.className = 'c13-margin c13-instruction';
   gridEl.setAttribute('aria-label', 'Ledger grid. Arrow keys move, type to edit, Enter commits, Escape cancels.');
   const liveEl = document.createElement('div');
   liveEl.className = 'c13-live';
@@ -250,8 +272,27 @@ export function createLedger(deps: LedgerDeps): Ledger {
   });
   const footer = document.createElement('div');
   footer.className = 'c13-footer';
-  const keysSlot = document.createElement('div');
-  keysSlot.className = 'c13-keys';
+  const keys = createFormulaButtons({
+    onText: (text) => typeText(text),
+    onBackspace: () => {
+      const st = model.getState();
+      if (!st.editing) {
+        // No edit open: start one from the committed text with the cursor at its end, then erase.
+        const committed = deps.getCellText(currentSelection());
+        const edit = backspaceAt(committed, committed.length, committed.length);
+        bar.write(edit.draft, edit.cursor);
+        return;
+      }
+      const sel = bar.selection();
+      const edit = backspaceAt(st.draft, sel.start, sel.end);
+      bar.write(edit.draft, edit.cursor);
+    },
+    onEnter: () => {
+      if (model.getState().editing) model.handleKey({ key: 'Enter' });
+      draw();
+    },
+  });
+  const keysSlot = keys.element;
   const hintButton = document.createElement('button');
   hintButton.type = 'button';
   hintButton.className = 'c13-hint';
@@ -281,6 +322,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
   let hoverCell: CellAddress | null = null;
   let lastStartTick: number | null = null;
   let lastEndTick: number | null = null;
+  let lastRendered: Snapshot | null = null;
+  let lastAnnounced = '';
 
   const currentSelection = (): CellAddress => snapshot?.selection ?? 'B2';
 
@@ -291,6 +334,66 @@ export function createLedger(deps: LedgerDeps): Ledger {
     select: deps.select,
     commit: deps.commit,
   });
+
+  /** A key with text: insert at the cursor of the open Draft, or start a new Draft holding only the text. */
+  function typeText(text: string): void {
+    if (!bar.hasFocus()) bar.focus();
+    const action = keyAction(model.getState(), bar.selection(), text);
+    if (action.kind === 'shrug') deps.shrug(currentSelection());
+    else bar.write(action.edit.draft, action.edit.cursor);
+  }
+
+  /** Insert a Cell address or range into an open `=` Draft. False when there is no such Draft. */
+  function insertReference(text: string, cell: CellAddress): boolean {
+    const action = slotAction(model.getState(), bar.selection(), text);
+    if (action.kind === 'select') return false;
+    if (!bar.hasFocus()) bar.focus();
+    if (action.kind === 'shrug') deps.shrug(cell);
+    else bar.write(action.edit.draft, action.edit.cursor);
+    return true;
+  }
+
+  /** Hand the open Draft (or none) to the store for the preview. The store ignores repeats. */
+  function syncDraft(): void {
+    if (!snapshot) return;
+    const st = model.getState();
+    deps.setDraft(snapshot.selection, st.editing ? st.draft : null);
+  }
+
+  let instruction: Instruction | null = null;
+  function drawInstruction(): void {
+    if (!snapshot) return;
+    const st = model.getState();
+    const next = instructionFor({
+      mode: snapshot.guide.mode,
+      level: snapshot.level,
+      objectives: snapshot.objectives,
+      goalLabels: snapshot.goals.items.map((i) => i.text),
+      selection: snapshot.selection,
+      draft: st.editing ? st.draft : null,
+      committedText: deps.getCellText(snapshot.selection),
+      tutorialLine: null,
+      alert: snapshot.guide.alert,
+      hint: snapshot.guide.hint,
+      copy: INSTRUCTION_COPY,
+    });
+    if (instruction && instruction.text === next.text && instruction.kind === next.kind) return;
+    instruction = next;
+    margin.dataset['kind'] = next.kind;
+    if (next.text.length > 60) margin.dataset['long'] = 'true';
+    else delete margin.dataset['long'];
+    margin.style.color = '';
+    const ink = document.createElement('span');
+    ink.className = snapshot.reducedMotion ? 'c13-ink' : 'c13-ink c13-write';
+    if (next.kind === 'hint') {
+      const lamp = document.createElement('span');
+      lamp.className = 'c13-lamp';
+      lamp.setAttribute('aria-hidden', 'true');
+      ink.appendChild(lamp);
+    }
+    ink.append(next.text);
+    margin.replaceChildren(ink);
+  }
 
   function build(grid: LedgerGrid): void {
     gridEl.replaceChildren();
@@ -315,6 +418,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
         empties += 1;
         cell.addEventListener('mousedown', (event) => {
           event.preventDefault();
+          // With an `=` Draft open, a tile click writes its address into the formula instead of selecting.
+          if (insertReference(address, address)) return;
           model.click(address);
           bar.focus();
           draw();
@@ -392,6 +497,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
       label.textContent = selectedStamp.label;
       stampNote.append(label, `${selectedStamp.reason}.`);
     }
+    drawInstruction();
+    syncDraft();
   }
 
   function flash(order: Array<{ address: CellAddress; step: number }>, reduced: boolean): void {
@@ -457,7 +564,16 @@ export function createLedger(deps: LedgerDeps): Ledger {
       if (next.scene.haunted.active) root.dataset['haunted'] = 'true';
       else delete root.dataset['haunted'];
       hintButton.disabled = next.phase === 'sandbox';
+      keys.render(next.guide.buttons);
+      const prev = lastRendered;
       draw();
+      // Announce the Instruction_Line only when a commit, a hint or a new Level changed it, never on a keystroke.
+      const reason = prev === null || prev.result !== next.result || prev.guide.hint !== next.guide.hint || prev.levelStartTick !== next.levelStartTick;
+      if (instruction && reason && instruction.text !== lastAnnounced && next.phase !== 'title') {
+        lastAnnounced = instruction.text;
+        live.announce(instruction.text);
+      }
+      lastRendered = next;
       applyCycle(cellEls, next.result.cycleMembers, next.scene.haunted.active);
       goalBar.render(next.goals, next.reducedMotion);
       const texts = readTexts(next.level.grid);
@@ -501,6 +617,25 @@ export function createLedger(deps: LedgerDeps): Ledger {
     },
     toolbar: footer,
     keysSlot,
+    slotClicked(cell) {
+      if (insertReference(cell, cell)) return;
+      // No `=` Draft: an open plain Draft is dropped, then the Cell is selected.
+      if (model.getState().editing) model.handleKey({ key: 'Escape' });
+      deps.clickCell(cell);
+      bar.focus();
+      draw();
+    },
+    slotDragged(from, to) {
+      const grid = snapshot?.level.grid ?? { columns: 0, rows: 0 };
+      if (insertReference(dragRange(from, to, grid), from)) return;
+      if (model.getState().editing) model.handleKey({ key: 'Escape' });
+      deps.clickCell(from);
+      bar.focus();
+      draw();
+    },
+    get instruction() {
+      return instruction;
+    },
     hintButton,
     restartButton,
     dispose() {

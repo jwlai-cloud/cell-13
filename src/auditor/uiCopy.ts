@@ -50,3 +50,38 @@ export const HAUNT_ENDED_ANNOUNCEMENT = 'The hotel is calm again';
 
 /** Joins the two ends of a range chip in the guest book line, as in "A1 to C1". */
 export const CHIP_RANGE_JOIN = 'to';
+
+/** Instruction_Line templates (Mansion design B). Braces are filled with Cell addresses or ranges. */
+export const INSTRUCTION_COPY = {
+  clickRoom: 'Click room {cell}.',
+  clickRoomTarget: 'Click room {cell}. The guest wants to go there.',
+  clickRoomDining: 'Click room {cell}, the dining room.',
+  typeNumber: 'Type any number, or press a number button.',
+  pressEnter: 'Press Enter!',
+  fixNumber: 'Use a plain number from 1 to 999, like 5.',
+  pressEquals: 'Press = to start a formula.',
+  clickSource: 'Now click room {source}.',
+  pressEnterReference: 'Press Enter! {target} will follow {source}.',
+  fixReference: '{target} should read ={source}. Press ⌫ and try again.',
+  pressSum: 'Press SUM( to add rooms up.',
+  dragRange: 'Drag from room {first} to room {last}.',
+  pressClose: 'Press ) to close it.',
+  pressEnterSum: 'Press Enter! Everyone sits down.',
+  fixSum: '{cell} should read =SUM({range}). Press ⌫ and try again.',
+  freePlay: 'Free play. Light a room, or link two with =.',
+  solved: 'Solved! Look at the hotel.',
+} as const;
+
+/** Visible text of the Enter button. */
+export const ENTER_LABEL = 'Enter ↵';
+
+/** Formula_Buttons: visible text and accessible names. */
+export const FORMULA_BUTTON_LABELS = {
+  digitName: 'Type {digit}',
+  equals: { text: '=', name: 'Type equals, start a formula' },
+  sum: { text: 'SUM(', name: 'Type SUM open bracket' },
+  close: { text: ')', name: 'Type close bracket' },
+  backspace: { text: '⌫', name: 'Erase one character' },
+  enter: { text: ENTER_LABEL, name: 'Enter, commit the formula' },
+  groupName: 'Formula buttons',
+} as const;

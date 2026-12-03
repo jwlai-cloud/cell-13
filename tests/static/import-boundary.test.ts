@@ -96,6 +96,13 @@ describe('import boundary', () => {
     expect(scan(['ui/hotel', 'ui/ledger'], renderLayerViolations)).toEqual([]);
   });
 
+  it('src/guide is pure: no three, ui, audio, window. or document., and no value import of evaluator or level (Mansion 21.3)', () => {
+    const files = Object.keys(SOURCES).filter((f) => f.startsWith(`${SRC}/guide/`));
+    expect(files.length).toBeGreaterThan(0);
+    expect(scan(['guide'], pureLayerViolations)).toEqual([]);
+    expect(scan(['guide'], renderLayerViolations)).toEqual([]);
+  });
+
   it('src/ui/hotel/haunt.ts is pure (no three, ui, audio, window., document.)', () => {
     const source = SOURCES[`${SRC}/ui/hotel/haunt.ts`];
     expect(source).toBeDefined();

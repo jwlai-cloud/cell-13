@@ -56,7 +56,8 @@ describe('key rack layout (handovers/15)', () => {
   });
 
   it('reserves an empty slot for the Formula_Buttons and keeps the note line for the Ghost line', () => {
-    expect(ledgerSource).toContain("keysSlot.className = 'c13-keys';");
+    // Mansion task 7 fills the slot with the Formula_Buttons.
+    expect(ledgerSource).toContain('const keysSlot = keys.element;');
     expect(ledgerSource).toContain('root.append(goalBar.element, margin, rack, stampNote, bar.element, keysSlot, footer, liveEl);');
   });
 });

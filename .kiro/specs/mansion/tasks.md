@@ -92,7 +92,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 20.2, 20.3, 21.1_
 
-- [ ] 7. Click rooms to build formulas, formula buttons, one instruction line and the live preview
+- [x] 7. Click rooms to build formulas, formula buttons, one instruction line and the live preview
   - **Owner update (read first):** `handovers/15-Reception-Desk-Brief.md` replaces the spreadsheet look with a reception desk (key rack, guest book line with chips, brass keys). Where it differs from this task or the design, the brief wins.
 
   - Add the optional `guide` field to `src/level/schema.ts` and `validate.ts` with exact field paths, add the `guide` of the design table to `levels/level-1.json` to `level-5.json` (nothing else in a Level file changes), and update the Level data test to the Requirement 17.11 rule.

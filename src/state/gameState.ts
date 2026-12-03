@@ -15,6 +15,9 @@ import { selectNote } from '../auditor/selectNote';
 import { EASTER_EGG_VALUE } from '../auditor/rules';
 import { GOAL_DEFAULTS } from '../auditor/uiCopy';
 import { nextPhase, type Phase } from './flow';
+import { previewScene } from '../scene/preview';
+import { visibleButtons, type FormulaButton } from '../guide/draftEdit';
+import type { GuidanceMode } from '../level/schema';
 
 export type { Phase } from './flow';
 
@@ -49,6 +52,19 @@ export type Snapshot = {
   musicOn: boolean;
   /** Volume from 0 to 100. */
   volume: number;
+  /** Play help for the Instruction_Line and the Formula_Buttons (Mansion design E). */
+  guide: SnapshotGuide;
+};
+
+export type SnapshotGuide = {
+  mode: GuidanceMode;
+  buttons: FormulaButton[];
+  /** The open hint until the next commit, or null. */
+  hint: string | null;
+  /** The cycle note while a commit left the hotel haunted, or the Easter egg note, until the next commit. */
+  alert: string | null;
+  /** The open Draft and its Cell, or null while no edit is open. */
+  draft: { cell: CellAddress; text: string } | null;
 };
 
 /** Anything that reacts to a new Snapshot. Ledger, Hotel, Audio and Auditor adapters implement it. */
@@ -96,6 +112,13 @@ export type GameState = {
   startSandbox(): AdvanceResult;
   /** Reset the Cells to the Level's start, select B2, show the opening note. Playing and sandbox only. */
   restart(): void;
+  /**
+   * A click on a room in the Hotel (or on a tile) with no `=` Draft: select the Cell. Works on the selected
+   * Cell too (it re-notifies, so the Tutorial in task 8 can hear it).
+   */
+  clickCell(address: CellAddress): void;
+  /** The Draft changed: run the preview. Null clears it. No Cell, objective, note, tick or touch changes. */
+  setDraft(address: CellAddress, text: string | null): void;
 };
 
 export type AdvanceResult =
@@ -184,6 +207,9 @@ export function createGameState(
   let forceHaunted = options.forceHaunted === true;
   let hauntedPrev = { active: false, startTick: 0, endTick: 0 };
   const touchedCells = new Set<CellAddress>();
+  let hint: string | null = null;
+  let alert: string | null = null;
+  let draft: { cell: CellAddress; text: string } | null = null;
 
   let snapshot = build();
   // A Level started already solved (debug entry) does not fire the solved hook.
@@ -238,7 +264,18 @@ export function createGameState(
       muted,
       musicOn,
       volume,
+      guide: guideBlock(),
     };
+  }
+
+  function guideBlock(): SnapshotGuide {
+    return { mode: level.guide?.mode ?? 'goal', buttons: visibleButtons(level.guide), hint, alert, draft };
+  }
+
+  /** The scene with the Draft preview filled in (or cleared). */
+  function withPreview(base: Snapshot): Snapshot {
+    const preview = draft ? previewScene(level, cellTexts, base.scene, draft.cell, draft.text) : null;
+    return { ...base, guide: guideBlock(), scene: { ...base.scene, guide: { ...base.scene.guide, preview } } };
   }
 
   function notify(): void {
@@ -261,6 +298,9 @@ export function createGameState(
     selection = computeStartCell();
     levelStartTick += 1;
     note = level.notes.opening;
+    hint = null;
+    alert = null;
+    draft = null;
     snapshot = build();
     solvedFired = snapshot.objectives.allMet;
   }
@@ -276,7 +316,10 @@ export function createGameState(
       touchedCells.add(address);
       // The debug haunting lasts until the first commit.
       forceHaunted = false;
-      snapshot = build(text.trim() === EASTER_EGG_VALUE, address);
+      draft = null;
+      hint = null;
+      const egg = text.trim() === EASTER_EGG_VALUE;
+      snapshot = build(egg, address);
       note = selectNote({
         event: 'edit',
         notes: level.notes,
@@ -286,7 +329,9 @@ export function createGameState(
         diagnostics: snapshot.result.diagnostics,
         solved: snapshot.objectives.allMet,
       });
-      snapshot = { ...snapshot, note };
+      // The cycle note (while haunted) and the Easter egg note lead the Instruction_Line until the next commit.
+      alert = egg || snapshot.scene.haunted.active ? note : null;
+      snapshot = { ...snapshot, note, guide: guideBlock() };
       notify();
       // The solved hook waits until the haunting is over.
       if (snapshot.objectives.allMet && !snapshot.scene.haunted.active && !solvedFired) {
@@ -339,7 +384,8 @@ export function createGameState(
     },
     showHint() {
       note = selectNote({ event: 'hint', notes: level.notes });
-      snapshot = { ...snapshot, note };
+      hint = level.notes.hint;
+      snapshot = { ...snapshot, note, guide: guideBlock() };
       notify();
     },
     startPlaying() {
@@ -354,7 +400,22 @@ export function createGameState(
     select(address) {
       if (!inGrid(level, address) || address === selection) return;
       selection = address;
-      snapshot = { ...snapshot, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } };
+      draft = null;
+      snapshot = withPreview({ ...snapshot, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } });
+      notify();
+    },
+    clickCell(address) {
+      if (!inGrid(level, address)) return;
+      if (address !== selection) draft = null;
+      selection = address;
+      snapshot = withPreview({ ...snapshot, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } });
+      notify();
+    },
+    setDraft(address, text) {
+      const next = text === null || !inGrid(level, address) ? null : { cell: address, text };
+      if (next?.cell === draft?.cell && next?.text === draft?.text) return;
+      draft = next;
+      snapshot = withPreview(snapshot);
       notify();
     },
     touch(address) {

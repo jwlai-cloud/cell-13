@@ -55,6 +55,10 @@ export type FormulaBar = {
   show(address: CellAddress, text: string): void;
   focus(): void;
   hasFocus(): boolean;
+  /** The input selection (the cursor when collapsed). */
+  selection(): { start: number; end: number };
+  /** Write text and the cursor as if typed, then run the same path as an input event. */
+  write(text: string, cursor: number): void;
 };
 
 // The guest book line (handovers/15): a parchment strip with a quill, the brass room plate and the real input
@@ -72,7 +76,7 @@ export const FORMULA_BAR_CSS = `
   background: transparent; border: 0; border-bottom: 2px solid ${LEDGER_THEME.parchmentEdge}; color: ${LEDGER_THEME.ink};
   font: 400 ${FORMULA_BAR_FONT_PX}px ${NUMBER_FONT}; }
 .c13-formulabar { flex-wrap: wrap; }
-.c13-formulabar .c13-chips { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px; margin-left: 52px; }
+.c13-formulabar .c13-chips { flex: 1 0 calc(100% - 52px); max-width: calc(100% - 52px); display: flex; flex-wrap: wrap; gap: 4px; margin-left: 52px; }
 .c13-formulabar .c13-chips:empty { display: none; }
 .c13-formulabar .c13-fchip { padding: 0 6px; border-radius: 5px; font: 700 13px/18px ${NUMBER_FONT}; color: ${LEDGER_THEME.ink};
   animation: c13-chip-pop 0.2s ease-out both; }
@@ -145,5 +149,18 @@ export function createFormulaBar(deps: FormulaBarDeps): FormulaBar {
     },
     focus: () => input.focus(),
     hasFocus: () => document.activeElement === input,
+    selection: () => ({ start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length }),
+    write(text, cursor) {
+      const clamped = clampDraft(text);
+      input.value = clamped;
+      const at = Math.min(cursor, clamped.length);
+      try {
+        input.setSelectionRange(at, at);
+      } catch {
+        // Some input types refuse a selection; the text still lands.
+      }
+      drawChips(clamped);
+      deps.onInput(clamped);
+    },
   };
 }

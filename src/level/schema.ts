@@ -26,6 +26,28 @@ export type Objective =
 /** The finale a Level plays when solved. Only the hidden thirteenth room exists. */
 export type LevelFinale = 'thirteenthRoom';
 
+/** A Formula_Button group a Level shows. `digits` is the 0 to 9 keypad. */
+export type GuideButton = 'digits' | '=' | 'SUM(' | ')';
+/** How much the Instruction_Line spells out: every step, a nudge, or only the goal. */
+export type GuidanceMode = 'steps' | 'nudge' | 'goal';
+/**
+ * Optional play help (Mansion design A). Interface and copy only: it never changes a Cell or an objective.
+ * A Level without it behaves as `{ mode: 'goal' }` with every button.
+ */
+export type LevelGuide = {
+  mode: GuidanceMode;
+  /** Distinct button groups; default every group. */
+  buttons?: GuideButton[];
+  /** Run the Level 1 Tutorial. Default false. */
+  tutorial?: boolean;
+  /** At most 120 characters; shown on the second Hint press in `goal` mode. */
+  answer?: string;
+};
+
+export const GUIDE_BUTTONS: readonly GuideButton[] = ['digits', '=', 'SUM(', ')'];
+export const GUIDANCE_MODES: readonly GuidanceMode[] = ['steps', 'nudge', 'goal'];
+export const MAX_GUIDE_ANSWER = 120;
+
 export type LevelSchema = {
   schemaVersion: 1;
   id: string;
@@ -39,6 +61,8 @@ export type LevelSchema = {
   finale?: LevelFinale;
   storedSolution: Array<{ cell: CellAddress; text: string }>;
   notes: { opening: string; hint: string; solved: string };
+  /** Optional play help: guidance mode, Formula_Buttons, Tutorial and the `goal` answer. */
+  guide?: LevelGuide;
 };
 
 /** The failure shape for an invalid Level. `fieldPath` is exact, such as `rooms[1].cell`. */

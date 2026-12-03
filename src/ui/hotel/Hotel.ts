@@ -36,7 +36,7 @@ import { createParticlePool, type ParticlePool } from './parts/particles';
 import { createCelebrationPart, type CelebrationPart } from './parts/celebration';
 import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
-import { createSlotHover, type SlotHover } from './hover';
+import { createSlotPointer, type SlotHover, type SlotPointerCallbacks } from './hover';
 import { createEyesPart, sleepyEyeCells, type EyesPart } from './parts/eyes';
 import { createFogPart, type FogPart } from './parts/fog';
 import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker, stormShake } from './haunt';
@@ -68,6 +68,14 @@ export type Hotel = {
   whenGuestsSettled(cb: () => void): void;
   /** Report the Slot under the pointer as a Cell address, or null when none. Replaces any earlier callback. */
   onSlotHover(cb: (address: string | null) => void): void;
+  /** A click on a Slot (Mansion 13.1). The callback carries a Cell address only. */
+  onSlotClick(cb: (cell: string) => void): void;
+  /** The Guest in (or else the first Guest) shrugs: an insert would pass the 64-character limit. */
+  shrugAt(cell: string): void;
+  /** A drag from one Slot to another (Mansion 13.3). */
+  onSlotDrag(cb: (from: string, to: string) => void): void;
+  /** Screen rectangle of a Slot's Arch_Opening in Hotel-panel pixels, or null. */
+  slotScreenRect(cell: string): { x: number; y: number; width: number; height: number } | null;
   /**
    * Receive the loaded Model_Library and place the furniture, Lanterns and Yard from it at once (models
    * that arrive after the first render appear when ready). Every later `loadLevel` places them again.
@@ -209,6 +217,10 @@ export function createHotel(
   let guestParts = new Map<string, GuestPart>();
   // One Corridor part per SceneState.corridors[] entry, keyed "from->to".
   let corridorParts = new Map<string, CorridorPart>();
+  // Room id by Cell address for the current Level (static geometry), used by shrugAt.
+  let roomIdByCell = new Map<string, string>();
+  // Dashed preview Light_Paths for the open Draft (scene.guide.preview), keyed the same way.
+  let previewParts = new Map<string, CorridorPart>();
   // The Loop_Ring of the current haunting, and the Loop_Rooms it was last shown through.
   let loopRing: LoopRingPart | null = null;
   let shownRingKey = '';
@@ -268,6 +280,18 @@ export function createHotel(
   let finaleGuestIds: string[] = [];
   let finaleDone: (() => void) | null = null;
   let slotHover: SlotHover | null = null;
+  // One pointer helper serves hover, click and drag; callbacks are filled in by onSlotHover/Click/Drag.
+  const pointerCallbacks: SlotPointerCallbacks = {};
+  const panelSize = { width, height };
+  const ensurePointer = (): void => {
+    if (slotHover) return;
+    slotHover = createSlotPointer(
+      renderer.domElement,
+      () => camera,
+      () => [...slotParts.values()].filter((p) => !p.hidden).map((p) => p.hit),
+      pointerCallbacks,
+    );
+  };
   // Lanterns (they own the two entrance Lantern lights; the third belongs to the Side_Tower lantern of the
   // facade) and the Yard, placed from the Model_Library on every loadLevel and again on setModels.
   let lanterns: LanternsPart | null = null;
@@ -286,6 +310,8 @@ export function createHotel(
     for (const p of emptyParts) p.dispose();
     for (const p of guestParts.values()) p.dispose();
     for (const p of corridorParts.values()) p.dispose();
+    for (const p of previewParts.values()) p.dispose();
+    previewParts = new Map();
     loopRing?.dispose();
     loopRing = null;
     shownRingKey = '';
@@ -523,6 +549,7 @@ export function createHotel(
     scene,
     camera,
     loadLevel(level: LevelSchema): void {
+      roomIdByCell = new Map(level.rooms.map((room) => [room.cell, room.id] as const));
       disposeParts();
       // One Slot per Grid Cell: a Room part where a Room is bound, a furnished unlit Empty_Slot otherwise.
       const columns = Math.max(1, level.grid.columns);
@@ -759,6 +786,24 @@ export function createHotel(
         part.dispose();
         corridorParts.delete(key);
       }
+      // The Draft preview: a faint outline and faded plate value on its Room, dashed preview Light_Paths.
+      const preview = state.guide.preview;
+      for (const [id, part] of roomParts) part.setPreview(preview && preview.roomId === id ? preview.value : null);
+      const previewWanted = new Set<string>();
+      for (const c of preview?.corridors ?? []) {
+        const key = `${c.fromRoomId}->${c.toRoomId}`;
+        previewWanted.add(key);
+        if (previewParts.has(key)) continue;
+        const from = roomPositions.get(c.fromRoomId);
+        const to = roomPositions.get(c.toRoomId);
+        if (!from || !to) continue;
+        previewParts.set(key, createCorridorPart(building, from, to, facade ?? undefined, { preview: true }));
+      }
+      for (const [key, part] of previewParts) {
+        if (previewWanted.has(key)) continue;
+        part.dispose();
+        previewParts.delete(key);
+      }
       // Juice: answer what changed since the last state (bounce, lamp pop and sparkles, cheer, shrug).
       const answer = (action: JuiceAction): void => {
         if (action.kind === 'bounce') roomParts.get(action.roomId)?.bounce();
@@ -909,13 +954,50 @@ export function createHotel(
       }
     },
     onSlotHover(cb: (address: string | null) => void): void {
-      slotHover?.dispose();
-      slotHover = createSlotHover(
-        renderer.domElement,
-        () => camera,
-        () => [...slotParts.values()].filter((p) => !p.hidden).map((p) => p.hit),
-        cb,
-      );
+      pointerCallbacks.hover = cb;
+      ensurePointer();
+    },
+    shrugAt(cell: string): void {
+      if (reducedMotion) return;
+      const roomId = roomIdByCell.get(cell);
+      const here = [...guestRoomIds].find(([, r]) => r === roomId)?.[0];
+      const id = here ?? guestParts.keys().next().value;
+      if (id !== undefined) guestParts.get(id)?.shrug();
+    },
+    onSlotClick(cb: (cell: string) => void): void {
+      pointerCallbacks.click = cb;
+      ensurePointer();
+    },
+    onSlotDrag(cb: (from: string, to: string) => void): void {
+      pointerCallbacks.drag = cb;
+      ensurePointer();
+    },
+    slotScreenRect(cell: string): { x: number; y: number; width: number; height: number } | null {
+      const part = slotParts.get(cell);
+      if (!part || part.hidden) return null;
+      // The hit plane covers the open front of the arch; project its world box corners with the live camera.
+      part.hit.updateWorldMatrix(true, false);
+      const box = new THREE.Box3().setFromObject(part.hit);
+      const size = renderer.domElement.getBoundingClientRect();
+      const w = size.width || panelSize.width;
+      const h = size.height || panelSize.height;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const cx of [box.min.x, box.max.x])
+        for (const cy of [box.min.y, box.max.y])
+          for (const cz of [box.min.z, box.max.z]) {
+            const ndc = new THREE.Vector3(cx, cy, cz).project(camera);
+            const x = ((ndc.x + 1) / 2) * w;
+            const y = ((1 - ndc.y) / 2) * h;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+          }
+      if (!Number.isFinite(minX)) return null;
+      return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
     },
     setModels(library: ModelLibrary): void {
       models = library;

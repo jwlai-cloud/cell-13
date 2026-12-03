@@ -67,6 +67,9 @@ if (app) {
       game?.commit(address, text);
       idle.reset();
     },
+    clickCell: (address) => game?.clickCell(address),
+    setDraft: (address, text) => game?.setDraft(address, text),
+    shrug: (address) => hotel.shrugAt(address),
   });
   const ledgerPanel = ledgerView.element;
   const noteLine = ledgerView.margin;
@@ -84,6 +87,9 @@ if (app) {
 
   // Hovering a Slot in the Hotel marks its Cell in the Ledger. The callback carries a Cell address only.
   hotel.onSlotHover((address) => ledgerView.setHoverCell(address));
+  // Clicking a room writes its address into an `=` Draft or selects it; dragging writes a range (Mansion 13).
+  hotel.onSlotClick((cell) => ledgerView.slotClicked(cell));
+  hotel.onSlotDrag((from, to) => ledgerView.slotDragged(from, to));
   // The Hotel stores the Model_Library when it is ready (with `title=0` the game is already running).
   void modelsReady.then((library) => hotel.setModels(library));
 
@@ -141,16 +147,9 @@ if (app) {
   });
   // The sound and motion controls join Hint and Restart in the desk's icon row.
   ledgerView.toolbar.appendChild(controls.element);
-  // Night Auditor: write each new note in the margin and announce its full text.
-  let lastNote: string | null = null;
-  const auditor: Renderer = {
-    render(s: Snapshot) {
-      if (s.note === lastNote) return;
-      lastNote = s.note;
-      ledgerView.writeNote(s.note, s.reducedMotion);
-      ledgerView.announce(s.note);
-    },
-  };
+  // Night Auditor: the Instruction_Line replaced the margin note (Mansion 15.1). The Ledger draws it and
+  // announces it, including the cycle and Easter egg notes it carries as alerts, so nothing is written here.
+  const auditor: Renderer = { render: () => {} };
   // A soft two-note bell nudge plays, then the hint is written.
   const KNOCK_LEAD_MS = 2000;
   const idle = createIdleTimer({

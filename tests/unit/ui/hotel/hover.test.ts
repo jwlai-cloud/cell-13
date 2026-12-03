@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { createSlotHover, pickSlot, slotAddressFromHits } from '../../../../src/ui/hotel/hover';
+import { createSlotHover, createSlotPointer, DRAG_CLICK_PX, pickSlot, slotAddressFromHits } from '../../../../src/ui/hotel/hover';
 import { createRoomPart } from '../../../../src/ui/hotel/parts/room';
 import hotelSource from '../../../../src/ui/hotel/Hotel.ts?raw';
 import { createFakeDocument } from './fakeCanvas';
@@ -99,8 +99,82 @@ describe('createSlotHover', () => {
     const { camera, hits } = setup();
     const { el, count } = fakeElement();
     const hover = createSlotHover(el, () => camera, () => hits, () => undefined);
-    expect(count()).toBe(2);
+    // The pointer helper (Mansion task 7) listens for move, leave, down, up and mousedown.
+    expect(count()).toBe(5);
     hover.dispose();
     expect(count()).toBe(0);
+  });
+});
+
+describe('createSlotPointer (Mansion design M)', () => {
+  function fakeElement() {
+    const listeners = new Map<string, (e: unknown) => void>();
+    return {
+      el: {
+        addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, fn),
+        removeEventListener: (type: string) => listeners.delete(type),
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 1600, height: 900 }),
+      } as unknown as HTMLElement,
+      fire: (type: string, e: unknown = {}) => listeners.get(type)?.(e),
+    };
+  }
+  const at = (camera: THREE.Camera, x: number, dx = 0) => {
+    const p = new THREE.Vector3(x, 0, 1.3).project(camera);
+    return { clientX: ((p.x + 1) / 2) * 1600 + dx, clientY: ((1 - p.y) / 2) * 900 };
+  };
+
+  it('a press and release on the same Slot is a click', () => {
+    const { camera, hits } = setup();
+    const { el, fire } = fakeElement();
+    const clicks: string[] = [];
+    const drags: string[] = [];
+    createSlotPointer(el, () => camera, () => hits, { click: (c) => clicks.push(c), drag: (a, b) => drags.push(`${a}>${b}`) });
+    fire('pointerdown', at(camera, -2));
+    fire('pointerup', at(camera, -2, 2));
+    expect(clicks).toEqual(['A1']);
+    expect(drags).toEqual([]);
+  });
+
+  it('a press on one Slot and release on another is a drag', () => {
+    const { camera, hits } = setup();
+    const { el, fire } = fakeElement();
+    const clicks: string[] = [];
+    const drags: string[] = [];
+    createSlotPointer(el, () => camera, () => hits, { click: (c) => clicks.push(c), drag: (a, b) => drags.push(`${a}>${b}`) });
+    fire('pointerdown', at(camera, -2));
+    fire('pointerup', at(camera, 2));
+    expect(drags).toEqual(['A1>B1']);
+    expect(clicks).toEqual([]);
+  });
+
+  it(`a move under ${DRAG_CLICK_PX} px is a click; release off every Slot is a click on the press Slot`, () => {
+    const { camera, hits } = setup();
+    const { el, fire } = fakeElement();
+    const clicks: string[] = [];
+    createSlotPointer(el, () => camera, () => hits, { click: (c) => clicks.push(c), drag: () => undefined });
+    fire('pointerdown', at(camera, -2));
+    fire('pointerup', at(camera, -2, DRAG_CLICK_PX - 1));
+    fire('pointerdown', at(camera, -2));
+    fire('pointerup', { clientX: 800, clientY: 10 });
+    expect(clicks).toEqual(['A1', 'A1']);
+  });
+
+  it('a press off every Slot does nothing, and mousedown is prevented so focus stays in the Formula_Bar', () => {
+    const { camera, hits } = setup();
+    const { el, fire } = fakeElement();
+    const clicks: string[] = [];
+    createSlotPointer(el, () => camera, () => hits, { click: (c) => clicks.push(c) });
+    fire('pointerdown', { clientX: 800, clientY: 10 });
+    fire('pointerup', at(camera, -2));
+    expect(clicks).toEqual([]);
+    const prevent = vi.fn();
+    fire('mousedown', { preventDefault: prevent });
+    expect(prevent).toHaveBeenCalled();
+  });
+
+  it('the Hotel offers onSlotClick, onSlotDrag and slotScreenRect', () => {
+    expect(hotelSource).toContain('onSlotClick(cb: (cell: string) => void): void {');
+    expect(hotelSource).toContain('onSlotDrag(cb: (from: string, to: string) => void): void {');
+    expect(hotelSource).toContain('slotScreenRect(cell: string)');
   });
 });

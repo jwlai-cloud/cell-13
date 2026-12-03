@@ -58,6 +58,13 @@ export type RoomPart = {
   setValued(on: boolean): void;
   /** A Loop_Room while haunted: the outline turns off unless the Slot is selected (Mansion 9.5). */
   setNeonSuppressed(on: boolean): void;
+  /**
+   * The Draft preview (Mansion 15.7): a faint outline and a faded value under the plate name, or null to
+   * clear it. The real value, lamp and plate name are untouched.
+   */
+  setPreview(value: number | null): void;
+  /** The preview value shown right now, or null. */
+  readonly previewValue: number | null;
   /** The Neon_Outline shown right now. */
   readonly neon: NeonOutline;
   readonly neonMode: NeonMode;
@@ -220,7 +227,12 @@ export function archHole(W: number): { width: number; bottom: number; top: numbe
   return { width: W - 0.16, bottom: -hh + 0.1, top: hh - 0.06, rise: Math.min(ARCH_RISE, (W - 0.16) / 2) };
 }
 
-function drawLabel(canvas: HTMLCanvasElement, text: string): void {
+/** The faded second line on the door plate while a Draft would change the Cell (Mansion 15.7). */
+export function platePreviewText(value: number | null): string | null {
+  return value === null ? null : `\u2192 ${value}`;
+}
+
+function drawLabel(canvas: HTMLCanvasElement, text: string, preview: string | null = null): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width;
@@ -233,7 +245,16 @@ function drawLabel(canvas: HTMLCanvasElement, text: string): void {
   ctx.font = `700 ${size}px ${LABEL_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 + 2);
+  if (preview === null) {
+    ctx.fillText(text, w / 2, h / 2 + 2);
+    return;
+  }
+  ctx.font = `700 ${Math.floor(size * 0.72)}px ${LABEL_FONT}`;
+  ctx.fillText(text, w / 2, h * 0.32);
+  ctx.globalAlpha = 0.55;
+  ctx.font = `700 ${Math.floor(h * 0.36)}px ${LABEL_FONT}`;
+  ctx.fillText(preview, w / 2, h * 0.74);
+  ctx.globalAlpha = 1;
 }
 
 export type RoomPartOptions = {
@@ -584,8 +605,9 @@ export function createRoomPart(
   labelTexture.colorSpace = THREE.SRGBColorSpace;
   textures.push(labelTexture);
   let plateShown = options.cellName;
+  let previewValue: number | null = null;
   const redraw = (): void => {
-    drawLabel(canvas, plateShown);
+    drawLabel(canvas, plateShown, platePreviewText(previewValue));
     labelTexture.needsUpdate = true;
   };
   redraw();
@@ -649,7 +671,13 @@ export function createRoomPart(
   let valuedOn = false;
   let neonSuppressed = false;
   const applyNeon = (): void => {
-    const mode: NeonMode = highlighted ? 'selected' : valuedOn && !neonSuppressed && !options.empty ? 'valued' : 'off';
+    const mode: NeonMode = highlighted
+      ? 'selected'
+      : valuedOn && !neonSuppressed && !options.empty
+        ? 'valued'
+        : previewValue !== null && previewValue > 0
+          ? 'preview'
+          : 'off';
     neonPart.setMode(mode);
   };
 
@@ -773,6 +801,15 @@ export function createRoomPart(
     setNeonSuppressed(on: boolean): void {
       neonSuppressed = on;
       applyNeon();
+    },
+    setPreview(value: number | null): void {
+      if (value === previewValue) return;
+      previewValue = value;
+      applyNeon();
+      redraw();
+    },
+    get previewValue(): number | null {
+      return previewValue;
     },
     neon: neonPart,
     get neonMode(): NeonMode {

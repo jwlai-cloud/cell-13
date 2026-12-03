@@ -85,6 +85,38 @@ describe('shipped levels', () => {
     }
   });
 
+  it('allows a Formula_Answer only in notes.hint of Levels 1 to 3 and in guide.answer (Mansion 17.11)', () => {
+    const formula = /=\s*[A-Za-z]/;
+    const strings = (value: unknown, path: string, out: Array<[string, string]>): void => {
+      if (typeof value === 'string') out.push([path, value]);
+      else if (Array.isArray(value)) value.forEach((v, i) => strings(v, `${path}[${i}]`, out));
+      else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) strings(v, `${path}.${k}`, out);
+    };
+    for (const [n, file] of ['level-1.json', 'level-2.json', 'level-3.json', 'level-4.json', 'level-5.json'].entries()) {
+      const raw = JSON.parse(files[file]!) as Record<string, unknown>;
+      // Cell texts and the stored solution are formulas by nature; they are data, not copy.
+      const { initialCells: _i, storedSolution: _s, ...copy } = raw;
+      const found: Array<[string, string]> = [];
+      strings(copy, '', found);
+      for (const [path, text] of found) {
+        const allowed = path === '.guide.answer' || (path === '.notes.hint' && n < 3);
+        if (!allowed) expect(text, `${file} ${path}`).not.toMatch(formula);
+      }
+    }
+  });
+
+  it('gives every Level the guide of the design table (Mansion design A)', () => {
+    expect(load('level-1.json').guide).toEqual({ mode: 'steps', buttons: ['digits'], tutorial: true });
+    expect(load('level-2.json').guide).toEqual({ mode: 'steps', buttons: ['='] });
+    expect(load('level-3.json').guide).toEqual({ mode: 'steps', buttons: ['=', 'SUM(', ')'] });
+    expect(load('level-4.json').guide).toEqual({ mode: 'nudge', buttons: ['digits', '='] });
+    const g5 = load('level-5.json').guide;
+    expect(g5?.mode).toBe('goal');
+    expect(g5?.buttons).toEqual(['=', 'SUM(', ')']);
+    expect(g5?.answer).toBe('Try =SUM(B1:B2) in C3. Seven and six make 13. Then press Enter.');
+    expect(load('sandbox.json').guide).toBeUndefined();
+  });
+
   it('keeps the exact answer in the hints of Levels 1 to 3', () => {
     expect(load('level-2.json').notes.hint).toContain('=A1');
     expect(load('level-3.json').notes.hint).toContain('=SUM(A1:C1)');

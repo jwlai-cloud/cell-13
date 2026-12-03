@@ -204,3 +204,36 @@ describe('empty objectives (free play)', () => {
     expect(failureOf(data)).toMatchObject({ fieldPath: 'objectives' });
   });
 });
+
+describe('validateLevel: the optional guide field (Mansion design A)', () => {
+  const withGuide = (guide: unknown) => ({ ...fixture(), guide });
+
+  it('accepts a Level without guide and every valid guide', () => {
+    expect(validateLevel(fixture()).ok).toBe(true);
+    expect(validateLevel(withGuide({ mode: 'steps' })).ok).toBe(true);
+    expect(validateLevel(withGuide({ mode: 'steps', buttons: ['digits'], tutorial: true })).ok).toBe(true);
+    expect(validateLevel(withGuide({ mode: 'goal', buttons: ['=', 'SUM(', ')'], answer: 'Try =SUM(B1:B2).' })).ok).toBe(true);
+    expect(validateLevel(withGuide({ mode: 'nudge', buttons: [] })).ok).toBe(true);
+  });
+
+  it('names the exact field of every bad guide', () => {
+    const cases: Array<[unknown, string]> = [
+      [5, 'guide'],
+      [[], 'guide'],
+      [{}, 'guide.mode'],
+      [{ mode: 'loud' }, 'guide.mode'],
+      [{ mode: 'steps', buttons: 'digits' }, 'guide.buttons'],
+      [{ mode: 'steps', buttons: ['digits', 'IF('] }, 'guide.buttons[1]'],
+      [{ mode: 'steps', buttons: ['=', '='] }, 'guide.buttons[1]'],
+      [{ mode: 'steps', tutorial: 'yes' }, 'guide.tutorial'],
+      [{ mode: 'goal', answer: '' }, 'guide.answer'],
+      [{ mode: 'goal', answer: 'x'.repeat(121) }, 'guide.answer'],
+      [{ mode: 'goal', answer: 7 }, 'guide.answer'],
+    ];
+    for (const [guide, path] of cases) expect(failureOf(withGuide(guide)).fieldPath, JSON.stringify(guide)).toBe(path);
+  });
+
+  it('accepts an answer of exactly 120 characters', () => {
+    expect(validateLevel(withGuide({ mode: 'goal', answer: 'x'.repeat(120) })).ok).toBe(true);
+  });
+});

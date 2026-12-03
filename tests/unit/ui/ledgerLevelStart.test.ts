@@ -30,7 +30,7 @@ describe('Ledger haunted ink and announcement', () => {
   it('sets data-haunted from the scene and styles the note with the haunt ink', () => {
     expect(ledgerSource).toContain("root.dataset['haunted'] = 'true'");
     expect(ledgerSource).toContain("delete root.dataset['haunted']");
-    expect(ledgerSource).toContain('.c13-ledger[data-haunted] .c13-margin { color: ${HAUNT_INK};');
+    expect(ledgerSource).toContain('.c13-ledger[data-haunted] .c13-margin[data-kind="alert"] { color: ${HAUNT_INK};');
     expect(HAUNT_INK).toBe('#c4161c');
   });
 

@@ -18,6 +18,7 @@ function scene(over: Partial<SceneState> = {}): SceneState {
     easterEggFlickerTick: 0,
     selectedRoomId: null,
     selectedCell: 'B2',
+    guide: { say: null, coachCell: null, preview: null },
     invalid: { tick: 0, roomId: null },
     haunted: { active: false, loopRoomIds: [], startTick: 0, endTick: 0 },
     finale: { kind: null, active: false },

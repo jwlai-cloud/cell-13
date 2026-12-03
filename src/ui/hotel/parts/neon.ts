@@ -7,9 +7,11 @@ import * as THREE from 'three';
 import { PALETTE } from '../palette';
 import { archPoints } from './shell/arch';
 
-export type NeonMode = 'off' | 'valued' | 'selected';
+export type NeonMode = 'off' | 'valued' | 'selected' | 'preview';
 
 export const NEON_VALUED = { radius: 0.035, brightness: 1.6 } as const;
+/** The faint outline of the Draft preview (Mansion 15.7): the valued line at a lower brightness. */
+export const NEON_PREVIEW = { radius: 0.035, brightness: 0.7 } as const;
 export const NEON_SELECTED = { radius: 0.06, brightness: 2.4, pulseHz: 0.8 } as const;
 /** How far the selected brightness dips in its pulse (a soft swell, never a flash). */
 export const NEON_PULSE_DEPTH = 0.2;
@@ -89,10 +91,12 @@ export function createNeonOutline(parent: THREE.Object3D, arch: ArchSize): NeonO
     if (mode === 'selected') bright = b;
   };
   const show = (): void => {
-    if (valued) valued.visible = mode === 'valued';
+    if (valued) valued.visible = mode === 'valued' || mode === 'preview';
+    valuedMat.color.set(PALETTE.neonCyan).multiplyScalar(mode === 'preview' ? NEON_PREVIEW.brightness : NEON_VALUED.brightness);
     if (selected) selected.visible = mode === 'selected';
     if (mode === 'off') bright = 0;
     else if (mode === 'valued') bright = NEON_VALUED.brightness;
+    else if (mode === 'preview') bright = NEON_PREVIEW.brightness;
     else setSelectedBrightness(NEON_SELECTED.brightness);
   };
   build(arch);
@@ -117,7 +121,7 @@ export function createNeonOutline(parent: THREE.Object3D, arch: ArchSize): NeonO
       return bright;
     },
     get radius(): number {
-      return mode === 'off' ? 0 : mode === 'valued' ? NEON_VALUED.radius : NEON_SELECTED.radius;
+      return mode === 'off' ? 0 : mode === 'selected' ? NEON_SELECTED.radius : NEON_VALUED.radius;
     },
     setReducedMotion(on: boolean): void {
       reduced = on;

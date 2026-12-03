@@ -30,27 +30,66 @@ export type SlotHover = {
   dispose(): void;
 };
 
-export function createSlotHover(
+/** A press and release closer than this many pixels is a click, even across a Slot edge. */
+export const DRAG_CLICK_PX = 6;
+
+export type SlotPointerCallbacks = {
+  hover?: (address: string | null) => void;
+  click?: (address: string) => void;
+  drag?: (from: string, to: string) => void;
+};
+
+/**
+ * The pointer helper (Mansion design M): hover as before, plus click and drag. `pointerdown` records the
+ * press Slot; `pointerup` on the same Slot (or after a move under DRAG_CLICK_PX) is a click, on another
+ * Slot a drag. The canvas calls `preventDefault()` on `mousedown`, so focus stays in the Formula_Bar.
+ * Press and release are raycast at once with the live camera.
+ */
+export function createSlotPointer(
   element: HTMLElement,
   getCamera: () => THREE.Camera,
   getTargets: () => readonly THREE.Object3D[],
-  callback: (address: string | null) => void,
+  callbacks: SlotPointerCallbacks,
 ): SlotHover {
   let pending: { x: number; y: number } | null | undefined; // undefined: nothing new
   let current: string | null = null;
-  const onMove = (event: PointerEvent): void => {
+  let press: { cell: string; x: number; y: number } | null = null;
+  const ndcOf = (event: { clientX: number; clientY: number }): { x: number; y: number } | null => {
     const rect = element.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-    pending = {
+    if (rect.width === 0 || rect.height === 0) return null;
+    return {
       x: ((event.clientX - rect.left) / rect.width) * 2 - 1,
       y: -(((event.clientY - rect.top) / rect.height) * 2 - 1),
     };
   };
+  const onMove = (event: PointerEvent): void => {
+    const at = ndcOf(event);
+    if (at) pending = at;
+  };
   const onLeave = (): void => {
     pending = null;
   };
+  const onDown = (event: PointerEvent): void => {
+    const at = ndcOf(event);
+    const cell = at ? pickSlot(at, getCamera(), getTargets()) : null;
+    press = cell ? { cell, x: event.clientX, y: event.clientY } : null;
+  };
+  const onUp = (event: PointerEvent): void => {
+    const from = press;
+    press = null;
+    if (!from) return;
+    const moved = Math.hypot(event.clientX - from.x, event.clientY - from.y);
+    const at = ndcOf(event);
+    const to = at ? pickSlot(at, getCamera(), getTargets()) : null;
+    if (moved < DRAG_CLICK_PX || to === null || to === from.cell) callbacks.click?.(from.cell);
+    else callbacks.drag?.(from.cell, to);
+  };
+  const onMouseDown = (event: MouseEvent): void => event.preventDefault();
   element.addEventListener('pointermove', onMove);
   element.addEventListener('pointerleave', onLeave);
+  element.addEventListener('pointerdown', onDown);
+  element.addEventListener('pointerup', onUp);
+  element.addEventListener('mousedown', onMouseDown);
   return {
     flush(): void {
       if (pending === undefined) return;
@@ -59,11 +98,24 @@ export function createSlotHover(
       const next = at === null ? null : pickSlot(at, getCamera(), getTargets());
       if (next === current) return;
       current = next;
-      callback(next);
+      callbacks.hover?.(next);
     },
     dispose(): void {
       element.removeEventListener('pointermove', onMove);
       element.removeEventListener('pointerleave', onLeave);
+      element.removeEventListener('pointerdown', onDown);
+      element.removeEventListener('pointerup', onUp);
+      element.removeEventListener('mousedown', onMouseDown);
     },
   };
+}
+
+/** Hover only (Charm): the pointer helper with just the hover callback. */
+export function createSlotHover(
+  element: HTMLElement,
+  getCamera: () => THREE.Camera,
+  getTargets: () => readonly THREE.Object3D[],
+  callback: (address: string | null) => void,
+): SlotHover {
+  return createSlotPointer(element, getCamera, getTargets, { hover: callback });
 }
