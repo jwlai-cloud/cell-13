@@ -73,7 +73,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 3.1, 3.2, 3.8, 3.9, 3.11, 6.1, 6.2, 6.3, 6.5, 15.1_
 
-- [ ] 6. Loop rooms flicker, frightened ghosts and the calm return
+- [x] 6. Loop rooms flicker, frightened ghosts and the calm return
   - In `parts/room.ts` flicker the wall light of every Room in `loopRoomIds` at no more than 4 changes per second.
   - In `parts/guest.ts` add `setMood('calm' | 'drowsy' | 'frightened')` (wide eyes, round mouth, sweat drop), `runLoop(points)` and `stopLoop()` using `loopPose`, and `sigh()`. Ghosts of Loop_Rooms run the loop (or spin in place when there is one Loop_Room); under reduced motion they keep the Frightened_Face in place.
   - In `Hotel.ts` handle `endTick`: close the Red_Eyes, return the sky, bring the lamps back one by one every 0.15 s in Slot order with a pop and Sparkles, and call `sigh()` on every Guest. Skip any Ribbon whose `fromRoomId` equals `toRoomId`.

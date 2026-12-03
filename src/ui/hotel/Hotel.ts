@@ -27,7 +27,7 @@ import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
 import { createSlotHover, type SlotHover } from './hover';
 import { createEyesPart, type EyesPart } from './parts/eyes';
-import { SKY_SECONDS, hauntMix, lampReturnDelay } from './haunt';
+import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker } from './haunt';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -273,6 +273,9 @@ export function createHotel(
   let hauntElapsed = SKY_SECONDS;
   let eyes: EyesPart | null = null;
   let lastEndTick = 0;
+  // Loop_Rooms of the current haunting (room id to index in cycle order), and the loop each Guest is running.
+  let loopIndex = new Map<string, number>();
+  const guestLoops = new Map<string, string>();
   let roomOrder: string[] = [];
   const lampReturns = new Map<string, number>();
   // Rooms whose lamp has already come back while the sky is still easing down.
@@ -316,6 +319,8 @@ export function createHotel(
     hauntFromK = 0;
     hauntElapsed = SKY_SECONDS;
     lastEndTick = 0;
+    loopIndex = new Map();
+    guestLoops.clear();
     roomOrder = [];
     lampReturns.clear();
     lampsBack.clear();
@@ -399,7 +404,9 @@ export function createHotel(
         if (where && part.lampLevel > 0) particles.emit('sparkle', { x: where.x, y: where.y, z: where.z + 1.2 }, 24);
         continue;
       }
-      part.setHaunted(lampsBack.has(id) ? 0 : hauntK, 0);
+      const loopAt = loopIndex.get(id);
+      const flicker = hauntActive && !reducedMotion && loopAt !== undefined ? loopFlicker(now, loopAt) : 0;
+      part.setHaunted(lampsBack.has(id) ? 0 : hauntK, flicker);
     }
     if (eyes) {
       if (hauntActive) {
@@ -533,10 +540,12 @@ export function createHotel(
       if (state.haunted.endTick > lastEndTick) {
         lastEndTick = state.haunted.endTick;
         if (!reducedMotion) {
+          for (const g of guestParts.values()) g.sigh();
           roomOrder.forEach((id, i) => lampReturns.set(id, clock.elapsedTime + lampReturnDelay(i)));
         }
       }
       setHauntTarget(state.haunted.active);
+      loopIndex = new Map(state.haunted.active ? state.haunted.loopRoomIds.map((id, i) => [id, i]) : []);
       if (state.easterEggFlickerTick > lastEggTick) {
         lastEggTick = state.easterEggFlickerTick;
         if (!reducedMotion) eggElapsed = 0;
@@ -553,6 +562,8 @@ export function createHotel(
       // Diff corridors[] against the tracked parts: create on appear, dispose on disappear.
       const wanted = new Set<string>();
       for (const c of state.corridors) {
+        // A self-edge (=B2 in B2) has no Ribbon: it is a loop of one Room.
+        if (c.fromRoomId === c.toRoomId) continue;
         const key = `${c.fromRoomId}->${c.toRoomId}`;
         wanted.add(key);
         if (corridorParts.has(key)) continue;
@@ -614,6 +625,26 @@ export function createHotel(
           lookAt: slotPositions.get(state.selectedCell) ?? null,
           wish: g.wish,
         });
+        // Ghosts of Loop_Rooms are frightened and run the loop (or spin in place for one Room).
+        const scared = state.haunted.active && loopIndex.has(g.roomId);
+        const loopKey = scared ? `${g.roomId}|${state.haunted.loopRoomIds.join(',')}` : '';
+        if (scared) {
+          part.setMood('frightened');
+          if (guestLoops.get(g.guestId) !== loopKey) {
+            part.stopLoop();
+            const ids = state.haunted.loopRoomIds;
+            const start = Math.max(0, ids.indexOf(g.roomId));
+            const points = ids
+              .map((_, i) => roomPositions.get(ids[(start + i) % ids.length]!))
+              .filter((p): p is THREE.Vector3 => p !== undefined);
+            part.runLoop(points);
+            guestLoops.set(g.guestId, loopKey);
+          }
+        } else if (guestLoops.has(g.guestId) || part.mood === 'frightened') {
+          part.stopLoop();
+          part.setMood(lit.get(g.roomId) === true ? 'calm' : 'drowsy');
+          guestLoops.delete(g.guestId);
+        }
       }
     },
     setReducedMotion(on: boolean): void {
@@ -627,6 +658,7 @@ export function createHotel(
       eyes?.setReducedMotion(on);
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
+      if (on) guestLoops.clear();
       signPart?.setReducedMotion(on);
       roofPart?.setReducedMotion(on);
       facade?.setReducedMotion(on);

@@ -322,3 +322,90 @@ describe('cheer and shrug (Charm 13)', () => {
   });
 });
 
+
+describe('Guest mood and loop (Haunting 3.3, 3.4, 3.7, 6.2)', () => {
+  const ROOMS = [new THREE.Vector3(0, 1.1, 0), new THREE.Vector3(4, 1.1, 0), new THREE.Vector3(8, 1.1, 0)];
+
+  function setup() {
+    const scene = new THREE.Scene();
+    const part = createGuestPart(scene, 'g', { random: () => 0.5 });
+    part.update({ visible: true, trait: 'hat', position: ROOMS[0]!, lit: true });
+    return { scene, part, group: scene.getObjectByName('guest:g')! };
+  }
+
+  it('shows wide eyes, a round mouth and a sweat drop only while frightened', () => {
+    const { scene, part } = setup();
+    const mouth = scene.getObjectByName('guest-mouth')!;
+    const round = scene.getObjectByName('guest-round-mouth')!;
+    const sweat = scene.getObjectByName('guest-sweat')!;
+    const eyes = scene.getObjectByName('guest-eyes')!;
+    expect(part.mood).toBe('calm');
+    expect([mouth.visible, round.visible, sweat.visible]).toEqual([true, false, false]);
+    part.setMood('frightened');
+    expect(part.mood).toBe('frightened');
+    expect([mouth.visible, round.visible, sweat.visible]).toEqual([false, true, true]);
+    expect(eyes.scale.y).toBeGreaterThan(1);
+    part.update({ visible: true, trait: 'hat', position: ROOMS[0]!, lit: false });
+    expect(part.mood).toBe('frightened');
+    part.setMood('drowsy');
+    expect(eyes.scale.y).toBeCloseTo(DROWSY_EYE_SCALE);
+    expect([mouth.visible, round.visible, sweat.visible]).toEqual([true, false, false]);
+  });
+
+  it('runs the loop through every Room and stops back in its own Room', () => {
+    const { part, group } = setup();
+    const home = group.position.clone();
+    part.runLoop(ROOMS);
+    expect(part.isRunningLoop).toBe(true);
+    const visited: number[] = [];
+    part.tick(0);
+    for (let t = 0; t <= 1.6 * 3; t += 0.1) {
+      part.tick(t);
+      for (let i = 0; i < ROOMS.length; i++) {
+        if (Math.abs(group.position.x - home.x - ROOMS[i]!.x) < 0.2 && !visited.includes(i)) visited.push(i);
+      }
+    }
+    expect(visited.sort()).toEqual([0, 1, 2]);
+    part.stopLoop();
+    expect(part.isRunningLoop).toBe(false);
+    expect(group.position.x).toBeCloseTo(home.x);
+  });
+
+  it('spins in place for a single Loop_Room', () => {
+    const { part, group } = setup();
+    const home = group.position.clone();
+    part.runLoop([ROOMS[0]!]);
+    part.tick(0);
+    part.tick(0.8);
+    expect(group.position.x).toBeCloseTo(home.x);
+    expect(group.position.y).toBeCloseTo(home.y);
+    expect(group.getObjectByName('body')!.rotation.y).toBeGreaterThan(1);
+  });
+
+  it('keeps the Frightened_Face in place under reduced motion', () => {
+    const { part, group } = setup();
+    part.setReducedMotion(true);
+    const home = group.position.clone();
+    part.setMood('frightened');
+    part.runLoop(ROOMS);
+    part.tick(0);
+    part.tick(1);
+    expect(part.isRunningLoop).toBe(false);
+    expect(group.position.x).toBeCloseTo(home.x);
+    expect(part.mood).toBe('frightened');
+    part.sigh();
+    part.tick(2);
+    expect(group.getObjectByName('body')!.scale.y).toBe(1);
+  });
+
+  it('sighs with a droop that returns to full size', () => {
+    const { part, group } = setup();
+    const body = group.getObjectByName('body')!;
+    part.sigh();
+    part.tick(0);
+    part.tick(0.5);
+    expect(body.scale.y).toBeLessThan(1);
+    part.tick(1.2);
+    expect(body.scale.y).toBe(1);
+  });
+});

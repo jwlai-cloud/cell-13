@@ -11,6 +11,7 @@ import { createOutline, toonMaterial } from '../toon';
 import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
 import { easeOutCubic, shakeOffset, squashStretch } from '../tween';
 import { createSpeechPart } from './speech';
+import { loopPose } from '../haunt';
 
 export type GuestPartState = {
   visible: boolean;
@@ -24,6 +25,8 @@ export type GuestPartState = {
   /** The Wish for the Speech_Bubble while the Guest's objective is unmet, or null for no bubble. */
   wish?: string | null;
 };
+
+export type GuestMood = 'calm' | 'drowsy' | 'frightened';
 
 export type GuestPart = {
   update(state: GuestPartState): void;
@@ -42,6 +45,22 @@ export type GuestPart = {
   moveAlong(curve: THREE.Curve<THREE.Vector3>, seconds: number): void;
   /** A short squash when the Guest arrives. No-op under reduced motion. */
   settle(): void;
+  /**
+   * Face: `calm` (open eyes, smile), `drowsy` (half-closed eyes) or `frightened` (wide eyes, a round mouth, a
+   * sweat drop). `update` picks calm or drowsy from `lit` unless the Guest is frightened.
+   */
+  setMood(mood: GuestMood): void;
+  readonly mood: GuestMood;
+  /**
+   * Run the loop: move through the Room centres `points` (one leg per LOOP_LEG_SECONDS) turning once per leg.
+   * One point spins in place. No-op under reduced motion (the Frightened_Face stays in place).
+   */
+  runLoop(points: readonly THREE.Vector3[]): void;
+  /** Stop running the loop and stand in the Room again. */
+  stopLoop(): void;
+  readonly isRunningLoop: boolean;
+  /** A short droop and rise (relief when the haunting ends). No-op under reduced motion. */
+  sigh(): void;
   /** Advance the bobbing and blinking. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
@@ -74,6 +93,9 @@ export const PUPIL_RANGE = 0.035;
 export const CHEER_SECONDS = 0.9;
 export const SHRUG_SECONDS = 0.6;
 export const CHEER_JUMP = 0.4;
+/** Eye height scale while frightened (wide eyes) and the length of the sigh, in seconds. */
+export const FRIGHTENED_EYE_SCALE = 1.35;
+export const SIGH_SECONDS = 1;
 /** Distance (world units) at which the pupils reach full range. */
 const PUPIL_FULL_DISTANCE = 3;
 
@@ -264,6 +286,15 @@ export function createGuestPart(
     pupil.scale.set(1, 1.1, 0.5);
     pupils.push(pupil);
   }
+  // Frightened face: a small round mouth and a blue-white sweat drop, hidden until the mood is frightened.
+  const roundMouth = addMesh(new THREE.SphereGeometry(0.045, 12, 10), mouthMat, body, 0, 0.965, 0.25);
+  roundMouth.name = 'guest-round-mouth';
+  roundMouth.scale.set(1, 1.2, 0.4);
+  roundMouth.visible = false;
+  const sweat = addMesh(new THREE.SphereGeometry(0.05, 12, 10), track(toonMaterial(0xbfe8ff)), body, 0.3, 1.2, 0.18);
+  sweat.name = 'guest-sweat';
+  sweat.scale.set(0.8, 1.3, 0.6);
+  sweat.visible = false;
   // Small smile (the lower half of a thin ring) and pink blush marks.
   const mouth = addMesh(new THREE.TorusGeometry(0.05, 0.012, 8, 16, Math.PI), mouthMat, body, 0, 0.975, 0.25);
   mouth.name = 'guest-mouth';
@@ -340,10 +371,20 @@ export function createGuestPart(
   let reducedMotion = false;
   // Eye state: drowsy until the Room is lit. Blink timing is cosmetic and uses `random`.
   let awake = true;
+  let mood: GuestMood = 'calm';
+  const showMood = (): void => {
+    const scared = mood === 'frightened';
+    mouth.visible = !scared;
+    roundMouth.visible = scared;
+    sweat.visible = scared;
+  };
+  let loopRun: { points: THREE.Vector3[]; start: number | null } | null = null;
+  let sighAnim: { start: number | null } | null = null;
   let nextBlinkAt: number | null = null;
   let blinkStart: number | null = null;
   const applyEyes = (blink: number): void => {
-    eyes.scale.y = (awake ? 1 : DROWSY_EYE_SCALE) * blink;
+    const open = mood === 'frightened' ? FRIGHTENED_EYE_SCALE : mood === 'drowsy' ? DROWSY_EYE_SCALE : 1;
+    eyes.scale.y = open * blink;
   };
   let cheerAnim: { start: number | null } | null = null;
   let shrugAnim: { start: number | null } | null = null;
@@ -409,12 +450,14 @@ export function createGuestPart(
       placedRoom = target.clone();
       wasVisible = state.visible;
       group.visible = state.visible;
-      if (!walk && !glide) {
+      if (!walk && !glide && !loopRun) {
         // Stand on the Room floor (the Room centre sits half a room height above it).
         group.position.copy(floorOf(target));
       }
       if (state.trait !== currentTrait) buildTrait(state.trait);
       awake = state.lit !== false;
+      if (mood !== 'frightened') mood = awake ? 'calm' : 'drowsy';
+      showMood();
       speech.setWish(state.visible ? (state.wish ?? null) : null);
       const off = state.lookAt
         ? pupilOffset(state.lookAt.x - target.x, state.lookAt.y - target.y)
@@ -447,6 +490,31 @@ export function createGuestPart(
     },
     get wish(): string | null {
       return speech.text;
+    },
+    setMood(next: GuestMood): void {
+      mood = next;
+      awake = next !== 'drowsy';
+      showMood();
+      applyEyes(1);
+    },
+    get mood(): GuestMood {
+      return mood;
+    },
+    runLoop(points: readonly THREE.Vector3[]): void {
+      if (reducedMotion || points.length === 0) return;
+      loopRun = { points: points.map((p) => floorOf(p)), start: null };
+    },
+    stopLoop(): void {
+      if (!loopRun) return;
+      loopRun = null;
+      body.rotation.y = 0;
+      if (placedRoom) group.position.copy(floorOf(placedRoom));
+    },
+    get isRunningLoop(): boolean {
+      return loopRun !== null;
+    },
+    sigh(): void {
+      if (!reducedMotion) sighAnim = { start: null };
     },
     tick(timeSec: number): void {
       speech.tick(timeSec);
@@ -493,6 +561,26 @@ export function createGuestPart(
         nextBlinkAt = null;
       }
       applyEyes(blink);
+      if (loopRun && !walk && !glide) {
+        if (loopRun.start === null) loopRun.start = timeSec;
+        const pose = loopPose(
+          timeSec - loopRun.start,
+          loopRun.points.map((p) => ({ x: p.x, y: p.y })),
+        );
+        group.position.set(pose.x, pose.y, loopRun.points[0]!.z);
+        body.rotation.y = pose.spin;
+      }
+      if (sighAnim) {
+        if (sighAnim.start === null) sighAnim.start = timeSec;
+        const k = (timeSec - sighAnim.start) / SIGH_SECONDS;
+        if (k >= 1) {
+          sighAnim = null;
+          body.scale.set(1, 1, 1);
+        } else {
+          const sq = squashStretch(-0.2 * Math.sin(Math.PI * k));
+          body.scale.set(sq.sx, sq.sy, sq.sx);
+        }
+      }
       if (glide) {
         if (glide.start === null) glide.start = timeSec;
         const k = (timeSec - glide.start) / glide.seconds;
@@ -549,7 +637,12 @@ export function createGuestPart(
         cheerAnim = null;
         shrugAnim = null;
         settleAnim = null;
+        sighAnim = null;
         pendingGlide = null;
+        if (loopRun) {
+          loopRun = null;
+          if (placedRoom) group.position.copy(floorOf(placedRoom));
+        }
         resetPose();
         applyEyes(1);
         for (const t of trail) t.mesh.visible = false;

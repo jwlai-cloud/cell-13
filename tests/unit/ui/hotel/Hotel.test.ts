@@ -126,7 +126,7 @@ describe('Hotel haunting (Haunting 3.1, 3.2, 3.8, 3.9, 3.11, 6)', () => {
 
   it('shows the haunted end state at once under reduced motion', () => {
     expect(hotelSource).toContain('hauntK = active ? 1 : 0');
-    expect(hotelSource).toContain('if (!reducedMotion) {\n          roomOrder.forEach');
+    expect(hotelSource).toContain('if (!reducedMotion) {\n          for (const g of guestParts.values()) g.sigh();\n          roomOrder.forEach');
   });
 
   it('brings the lamps back one by one with lampReturnDelay, a pop and sparkles', () => {
@@ -138,5 +138,27 @@ describe('Hotel haunting (Haunting 3.1, 3.2, 3.8, 3.9, 3.11, 6)', () => {
   it('overrides lamps through the Room part, never through cell values', () => {
     expect(hotelSource).toContain('part.setHaunted(');
     expect(hotelSource).not.toContain('evaluate(');
+  });
+});
+
+describe('Hotel frightened ghosts and the calm return (Haunting 3.3, 3.4, 3.7, 3.11, 6.2, 6.3)', () => {
+  it('flickers the wall light of Loop_Rooms with loopFlicker and never under reduced motion', () => {
+    expect(hotelSource).toContain('loopFlicker(now, loopAt)');
+    expect(hotelSource).toContain('hauntActive && !reducedMotion && loopAt !== undefined');
+  });
+
+  it('makes the ghosts of Loop_Rooms frightened and runs the loop', () => {
+    expect(hotelSource).toContain("part.setMood('frightened')");
+    expect(hotelSource).toContain('part.runLoop(points)');
+    expect(hotelSource).toContain('part.stopLoop()');
+  });
+
+  it('brings lamps back in Slot order, one every lampReturnDelay, and sighs on every Guest', () => {
+    expect(hotelSource).toContain('roomOrder.forEach((id, i) => lampReturns.set(id, clock.elapsedTime + lampReturnDelay(i)))');
+    expect(hotelSource).toContain('for (const g of guestParts.values()) g.sigh()');
+  });
+
+  it('draws no Ribbon for a self-edge', () => {
+    expect(hotelSource).toContain('if (c.fromRoomId === c.toRoomId) continue;');
   });
 });
