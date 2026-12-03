@@ -206,7 +206,9 @@ if (app) {
       hooks: {
         onSolved: () => {
           // The Level completes once the objective is met and the Guest has arrived. The Complete_Card
-          // then slides in. Nothing advances by itself: the Player presses Next room.
+          // then slides in. Nothing advances by itself: the Player presses Next room. A Finale Level (Level 5)
+          // runs the Finale in the Hotel instead: `celebrate` waits for it, then `completeLevel` goes
+          // straight to the End_Card (the flow skips the Complete_Card).
           hotel.whenGuestsSettled(() => {
             playSolvedChord();
             hotel.celebrate(() => game?.completeLevel());

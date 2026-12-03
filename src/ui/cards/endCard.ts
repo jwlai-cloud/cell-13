@@ -1,4 +1,4 @@
-// End_Card: "You built the hotel" and a button that opens the free-play sandbox.
+// End_Card: "Cell 13 is open. You built the hotel." and a button that opens the free-play sandbox.
 import { createActionCard, type ActionCard } from './actionCard';
 
 export type EndCardCopy = {

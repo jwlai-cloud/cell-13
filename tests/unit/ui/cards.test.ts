@@ -256,10 +256,11 @@ describe('Complete_Card', () => {
 });
 
 describe('End_Card', () => {
-  it('shows "You built the hotel" and a "Play in the sandbox" button', () => {
+  it('shows "Cell 13 is open. You built the hotel." and a "Play in the sandbox" button', () => {
     const { root, button } = makeActionCard('end');
     const texts = root.descendants().map((d) => d.textContent);
-    expect(texts).toContain('You built the hotel');
+    expect(texts).toContain('Cell 13 is open. You built the hotel.');
+    expect(END_CARD.title).toBe('Cell 13 is open. You built the hotel.');
     expect(button.textContent).toBe('Play in the sandbox');
     expect(root.getAttribute('role')).toBe('region');
   });

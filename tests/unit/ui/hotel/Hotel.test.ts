@@ -190,3 +190,59 @@ describe('Hotel Shadow_Figure, Storm and shake (Haunting 3.5, 3.6, 3.9, 3.10, 6.
     expect(hotelSource).toContain('shadow?.dispose()');
   });
 });
+
+describe('Hotel Finale (Haunting 9.7, 9.11, 10.1 to 10.4, 10.8, 10.9)', () => {
+  it('builds the Thirteenth_Room only for a Level with a finale, and leaves head room for it', () => {
+    expect(hotelSource).toContain('if (level.finale !== undefined) {\n        thirteenth = createThirteenthPart(');
+    expect(hotelSource).toContain('if (thirteenth) box.max.y += THIRTEENTH_HEIGHT');
+  });
+
+  it('starts the Finale once when finale.active turns true, from the idle state only', () => {
+    expect(hotelSource).toContain("thirteenth && state.finale.active && finaleState === 'idle'");
+    expect(hotelSource).toContain("finaleState = 'running'");
+  });
+
+  it('runs the steps from the timeline in order: unfold, bats and big Confetti, figure, fly, hat, sink, done', () => {
+    expect(hotelSource).toContain('finaleStepsDue(from, finaleTimeline.elapsed)');
+    expect(hotelSource).toContain('thirteenth?.unfold(finaleTimeline.elapsed)');
+    expect(hotelSource).toContain("celebration?.start(() => {}, { big: true })");
+    expect(hotelSource).toContain('shadow?.rise()');
+    expect(hotelSource).toContain('flyGuests(FLY_SECONDS)');
+    expect(hotelSource).toContain('shadow?.tipHat()');
+    expect(hotelSource).toContain('shadow?.sink()');
+    expect(hotelSource).toContain("step === 'done') completeFinale()");
+  });
+
+  it('flies every Guest up to its own spot at the room', () => {
+    expect(hotelSource).toContain('guestParts.get(id)?.flyTo(thirteenth!.guestAnchor(i, finaleGuestIds.length), seconds)');
+    expect(hotelSource).toContain('finaleGuestIds = state.guests.map((g) => g.guestId)');
+  });
+
+  it('lets the Finale own the figure while it runs, so a re-render cannot sink him mid-tip', () => {
+    expect(hotelSource).toContain("if (finaleState === 'running') {");
+  });
+
+  it('waits for the Finale before the card callback and runs it at once once the room is open', () => {
+    expect(hotelSource).toContain("if (finaleState === 'running') {\n        finaleDone = cb;");
+    expect(hotelSource).toContain("if (finaleState === 'open') {\n        cb();");
+    expect(hotelSource).toContain('const cb = finaleDone;');
+  });
+
+  it('shows the open room at once, with no replay, on a first render that is already solved', () => {
+    expect(hotelSource).toContain('const firstRender = prevScene === null;');
+    expect(hotelSource).toContain('if (firstRender) {\n          showFinaleOpen();');
+  });
+
+  it('under reduced motion shows the end state at once: room open, Guests placed, steady glow, no flight', () => {
+    expect(hotelSource).toContain('} else if (reducedMotion) {');
+    expect(hotelSource).toContain('flyGuests(0)');
+    expect(hotelSource).toContain("if (on && finaleState === 'running') {");
+  });
+
+  it('puts the room away again when the Finale is no longer active, and on every Level load', () => {
+    expect(hotelSource).toContain("else if (!state.finale.active && finaleState !== 'idle') {\n        endFinale();");
+    expect(hotelSource).toContain('thirteenth?.close()');
+    expect(hotelSource).toContain('thirteenth?.dispose()');
+    expect(hotelSource).toContain('p.stopFly()');
+  });
+});

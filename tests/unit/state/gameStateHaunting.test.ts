@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import level1 from '../../../levels/level-1.json?raw';
 import level2 from '../../../levels/level-2.json?raw';
+import level5 from '../../../levels/level-5.json?raw';
+import sandbox from '../../../levels/sandbox.json?raw';
 import {
   createGameState,
   type GameState,
@@ -159,5 +161,41 @@ describe('finale and the solved flow event', () => {
     game.commit('B2', '5');
     game.completeLevel();
     expect(game.getSnapshot().phase).toBe('complete');
+  });
+});
+
+describe('Level 5 ending (Haunting 10.6, 10.7, 10.8)', () => {
+  it('solves into the end phase without a Complete_Card, and nothing advances by itself', () => {
+    const { game, solved } = make([level5], { sandboxText: sandbox });
+    expect(game.getSnapshot().scene.finale).toEqual({ kind: 'thirteenthRoom', active: false });
+    game.commit('C3', '13');
+    expect(game.getSnapshot().scene.finale.active).toBe(false);
+    expect(solved).toHaveLength(0);
+    game.commit('C3', '=SUM(B1:B2)');
+    expect(game.getSnapshot().scene.finale.active).toBe(true);
+    expect(solved).toHaveLength(1);
+    expect(game.getSnapshot().phase).toBe('playing');
+    game.completeLevel();
+    expect(game.getSnapshot().phase).toBe('end');
+    expect(game.next()).toEqual({ ok: false, reason: 'not-available' });
+  });
+
+  it('opens the sandbox from the end phase with no finale, so the room and the figure are gone', () => {
+    const { game } = make([level5], { sandboxText: sandbox });
+    game.commit('C3', '=SUM(B1:B2)');
+    game.completeLevel();
+    expect(game.startSandbox()).toEqual({ ok: true });
+    const s = game.getSnapshot();
+    expect(s.phase).toBe('sandbox');
+    expect(s.level.finale).toBeUndefined();
+    expect(s.scene.finale).toEqual({ kind: null, active: false });
+    expect(s.scene.haunted.active).toBe(false);
+    expect(s.level.grid).toEqual({ columns: 6, rows: 6 });
+  });
+
+  it('starts solved (debug) with the finale active and no solved hook', () => {
+    const { game, solved } = make([level5], { solved: true });
+    expect(game.getSnapshot().scene.finale.active).toBe(true);
+    expect(solved).toHaveLength(0);
   });
 });

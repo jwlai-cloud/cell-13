@@ -29,6 +29,8 @@ import { createSlotHover, type SlotHover } from './hover';
 import { createEyesPart, type EyesPart } from './parts/eyes';
 import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker, stormShake } from './haunt';
 import { createShadowPart, type ShadowPart } from './parts/shadow';
+import { createThirteenthPart, THIRTEENTH_HEIGHT, type ThirteenthPart } from './parts/thirteenth';
+import { FLY_SECONDS, finaleStepsDue, type FinaleStep } from './finale';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -40,7 +42,8 @@ export type Hotel = {
   setReducedMotion(on: boolean): void;
   /**
    * Celebrate a solved Level: confetti and bats from the roof and a pulse of every lit window, then `cb`
-   * (the Complete_Card). Under reduced motion: a steady brightening and `cb` at once.
+   * (the Complete_Card). Under reduced motion: a steady brightening and `cb` at once. While the Finale runs
+   * (a Level with `finale`) `cb` waits for the Finale to end (the End_Card); once the room is open it runs at once.
    */
   celebrate(cb: () => void): void;
   /** Run `cb` once no Guest is walking (at once if none is). Level completion waits for arrival. */
@@ -290,6 +293,12 @@ export function createHotel(
   const hauntAmbient = new THREE.Color(0xffa8b0);
   const calmBackground = new THREE.Color(PALETTE.skyBottom);
   const hauntBackground = new THREE.Color(PALETTE.hauntSkyBottom);
+  // The Finale: the Thirteenth_Room above the roof, the state of the sequence and the End_Card callback.
+  let thirteenth: ThirteenthPart | null = null;
+  let finaleState: 'idle' | 'running' | 'open' = 'idle';
+  let finaleTimeline: { elapsed: number; last: number } | null = null;
+  let finaleGuestIds: string[] = [];
+  let finaleDone: (() => void) | null = null;
   let slotHover: SlotHover | null = null;
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
@@ -321,6 +330,12 @@ export function createHotel(
     eyes = null;
     shadow?.dispose();
     shadow = null;
+    thirteenth?.dispose();
+    thirteenth = null;
+    finaleState = 'idle';
+    finaleTimeline = null;
+    finaleGuestIds = [];
+    finaleDone = null;
     lastStartTick = 0;
     hauntK = 0;
     hauntActive = false;
@@ -366,7 +381,9 @@ export function createHotel(
     if (!facade) return;
     // The pivot and the building offset cancel, so building coordinates equal world coordinates
     // (apart from the small tilt).
-    const box = facade.bounds;
+    // A Level with a Finale leaves head room above the Sign for the Thirteenth_Room.
+    const box = facade.bounds.clone();
+    if (thirteenth) box.max.y += THIRTEENTH_HEIGHT + 0.1;
     box.getCenter(target);
     const d = fitCameraDistance(box, camera.aspect);
     camera.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
@@ -375,6 +392,43 @@ export function createHotel(
     camera.updateProjectionMatrix();
     cameraBase.copy(camera.position);
     backdrop.setMoonPosition(moonWorldPosition(camera, MOON_SCREEN.x, MOON_SCREEN.y, MOON_POSITION.z));
+  };
+
+  // Finale helpers. The sequence runs from `finaleTimeline` in the render loop (see runFinaleStep).
+  const flyGuests = (seconds: number): void => {
+    if (!thirteenth) return;
+    finaleGuestIds.forEach((id, i) => {
+      guestParts.get(id)?.flyTo(thirteenth!.guestAnchor(i, finaleGuestIds.length), seconds);
+    });
+  };
+  const showFinaleOpen = (): void => {
+    thirteenth?.open();
+    flyGuests(0);
+    finaleTimeline = null;
+    finaleState = 'open';
+  };
+  const completeFinale = (): void => {
+    showFinaleOpen();
+    const cb = finaleDone;
+    finaleDone = null;
+    cb?.();
+  };
+  const endFinale = (): void => {
+    thirteenth?.close();
+    for (const p of guestParts.values()) p.stopFly();
+    celebration?.reset();
+    shadow?.sink();
+    finaleTimeline = null;
+    finaleDone = null;
+    finaleState = 'idle';
+  };
+  const runFinaleStep = (step: FinaleStep): void => {
+    if (step === 'burst') celebration?.start(() => {}, { big: true });
+    else if (step === 'rise') shadow?.rise();
+    else if (step === 'fly') flyGuests(FLY_SECONDS);
+    else if (step === 'tipHat') shadow?.tipHat();
+    else if (step === 'sink') shadow?.sink();
+    else if (step === 'done') completeFinale();
   };
 
   const loop = (): void => {
@@ -390,6 +444,17 @@ export function createHotel(
       else eggScale = easterEggLightScale(eggElapsed);
     }
     celebration?.tick(dt);
+    // The Finale: unfold the room every frame and start each step once, in order.
+    if (finaleTimeline !== null) {
+      const from = finaleTimeline.last;
+      finaleTimeline.elapsed += Math.min(dt, 0.1);
+      finaleTimeline.last = finaleTimeline.elapsed;
+      thirteenth?.unfold(finaleTimeline.elapsed);
+      for (const step of finaleStepsDue(from, finaleTimeline.elapsed)) {
+        runFinaleStep(step);
+        if (finaleTimeline === null) break;
+      }
+    }
     // Haunt strength eases over SKY_SECONDS toward the target.
     if (hauntElapsed < SKY_SECONDS) {
       hauntElapsed += dt;
@@ -519,6 +584,12 @@ export function createHotel(
         .slice()
         .sort((a, b) => slotIndex(cellToSlot(a.cell).col, cellToSlot(a.cell).floor) - slotIndex(cellToSlot(b.cell).col, cellToSlot(b.cell).floor))
         .map((r) => r.id);
+      if (level.finale !== undefined) {
+        thirteenth = createThirteenthPart(
+          building,
+          { base: new THREE.Vector3(facade.signPosition.x, facade.bounds.max.y - 0.05, -0.2) },
+        );
+      }
       buildingCentreX = (facade.bounds.min.x + facade.bounds.max.x) / 2;
       pivot.position.set(buildingCentreX, 0, 0);
       building.position.set(-buildingCentreX, 0, 0);
@@ -557,6 +628,7 @@ export function createHotel(
       }
     },
     update(state: SceneState): void {
+      const firstRender = prevScene === null;
       // The haunting: ease the sky and lamps, open or close the eyes, and queue the lamp return.
       if (state.haunted.endTick > lastEndTick) {
         lastEndTick = state.haunted.endTick;
@@ -566,7 +638,10 @@ export function createHotel(
         }
       }
       setHauntTarget(state.haunted.active);
-      if (state.haunted.active) shadow?.rise();
+      // While the Finale runs it owns the figure (he rises, tips his hat and sinks on its schedule).
+      if (finaleState === 'running') {
+        // no-op
+      } else if (state.haunted.active) shadow?.rise();
       else shadow?.sink();
       if (state.haunted.startTick > lastStartTick) {
         lastStartTick = state.haunted.startTick;
@@ -673,6 +748,24 @@ export function createHotel(
           guestLoops.delete(g.guestId);
         }
       }
+      // The Finale: starts once when finale.active turns true; a first render that is already solved
+      // (debug solved=1) shows the open room at once and plays nothing.
+      if (thirteenth && state.finale.active && finaleState === 'idle') {
+        finaleGuestIds = state.guests.map((g) => g.guestId);
+        if (firstRender) {
+          showFinaleOpen();
+        } else if (reducedMotion) {
+          // Reduced motion: the open room, the Guests at it and a steady brightening at once.
+          showFinaleOpen();
+          shadow?.sink();
+          celebration?.start(() => {}, { big: true });
+        } else {
+          finaleState = 'running';
+          finaleTimeline = { elapsed: 0, last: -1 };
+        }
+      } else if (!state.finale.active && finaleState !== 'idle') {
+        endFinale();
+      }
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
@@ -693,8 +786,21 @@ export function createHotel(
       backdrop.setReducedMotion(on);
       particles.setReducedMotion(on);
       celebration?.setReducedMotion(on);
+      // Reduced motion switched on mid-Finale: jump to the end state and run the End_Card callback.
+      if (on && finaleState === 'running') {
+        shadow?.sink();
+        completeFinale();
+      }
     },
     celebrate(cb: () => void): void {
+      if (finaleState === 'running') {
+        finaleDone = cb;
+        return;
+      }
+      if (finaleState === 'open') {
+        cb();
+        return;
+      }
       if (!celebration) {
         cb();
         return;

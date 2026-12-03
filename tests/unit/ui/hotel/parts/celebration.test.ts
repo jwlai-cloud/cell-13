@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
+  BIG_BATS,
+  BIG_CONFETTI_PER_WAVE,
+  BIG_CONFETTI_WAVES,
+  CELEBRATION_BATS,
+  CONFETTI_PER_WAVE,
+  CONFETTI_WAVES,
   CELEBRATION_MAX_SECONDS,
   PULSE_PEAK,
   PULSE_SECONDS,
@@ -114,5 +120,55 @@ describe('solve celebration', () => {
     expect(hotelSource).toContain('whenGuestsSettled');
     expect(mainSource).toContain('hotel.celebrate(() => game?.completeLevel())');
     expect(mainSource).not.toContain('hotel.warm()');
+  });
+});
+
+describe('big celebration (Finale)', () => {
+  it('asks for more confetti and more bats than the normal one', () => {
+    expect(BIG_CONFETTI_WAVES * BIG_CONFETTI_PER_WAVE).toBeGreaterThan(CONFETTI_WAVES * CONFETTI_PER_WAVE);
+    expect(BIG_BATS).toBeGreaterThan(CELEBRATION_BATS);
+    const normal = setup();
+    normal.part.start(() => {});
+    run(normal.part, normal.pool, 2);
+    const big = setup();
+    big.part.start(() => {}, { big: true });
+    run(big.part, big.pool, 2);
+    expect(big.part.confettiRequested).toBeGreaterThan(normal.part.confettiRequested);
+    expect(big.part.batCount).toBe(BIG_BATS);
+    expect(big.part.visibleBats).toBe(BIG_BATS);
+    expect(normal.part.batCount).toBe(CELEBRATION_BATS);
+  });
+
+  it('stays within the 200-particle pool and is over within 4 seconds', () => {
+    const { pool, part } = setup();
+    part.start(() => {}, { big: true });
+    const maxAlive = run(part, pool, CELEBRATION_MAX_SECONDS + 0.2);
+    expect(maxAlive).toBeGreaterThan(0);
+    expect(maxAlive).toBeLessThanOrEqual(MAX_PARTICLES);
+    expect(pool.aliveCount).toBe(0);
+    expect(part.visibleBats).toBe(0);
+    expect(part.running).toBe(false);
+    expect(part.lightScale).toBe(1);
+  });
+
+  it('a normal start after a big one is normal again', () => {
+    const { pool, part } = setup();
+    part.start(() => {}, { big: true });
+    run(part, pool, CELEBRATION_MAX_SECONDS + 0.2);
+    part.start(() => {});
+    expect(part.batCount).toBe(CELEBRATION_BATS);
+  });
+
+  it('under reduced motion: no burst, a steady glow and the callback at once', () => {
+    const { pool, part } = setup();
+    part.setReducedMotion(true);
+    pool.setReducedMotion(true);
+    let calls = 0;
+    part.start(() => calls++, { big: true });
+    expect(calls).toBe(1);
+    run(part, pool, 1);
+    expect(part.confettiRequested).toBe(0);
+    expect(pool.aliveCount).toBe(0);
+    expect(part.lightScale).toBe(STEADY_GLOW);
   });
 });

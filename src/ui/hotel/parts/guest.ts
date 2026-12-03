@@ -61,6 +61,16 @@ export type GuestPart = {
   readonly isRunningLoop: boolean;
   /** A short droop and rise (relief when the haunting ends). No-op under reduced motion. */
   sigh(): void;
+  /**
+   * Fly in a rising arc, with squash and stretch, to `target` (the Guest's feet), taking at most
+   * FLY_MAX_SECONDS, and stay there (the Finale). Under reduced motion, or with `seconds` of 0, the Guest is
+   * placed at once.
+   */
+  flyTo(target: THREE.Vector3, seconds: number): void;
+  /** Leave the flown-to spot and stand in the Room again. */
+  stopFly(): void;
+  /** `none`, `flying` (on the way) or `landed` (holding at the target). */
+  readonly flight: 'none' | 'flying' | 'landed';
   /** Advance the bobbing and blinking. `timeSec` is wall-clock seconds. Holds still under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
@@ -96,6 +106,9 @@ export const CHEER_JUMP = 0.4;
 /** Eye height scale while frightened (wide eyes) and the length of the sigh, in seconds. */
 export const FRIGHTENED_EYE_SCALE = 1.35;
 export const SIGH_SECONDS = 1;
+/** Longest flight of the Finale, and the height of its arc, in world units. */
+export const FLY_MAX_SECONDS = 2;
+export const FLY_ARC_HEIGHT = 1.2;
 /** Distance (world units) at which the pupils reach full range. */
 const PUPIL_FULL_DISTANCE = 3;
 
@@ -380,6 +393,8 @@ export function createGuestPart(
   };
   let loopRun: { points: THREE.Vector3[]; start: number | null } | null = null;
   let sighAnim: { start: number | null } | null = null;
+  // Finale flight: `landed` holds the Guest at `to` until stopFly.
+  let flight: { from: THREE.Vector3; to: THREE.Vector3; seconds: number; start: number | null; landed: boolean } | null = null;
   let nextBlinkAt: number | null = null;
   let blinkStart: number | null = null;
   const applyEyes = (blink: number): void => {
@@ -450,7 +465,7 @@ export function createGuestPart(
       placedRoom = target.clone();
       wasVisible = state.visible;
       group.visible = state.visible;
-      if (!walk && !glide && !loopRun) {
+      if (!walk && !glide && !loopRun && !flight) {
         // Stand on the Room floor (the Room centre sits half a room height above it).
         group.position.copy(floorOf(target));
       }
@@ -516,6 +531,27 @@ export function createGuestPart(
     sigh(): void {
       if (!reducedMotion) sighAnim = { start: null };
     },
+    flyTo(target: THREE.Vector3, seconds: number): void {
+      loopRun = null;
+      body.rotation.y = 0;
+      const to = target.clone();
+      if (reducedMotion || !(seconds > 0)) {
+        flight = { from: to.clone(), to, seconds: 0, start: null, landed: true };
+        group.position.copy(to);
+        return;
+      }
+      const secs = Math.min(FLY_MAX_SECONDS, Math.max(0.1, Number.isFinite(seconds) ? seconds : FLY_MAX_SECONDS));
+      flight = { from: group.position.clone(), to, seconds: secs, start: null, landed: false };
+    },
+    stopFly(): void {
+      if (!flight) return;
+      flight = null;
+      body.scale.set(1, 1, 1);
+      if (placedRoom) group.position.copy(floorOf(placedRoom));
+    },
+    get flight(): 'none' | 'flying' | 'landed' {
+      return flight === null ? 'none' : flight.landed ? 'landed' : 'flying';
+    },
     tick(timeSec: number): void {
       speech.tick(timeSec);
       body.position.y = reducedMotion ? 0 : bobOffset(timeSec, phase);
@@ -561,7 +597,24 @@ export function createGuestPart(
         nextBlinkAt = null;
       }
       applyEyes(blink);
-      if (loopRun && !walk && !glide) {
+      if (flight && !flight.landed) {
+        if (flight.start === null) flight.start = timeSec;
+        const k = (timeSec - flight.start) / flight.seconds;
+        if (k >= 1) {
+          group.position.copy(flight.to);
+          flight.landed = true;
+          body.scale.set(1, 1, 1);
+          settleAnim = { start: null };
+        } else {
+          const e = easeInOut(k);
+          group.position.lerpVectors(flight.from, flight.to, e);
+          group.position.y += FLY_ARC_HEIGHT * Math.sin(Math.PI * e);
+          // Stretch on the way up, squash as it comes in.
+          const sq = squashStretch(0.35 * Math.cos(Math.PI * k));
+          body.scale.set(sq.sx, sq.sy, sq.sx);
+        }
+      }
+      if (loopRun && !walk && !glide && !flight) {
         if (loopRun.start === null) loopRun.start = timeSec;
         const pose = loopPose(
           timeSec - loopRun.start,
@@ -639,6 +692,11 @@ export function createGuestPart(
         settleAnim = null;
         sighAnim = null;
         pendingGlide = null;
+        if (flight) {
+          flight.landed = true;
+          flight.seconds = 0;
+          group.position.copy(flight.to);
+        }
         if (loopRun) {
           loopRun = null;
           if (placedRoom) group.position.copy(floorOf(placedRoom));

@@ -26,7 +26,7 @@ export const COMPLETE_CARD = {
 } as const;
 
 export const END_CARD = {
-  title: 'You built the hotel',
+  title: 'Cell 13 is open. You built the hotel.',
   line: 'Every room is lit and every guest is home.',
   sandboxLabel: 'Play in the sandbox',
   regionLabel: 'The end',

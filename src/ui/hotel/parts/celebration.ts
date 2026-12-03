@@ -13,6 +13,11 @@ export const CELEBRATION_MAX_SECONDS = 4;
 export const CONFETTI_WAVES = 3;
 export const CONFETTI_PER_WAVE = 60;
 export const CELEBRATION_BATS = 5;
+/** Big mode (the Finale): more waves, more bats and a wider spread. Still inside the 200-particle pool and 4 s. */
+export const BIG_CONFETTI_WAVES = 4;
+export const BIG_CONFETTI_PER_WAVE = 70;
+export const BIG_BATS = 9;
+const BIG_SPREAD = 1.7;
 export const PULSE_PEAK = 1.6;
 export const STEADY_GLOW = 1.3;
 const WAVE_GAP = 0.25;
@@ -23,8 +28,11 @@ export type CelebrationEmitter = {
 };
 
 export type CelebrationPart = {
-  /** Begin the celebration; `onDone` runs once, when the pulse ends (at once under reduced motion). */
-  start(onDone: () => void): void;
+  /**
+   * Begin the celebration; `onDone` runs once, when the pulse ends (at once under reduced motion).
+   * `big` adds waves, bats and spread for the Finale.
+   */
+  start(onDone: () => void, options?: { big?: boolean }): void;
   tick(dt: number): void;
   setReducedMotion(on: boolean): void;
   /** Multiplier for lit window light: 1 at rest, up to PULSE_PEAK while pulsing, STEADY_GLOW when reduced. */
@@ -60,7 +68,7 @@ export function createCelebrationPart(
   const batMat = toonMaterial(PALETTE.candyPink);
   type Bat = { root: THREE.Group; left: THREE.Group; right: THREE.Group; dx: number; dy: number };
   const bats: Bat[] = [];
-  for (let i = 0; i < CELEBRATION_BATS; i++) {
+  for (let i = 0; i < BIG_BATS; i++) {
     const root = new THREE.Group();
     root.name = 'celebration-bat';
     const body = new THREE.Mesh(bodyGeo, batMat);
@@ -79,10 +87,18 @@ export function createCelebrationPart(
     const right = mk(1);
     root.visible = false;
     group.add(root);
-    // Fan out evenly to both sides and upward.
-    const spread = (i / (CELEBRATION_BATS - 1) - 0.5) * 2;
-    bats.push({ root, left, right, dx: spread * 3.2, dy: 1.6 + (i % 2) * 0.9 });
+    bats.push({ root, left, right, dx: 0, dy: 0 });
   }
+  // Fan the first `count` bats out evenly to both sides and upward.
+  const layoutBats = (count: number, widen: number): void => {
+    for (let i = 0; i < bats.length; i++) {
+      const b = bats[i]!;
+      const spread = count > 1 ? (i / (count - 1) - 0.5) * 2 : 0;
+      b.dx = spread * 3.2 * widen;
+      b.dy = 1.6 + (i % 2) * 0.9;
+    }
+  };
+  layoutBats(CELEBRATION_BATS, 1);
   parent.add(group);
 
   let reduced = false;
@@ -92,6 +108,7 @@ export function createCelebrationPart(
   let requested = 0;
   let done: (() => void) | null = null;
   let scale = 1;
+  let big = false;
 
   const hideBats = (): void => {
     for (const b of bats) b.root.visible = false;
@@ -103,7 +120,9 @@ export function createCelebrationPart(
   };
 
   return {
-    start(onDone) {
+    start(onDone, options) {
+      big = options?.big === true;
+      layoutBats(big ? BIG_BATS : CELEBRATION_BATS, big ? BIG_SPREAD : 1);
       elapsed = 0;
       wavesFired = 0;
       requested = 0;
@@ -122,13 +141,16 @@ export function createCelebrationPart(
     tick(dt) {
       if (!active || !(dt > 0)) return;
       elapsed += Math.min(dt, 0.1);
-      while (wavesFired < CONFETTI_WAVES && elapsed >= wavesFired * WAVE_GAP) {
-        emitter.emit('confetti', { x: origin.x, y: origin.y, z: origin.z + 0.5 }, CONFETTI_PER_WAVE);
-        requested += CONFETTI_PER_WAVE;
+      const waves = big ? BIG_CONFETTI_WAVES : CONFETTI_WAVES;
+      const perWave = big ? BIG_CONFETTI_PER_WAVE : CONFETTI_PER_WAVE;
+      while (wavesFired < waves && elapsed >= wavesFired * WAVE_GAP) {
+        emitter.emit('confetti', { x: origin.x, y: origin.y, z: origin.z + 0.5 }, perWave);
+        requested += perWave;
         wavesFired++;
       }
       scale = pulseScale(elapsed);
-      for (let i = 0; i < bats.length; i++) {
+      const shown = big ? BIG_BATS : CELEBRATION_BATS;
+      for (let i = 0; i < shown; i++) {
         const b = bats[i]!;
         const u = elapsed / BAT_SECONDS;
         b.root.visible = u < 1;
@@ -167,12 +189,13 @@ export function createCelebrationPart(
       return requested;
     },
     get batCount() {
-      return bats.length;
+      return big ? BIG_BATS : CELEBRATION_BATS;
     },
     get visibleBats() {
       return bats.filter((b) => b.root.visible).length;
     },
     reset() {
+      big = false;
       active = false;
       done = null;
       scale = 1;

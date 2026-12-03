@@ -97,7 +97,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 3: The finale and the calm-state mood
 
-- [ ] 9. Thirteenth room and finale
+- [x] 9. Thirteenth room and finale
   - Create `parts/thirteenth.ts`: the Thirteenth_Room above the roof (gold walls, warm light, a brass plate "13" on a canvas texture) with `unfold(t)` over 1.2 s and an instant `open()`.
   - Add `guest.flyTo(target, seconds)` (at most 2 s, squash and stretch) and a `big` mode in `parts/celebration.ts` (more waves, within the 200-particle pool and 4 s). In `Hotel.ts`, when `finale.active` turns true, unfold the room, fly every Guest up, raise the figure to tip his hat once over 1 s and sink it, burst bats and big Confetti, play fanfare and sparkle, then call the celebrate callback. On a first render that is already solved (debug `solved=1`) show the open room at once.
   - Change `END_CARD.title` in `src/auditor/uiCopy.ts` to "Cell 13 is open. You built the hotel."; in `src/main.ts` let a Finale Level go to the End_Card and skip the Complete_Card.
