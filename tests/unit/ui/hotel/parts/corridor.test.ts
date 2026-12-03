@@ -7,17 +7,23 @@ import { deriveSceneState } from '../../../../../src/scene/deriveSceneState';
 import {
   createCorridorPart,
   drawCount,
+  ENTRY_SPREAD,
+  GHOST_FACE_BOX,
   GROW_SECONDS,
   lightPathCurve,
   PATH_CLEARANCE,
   PATH_RADIUS,
+  PATH_SOFT_RADIUS,
   PLAIN_FRAME,
+  RISER_INSET,
   TRAIL_SECONDS,
   TRAIL_SPRITES,
   trailU,
   type PathFrame,
 } from '../../../../../src/ui/hotel/parts/corridor';
+import { SLOT_PITCH_X, SLOT_PITCH_Y } from '../../../../../src/ui/hotel/slots';
 import { createGuestPart, GLIDE_MAX_SECONDS } from '../../../../../src/ui/hotel/parts/guest';
+import { ROOM_HEIGHT } from '../../../../../src/ui/hotel/parts/room';
 import { roomWorldPosition } from '../../../../../src/ui/hotel/parts/room';
 import { RAIL_HEIGHT, ROOM_FRONT_Z } from '../../../../../src/ui/hotel/parts/shell/layout';
 import level2Text from '../../../../../levels/level-2.json?raw';
@@ -73,14 +79,66 @@ describe('lightPathCurve (Mansion 10.3)', () => {
     expect(mid.z).toBeGreaterThan(BAY.bayFront(0, mid.x));
   });
 
-  it('two floors: bends out in front of the Bay_Tiers and comes in at the target rail', () => {
+  it('two floors: runs along the source rail, rises between two Rooms and lands on the target rail', () => {
     const up = roomWorldPosition(1, 1);
     const c = lightPathCurve(FROM, up, BAY);
-    const pts = samples(c);
-    const maxZ = Math.max(...pts.map((p) => p.z));
-    expect(maxZ).toBeGreaterThan(Math.max(BAY.bayFront(0, FROM.x), BAY.bayFront(1, up.x)) + 0.8);
-    expect(c.getPoint(1).x).toBeCloseTo(up.x);
-    expect(c.getPoint(1).y).toBeGreaterThan(c.getPoint(0).y);
+    const start = c.getPoint(0);
+    const end = c.getPoint(1);
+    expect(start.x).toBeCloseTo(FROM.x);
+    expect(start.y).toBeLessThan(RAIL_HEIGHT + 0.25);
+    expect(end.y).toBeGreaterThan(start.y + SLOT_PITCH_Y - 0.1);
+    // Lands on the side it comes from, near the target centre.
+    expect(end.x).toBeCloseTo(up.x - ENTRY_SPREAD);
+    // The riser is at the slot boundary between the two columns.
+    const riser = samples(c).filter((p) => p.y > start.y + 0.6 && p.y < end.y - 0.6);
+    expect(riser.length).toBeGreaterThan(0);
+    for (const p of riser) expect(Math.abs(p.x - (FROM.x + SLOT_PITCH_X / 2))).toBeLessThan(RISER_INSET + 0.05);
+  });
+
+  // Play-test 16, item 2: in Level 3 the paths from A1, B1 and C1 into B2 crossed each other and the ghosts.
+  const L3_SOURCES = [roomWorldPosition(0, 0), roomWorldPosition(1, 0), roomWorldPosition(2, 0)];
+  const L3_TARGET = roomWorldPosition(1, 1);
+  const crossesFace = (p: THREE.Vector3, room: THREE.Vector3): boolean => {
+    const floorY = room.y - ROOM_HEIGHT / 2;
+    return (
+      Math.abs(p.x - room.x) < GHOST_FACE_BOX.halfWidth &&
+      p.y > floorY + GHOST_FACE_BOX.low &&
+      p.y < floorY + GHOST_FACE_BOX.high
+    );
+  };
+
+  it('Level 3: no path into the dining room crosses a ghost face in any Room it passes', () => {
+    const rooms = [...L3_SOURCES, L3_TARGET, roomWorldPosition(0, 1), roomWorldPosition(2, 1)];
+    for (const from of L3_SOURCES) {
+      for (const p of samples(lightPathCurve(from, L3_TARGET, BAY), 300)) {
+        for (const room of rooms) expect(crossesFace(p, room)).toBe(false);
+      }
+    }
+  });
+
+  it('Level 3: the three paths into B2 stay apart on screen (no crossing, no shared stretch)', () => {
+    const paths = L3_SOURCES.map((from) => samples(lightPathCurve(from, L3_TARGET, BAY), 300));
+    // Two tube cores plus a small gap: the paths never come this close in the x-y (screen) plane.
+    const minGap = 2 * PATH_RADIUS + 0.04;
+    for (let a = 0; a < paths.length; a++) {
+      for (let b = a + 1; b < paths.length; b++) {
+        let closest = Infinity;
+        for (const p of paths[a]!) for (const q of paths[b]!) closest = Math.min(closest, Math.hypot(p.x - q.x, p.y - q.y));
+        expect(closest).toBeGreaterThan(minGap);
+      }
+    }
+  });
+
+  it('Level 2: keeps a single path along the rail from A1 to B1', () => {
+    const pts = samples(lightPathCurve(FROM, TO, BAY));
+    for (const p of pts) expect(p.y).toBeLessThan(RAIL_HEIGHT + 0.25);
+    expect(pts[0]!.x).toBeCloseTo(FROM.x);
+    expect(pts[pts.length - 1]!.x).toBeCloseTo(TO.x);
+  });
+
+  it('is a third of the old 0.12 width', () => {
+    expect(PATH_RADIUS).toBeCloseTo(0.04);
+    expect(PATH_SOFT_RADIUS).toBeLessThan(0.12);
   });
 
   it('stays at least PATH_CLEARANCE in front of every room front, for every pair of Slots', () => {

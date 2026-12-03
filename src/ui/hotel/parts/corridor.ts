@@ -1,7 +1,9 @@
 // Light_Path part (Mansion design K, Requirement 10; the Spec 2 Ribbon reworked in the same place in the
-// data flow). A thick glowing cyan core with a soft outer tube leaves the source Room through the bottom of
-// its arch, steps out to the bay front, and runs just above the Balcony_Rail to the target (one floor) or
-// bends out in front of the Bay_Tiers (two floors). It always stays in front of the room fronts, so it
+// data flow). A thin glowing cyan core with a soft outer glow leaves the source Room through the bottom of
+// its arch, steps out to the bay front, and runs just above the Balcony_Rail to the target (one floor). A
+// path over several floors runs along the source rail, rises at the slot boundary between two Rooms and
+// runs along the target rail, so it stays below the Guests' faces and never crosses another path into the
+// same Room (play-test 16, item 2). It always stays in front of the room fronts, so it
 // never crosses a wall or a Guest's face. It draws over 0.6 s from the source end and a trail of light runs
 // from source to target, so the direction is never shown by colour alone. Under reduced motion it appears
 // finished with no trail. Its existence is decided by the Hotel root from SceneState.corridors[]; the part
@@ -38,9 +40,22 @@ export type PathFrame = {
 
 /** Draw duration in seconds. */
 export const GROW_SECONDS = 0.6;
-export const PATH_RADIUS = 0.12;
-/** The soft outer tube around the core. */
-export const PATH_SOFT_RADIUS = 0.24;
+/** A thin core, a third of the old 0.12 (play-test 16, item 2: three thick paths read as one blob). */
+export const PATH_RADIUS = 0.04;
+/** The soft outer glow around the core. */
+export const PATH_SOFT_RADIUS = 0.1;
+/** A multi-floor path rises this far inside the slot boundary toward its target, between two Rooms. */
+export const RISER_INSET = 0.12;
+/** A path whose target is straight above (or below) rises this far inside the right-hand boundary. */
+export const RISER_STRAIGHT_INSET = 0.42;
+/** A multi-floor path lands this far from the target centre on the side it comes from. */
+export const ENTRY_SPREAD = 0.6;
+/** Paths coming from the right run this much higher, so they pass over the others instead of meeting them. */
+export const LANE_LIFT = 0.24;
+/** Radius of the rounded corners of a multi-floor path. */
+export const CORNER_RADIUS = 0.35;
+/** Ghost faces sit in this box around each Room centre: |dx| below the half width, height above the floor between low and high. */
+export const GHOST_FACE_BOX = { halfWidth: 0.7, low: 0.6, high: 1.5 } as const;
 export const TRAIL_SPRITES = 10;
 export const TRAIL_SECONDS = 1.6;
 /** The path never comes closer than this to a Room's front plane. */
@@ -91,20 +106,45 @@ export function lightPathCurve(from: THREE.Vector3, to: THREE.Vector3, frame: Pa
       pts.push(new THREE.Vector3(x, railAt(fs), zAt(fs, x)));
     }
   } else {
-    // Two floors: out of the source rail, a quarter-loop in front of the Bay_Tiers, in at the target rail.
-    const side = to.x > from.x ? 1 : to.x < from.x ? -1 : 1;
-    const midX = (from.x + to.x) / 2 + side * SLOT_PITCH_X * 0.35;
-    const midY = (railAt(fs) + railAt(ft)) / 2;
-    const out = Math.max(zAt(fs, from.x), zAt(ft, to.x)) + PATH_BEND_OUT;
-    pts.push(new THREE.Vector3(from.x, railAt(fs), zAt(fs, from.x)));
-    pts.push(new THREE.Vector3(from.x * 0.6 + midX * 0.4, railAt(fs) * 0.7 + midY * 0.3, (zAt(fs, from.x) + out) / 2));
-    pts.push(new THREE.Vector3(midX, midY, out));
-    pts.push(new THREE.Vector3(to.x * 0.6 + midX * 0.4, railAt(ft) * 0.7 + midY * 0.3, (zAt(ft, to.x) + out) / 2));
-    pts.push(new THREE.Vector3(to.x, railAt(ft), zAt(ft, to.x)));
+    // Several floors (play-test 16, item 2): along the source rail (below the Guests' faces), up the slot
+    // boundary between two Rooms (where no Guest stands), then along the target rail. Sources on the left,
+    // straight below and on the right each get their own riser, landing point and lane, so paths into
+    // the same Room never cross.
+    const dx = to.x - from.x;
+    const half = SLOT_PITCH_X / 2;
+    const rx = dx > 1e-6 ? from.x + half - RISER_INSET : dx < -1e-6 ? from.x - half + RISER_INSET : from.x + half - RISER_STRAIGHT_INSET;
+    const entryX = dx > 1e-6 ? to.x - ENTRY_SPREAD : dx < -1e-6 ? to.x + ENTRY_SPREAD : to.x;
+    const lift = dx < -1e-6 ? LANE_LIFT : 0;
+    const ys = railAt(fs) + lift;
+    const yt = railAt(ft) + lift;
+    const rz = Math.max(zAt(fs, rx), zAt(ft, rx));
+    const corners = [
+      new THREE.Vector3(from.x, ys, zAt(fs, from.x)),
+      new THREE.Vector3(rx, ys, rz),
+      new THREE.Vector3(rx, yt, rz),
+      new THREE.Vector3(entryX, yt, zAt(ft, entryX)),
+    ];
+    return new THREE.CatmullRomCurve3(roundCorners(corners, CORNER_RADIUS), false, 'centripetal');
   }
   // Come in at the bottom of the target arch.
   pts.push(new THREE.Vector3(to.x, archBottom(to), baseZ));
   return new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+}
+
+/** A polyline with each inner corner cut by two points `radius` along its legs, so the spline turns softly. */
+function roundCorners(points: readonly THREE.Vector3[], radius: number): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [points[0]!.clone()];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1]!;
+    const at = points[i]!;
+    const next = points[i + 1]!;
+    const rIn = Math.min(radius, prev.distanceTo(at) / 2);
+    const rOut = Math.min(radius, at.distanceTo(next) / 2);
+    out.push(at.clone().add(prev.clone().sub(at).setLength(rIn)));
+    out.push(at.clone().add(next.clone().sub(at).setLength(rOut)));
+  }
+  out.push(points[points.length - 1]!.clone());
+  return out;
 }
 
 /** Number of tube indices to draw at a progress (a whole number of triangles). Pure. */
@@ -172,10 +212,10 @@ export function createCorridorPart(
 
   const curve = lightPathCurve(fromPos, toPos, frame);
 
-  const coreGeo = new THREE.TubeGeometry(curve, TUBE_SEGMENTS, preview ? 0.06 : PATH_RADIUS, 8, false);
+  const coreGeo = new THREE.TubeGeometry(curve, TUBE_SEGMENTS, preview ? 0.03 : PATH_RADIUS, 8, false);
   geometries.push(coreGeo);
   const totalIndices = coreGeo.index ? coreGeo.index.count : 0;
-  const coreColor = new THREE.Color(PALETTE.neonCyan).multiplyScalar(preview ? 0.8 : 1.8);
+  const coreColor = new THREE.Color(PALETTE.neonCyan).multiplyScalar(preview ? 0.8 : 1.4);
   const coreMat = new THREE.MeshBasicMaterial({ color: coreColor, toneMapped: false });
   if (preview) {
     const dash = dashTexture();
@@ -198,7 +238,7 @@ export function createCorridorPart(
     const softMat = new THREE.MeshBasicMaterial({
       color: PALETTE.neonCyan,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.26,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
@@ -226,7 +266,7 @@ export function createCorridorPart(
       materials.push(mat);
       const sprite = new THREE.Sprite(mat);
       sprite.name = 'path-trail';
-      sprite.scale.set(0.5, 0.5, 1);
+      sprite.scale.set(0.26, 0.26, 1);
       sprite.visible = false;
       group.add(sprite);
       trail.push(sprite);
