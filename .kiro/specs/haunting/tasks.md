@@ -115,7 +115,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 4: Screenshots, documentation and final checks
 
-- [ ] 11. Screenshots, visual fixes and frame rates
+- [x] 11. Screenshots, visual fixes and frame rates
   - With the Browser_Checker at 1280 by 720, click "Mute" before any other interaction, then capture into `docs/screenshots/`: `haunting-haunted.png`, `haunting-level4-start.png` and `haunting-level5-solved.png` (use `?title=0&level=4`, `?title=0&level=4&haunted=1` and `?title=0&level=5&solved=1`). Close the page when done.
   - For each, compare with `visual-design.md`, list mismatches (red sky readable, Red_Eyes in every unlit window, Shadow_Figure taller than the Hotel, Rooms and ghosts at or above the luminance floor, the Thirteenth_Room gold with the "13" plate, every room at least 140 px wide) and fix them before moving on. Log a failing Browser_Checker in the Dev_Log.
   - Measure average fps over 5 s at 1280 by 720 in the calm title view, the haunted Level 4 start, the calm Level 5 and Level 5 solved; record the four numbers and the machine description in `docs/kiro-development.md`; fix or report anything under 30.
