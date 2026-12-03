@@ -14,11 +14,14 @@ import { commitKind } from '../../src/state/guideState';
 import { FAILURE_LINES, GOAL_DEFAULTS, INSTRUCTION_COPY } from '../../src/auditor/uiCopy';
 import level1Text from '../../levels/level-1.json?raw';
 import level2Text from '../../levels/level-2.json?raw';
+import level3Text from '../../levels/level-3.json?raw';
 import level4Text from '../../levels/level-4.json?raw';
 import level5Text from '../../levels/level-5.json?raw';
+import level6Text from '../../levels/level-6.json?raw';
+import level7Text from '../../levels/level-7.json?raw';
 import level8Text from '../../levels/level-8.json?raw';
 
-const LEVELS: LevelSchema[] = [level1Text, level2Text, level4Text, level5Text, level8Text].map((t) => {
+const LEVELS: LevelSchema[] = [level1Text, level2Text, level3Text, level4Text, level5Text, level6Text, level7Text, level8Text].map((t) => {
   const r = loadLevelFromJson(t);
   if (!r.ok) throw new Error(r.reason);
   return r.level;
@@ -35,7 +38,7 @@ describe('Property 37: hints and failure lines', () => {
   it('nudge and goal lines name no formula, every line is at most 80 characters', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 0, max: 4 }),
+        fc.integer({ min: 0, max: LEVELS.length - 1 }),
         fc.array(editArb, { maxLength: 6 }),
         editArb,
         fc.option(textArb, { nil: null }),
@@ -90,7 +93,7 @@ describe('Property 37: hints and failure lines', () => {
 
   it('the Hint_Ladder: nudge never shows a formula; goal shows the nudge first, then the answer', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 4 }), fc.integer({ min: 1, max: 10 }), (index, presses) => {
+      fc.property(fc.integer({ min: 0, max: LEVELS.length - 1 }), fc.integer({ min: 1, max: 10 }), (index, presses) => {
         const level = LEVELS[index]!;
         const mode = level.guide?.mode ?? 'goal';
         const text = hintFor(mode, presses, level.notes, level.guide?.answer);

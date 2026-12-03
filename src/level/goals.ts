@@ -126,8 +126,14 @@ export function guestWishes(level: LevelSchema, report: ObjectiveReport): Array<
       for (const guest of level.guests) {
         if (guest.roomId === objective.roomId) add(guest.id);
       }
+    } else if (objective.kind === 'cellEqualsViaFormula') {
+      // The Guest who lives in the Room bound to the target Cell (Level 6 roof, Level 7 seance room).
+      const room = level.rooms.find((r) => r.cell === objective.cell);
+      for (const guest of level.guests) {
+        if (room !== undefined && guest.roomId === room.id) add(guest.id);
+      }
     }
-    // noCycle and cellEqualsViaFormula give no wishes.
+    // noCycle gives no wishes.
   }
   return wishes;
 }

@@ -7,8 +7,11 @@
 import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
+import level3Text from '../levels/level-3.json?raw';
 import level4Text from '../levels/level-4.json?raw';
 import level5Text from '../levels/level-5.json?raw';
+import level6Text from '../levels/level-6.json?raw';
+import level7Text from '../levels/level-7.json?raw';
 import level8Text from '../levels/level-8.json?raw';
 import sandboxText from '../levels/sandbox.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
@@ -203,7 +206,7 @@ if (app) {
         completeCard.show(s.reducedMotion);
       } else if (wanted === 'end') {
         idle.stop();
-        // The Level 5 Stars and the total over the five Levels (none after a debug-solved start).
+        // The last Level's Stars and the total over every Level (none after a debug-solved start).
         endCard.setExtra(
           s.guide.lastStars ? renderStars(s.guide.lastStars, STAR_COPY, { reducedMotion: s.reducedMotion, total: s.guide.total }) : null,
         );
@@ -257,7 +260,7 @@ if (app) {
   });
 
   const created = createGameState(
-    [level1Text, level2Text, level4Text, level5Text, level8Text],
+    [level1Text, level2Text, level3Text, level4Text, level5Text, level6Text, level7Text, level8Text],
     {
       ledger: {
         render: (s: Snapshot) => {
@@ -282,7 +285,7 @@ if (app) {
       hooks: {
         onSolved: () => {
           // The Level completes once the objective is met and the Guest has arrived. The Complete_Card
-          // then slides in. Nothing advances by itself: the Player presses Next room. A Finale Level (Level 5)
+          // then slides in. Nothing advances by itself: the Player presses Next room. A Finale Level (Level 8)
           // runs the Finale in the Hotel instead: `celebrate` waits for it, then `completeLevel` goes
           // straight to the End_Card (the flow skips the Complete_Card).
           hotel.whenGuestsSettled(() => {

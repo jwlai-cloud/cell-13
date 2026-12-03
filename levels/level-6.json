@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "level-6",
+  "name": "The Tower",
+  "grid": { "columns": 3, "rows": 3 },
+  "initialCells": { "A1": "2", "A2": "5", "A3": "1", "B1": "4" },
+  "rooms": [
+    { "id": "tower-1", "cell": "A1", "position": { "col": 0, "floor": 0 } },
+    { "id": "tower-2", "cell": "A2", "position": { "col": 0, "floor": 1 } },
+    { "id": "tower-3", "cell": "A3", "position": { "col": 0, "floor": 2 } },
+    { "id": "cellar", "cell": "B1", "position": { "col": 1, "floor": 0 } },
+    { "id": "landing", "cell": "B2", "position": { "col": 1, "floor": 1 } },
+    { "id": "roof", "cell": "C3", "position": { "col": 2, "floor": 2 } }
+  ],
+  "guests": [
+    { "id": "ghost-a", "roomId": "tower-3", "trait": "hat", "wish": "Count every floor of my tower, A1 up to A3, in B2." },
+    { "id": "ghost-b", "roomId": "cellar", "trait": "suitcase", "wish": "I live in the cellar in B1. Take me to the roof too." },
+    { "id": "ghost-c", "roomId": "roof", "trait": "monocle", "wish": "The roof in C3 wants exactly 12. Typing it will not do." }
+  ],
+  "objectives": [
+    { "kind": "cellEqualsViaFormula", "cell": "B2", "value": 8, "label": "Add up the whole tower in B2" },
+    {
+      "kind": "cellEqualsViaFormula",
+      "cell": "C3",
+      "value": 12,
+      "label": "Send the total and the cellar to the roof: make C3 equal 12 with a formula"
+    }
+  ],
+  "storedSolution": [
+    { "cell": "B2", "text": "=SUM(A1:A3)" },
+    { "cell": "C3", "text": "=SUM(B1:B2)" }
+  ],
+  "notes": {
+    "opening": "The tower in column A has three floors. Count them into B2, then send B2 and the cellar up to C3.",
+    "hint": "A SUM can run down a column as well as along a row. Count the tower into B2, then let C3 add B1 and B2.",
+    "solved": "The tower adds up to 8 and the roof reads 12. The books balance upwards. Click Next room."
+  },
+  "guide": {
+    "mode": "goal",
+    "buttons": ["=", "SUM(", ")"],
+    "answer": "Try =SUM(A1:A3) in B2, then =SUM(B1:B2) in C3. Press Enter after each."
+  }
+}

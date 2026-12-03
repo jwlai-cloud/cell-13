@@ -5,12 +5,15 @@ import { INSTRUCTION_COPY } from '../../../src/auditor/uiCopy';
 import { createGameState, type GameState } from '../../../src/state/gameState';
 import level1Text from '../../../levels/level-1.json?raw';
 import level2Text from '../../../levels/level-2.json?raw';
+import level3Text from '../../../levels/level-3.json?raw';
 import level4Text from '../../../levels/level-4.json?raw';
 import level5Text from '../../../levels/level-5.json?raw';
+import level6Text from '../../../levels/level-6.json?raw';
+import level7Text from '../../../levels/level-7.json?raw';
 import level8Text from '../../../levels/level-8.json?raw';
 import sandboxText from '../../../levels/sandbox.json?raw';
 
-const texts = [level1Text, level2Text, level4Text, level5Text, level8Text];
+const texts = [level1Text, level2Text, level3Text, level4Text, level5Text, level6Text, level7Text, level8Text];
 const quiet = { render: () => undefined };
 
 function start(index: number): GameState {
@@ -65,8 +68,27 @@ describe('instructionFor: steps templates', () => {
     expect(instructionFor(input(game, '=C3')).text).toBe(`${target} should read =${source}. Press ⌫ and try again.`);
   });
 
-  it('Level 3 walks =, SUM(, drag, ), Enter, and fixes a wrong SUM', () => {
+  it('Level 3 leads with the first hop, then the second, and fixes C1 =A1 toward B1', () => {
     const game = start(2);
+    game.select('A3');
+    expect(instructionFor(input(game, null)).text).toBe('Click room B1. The guest wants to go there.');
+    game.select('B1');
+    expect(instructionFor(input(game, '=')).text).toBe('Now click room A1.');
+    game.commit('B1', '=A1');
+    expect(instructionFor(input(game, null)).text).toBe('Click room C1. The guest wants to go there.');
+    game.select('C1');
+    expect(instructionFor(input(game, '=')).text).toBe('Now click room B1.');
+    expect(instructionFor(input(game, '=B1')).text).toBe('Press Enter! C1 will follow B1.');
+    expect(instructionFor(input(game, '=A1'))).toMatchObject({ template: 'fixReference', text: 'C1 should read =B1. Press ⌫ and try again.' });
+  });
+
+  it('every steps Level is one the scripted player below covers', () => {
+    const steps = texts.map((_, i) => i).filter((i) => start(i).getSnapshot().guide.mode === 'steps');
+    expect(steps).toEqual([0, 1, 2, 3]);
+  });
+
+  it('Level 4 walks =, SUM(, drag, ), Enter, and fixes a wrong SUM', () => {
+    const game = start(3);
     game.select('B2');
     const steps: Array<[string, string]> = [
       ['', 'pressEquals'],
@@ -91,9 +113,9 @@ describe('instructionFor: priority and modes', () => {
   });
 
   it('nudge mode gives the opening note; goal mode the first unmet goal; the Sandbox free play', () => {
-    const l4 = start(3);
+    const l4 = start(4);
     expect(instructionFor(input(l4, null))).toEqual({ text: l4.getSnapshot().level.notes.opening, kind: 'nudge' });
-    const l5 = start(4);
+    const l5 = start(5);
     expect(instructionFor(input(l5, null))).toEqual({ text: l5.getSnapshot().goals.items[0]!.text, kind: 'goal' });
     const sandboxLevel = JSON.parse(sandboxText);
     const g = start(0);
@@ -151,8 +173,8 @@ describe('instructionFor: priority and modes', () => {
   });
 });
 
-describe('a scripted player that only follows the Instruction_Line solves Levels 1 to 3', () => {
-  for (const index of [0, 1, 2]) {
+describe('a scripted player that only follows the Instruction_Line solves the steps Levels 1 to 4', () => {
+  for (const index of [0, 1, 2, 3]) {
     it(`solves Level ${index + 1}`, () => {
       const game = start(index);
       // Start away from the target so the line has to say where to click.

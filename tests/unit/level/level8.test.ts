@@ -1,4 +1,4 @@
-// Level 5 "Cell 13": the range table from the design, at least two answers, no initial 13.
+// Level 8 "Cell 13" (Level 5 before the More rounds renumbering): the range table from the design, at least two answers, no initial 13.
 import { describe, expect, it } from 'vitest';
 import { evaluate } from '../../../src/evaluator/evaluate';
 import { checkObjectives } from '../../../src/level/objectives';
@@ -21,7 +21,7 @@ const TABLE: Record<string, number> = {
   'B1:B2': 13, 'B1:B3': 13, 'B1:C1': 16, 'B2:B3': 6, 'B2:C2': 10, 'C1:C2': 13, 'A3:B3': 0,
 };
 
-describe('Level 5 numbers', () => {
+describe('Level 8 "Cell 13" numbers', () => {
   it('matches the design range table', () => {
     for (const [range, total] of Object.entries(TABLE)) {
       const { result } = solveWith(`=SUM(${range})`);

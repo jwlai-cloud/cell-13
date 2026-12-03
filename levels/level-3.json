@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "level-3",
+  "name": "The Chain",
+  "grid": { "columns": 3, "rows": 3 },
+  "initialCells": { "A1": "3" },
+  "rooms": [
+    { "id": "lobby", "cell": "A1", "position": { "col": 0, "floor": 0 } },
+    { "id": "annex", "cell": "B1", "position": { "col": 1, "floor": 0 } },
+    { "id": "suite", "cell": "C1", "position": { "col": 2, "floor": 0 } }
+  ],
+  "guests": [
+    { "id": "porter", "roomId": "lobby", "trait": "suitcase", "wish": "My suitcase goes to B1 first, then on to C1." }
+  ],
+  "objectives": [
+    {
+      "kind": "guestReachesRoom",
+      "guestId": "porter",
+      "sourceRoomId": "lobby",
+      "targetRoomId": "annex",
+      "label": "Send the suitcase to B1"
+    },
+    {
+      "kind": "guestReachesRoom",
+      "guestId": "porter",
+      "sourceRoomId": "annex",
+      "targetRoomId": "suite",
+      "label": "Then on to C1"
+    }
+  ],
+  "storedSolution": [
+    { "cell": "B1", "text": "=A1" },
+    { "cell": "C1", "text": "=B1" }
+  ],
+  "notes": {
+    "opening": "The porter carries the suitcase one room at a time. Make B1 follow A1, then make C1 follow B1.",
+    "hint": "C1 must follow B1, not A1. Type =A1 into B1, then =B1 into C1, and press Enter each time.",
+    "solved": "The suitcase went the long way round, as suitcases do. Nobody tipped him. Click Next room."
+  },
+  "guide": { "mode": "steps", "buttons": ["="] }
+}

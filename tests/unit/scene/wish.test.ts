@@ -6,6 +6,8 @@ import type { LevelSchema } from '../../../src/level/schema';
 import { deriveSceneState } from '../../../src/scene/deriveSceneState';
 import level1Text from '../../../levels/level-1.json?raw';
 import level2Text from '../../../levels/level-2.json?raw';
+import level6Text from '../../../levels/level-6.json?raw';
+import level7Text from '../../../levels/level-7.json?raw';
 
 function load(text: string): LevelSchema {
   const result = loadLevelFromJson(text);
@@ -38,6 +40,18 @@ describe('deriveSceneState wish (Charm 4.5, 4.6)', () => {
     const target = level2.rooms.find((r) => r.id !== 'lobby')!.cell;
     expect(guests(level2, { [source]: '7' })[0]!.wish).toBe(level2.guests[0]!.wish);
     expect(guests(level2, { [source]: '7', [target]: `=${source}` })[0]!.wish).toBeNull();
+  });
+
+  it('gives the Guest in the target Room of a formula goal its wish until that goal is met (Levels 6 and 7)', () => {
+    const tower = load(level6Text);
+    const roof = (cells: Record<string, string>) => guests(tower, { ...tower.initialCells, ...cells }).find((g) => g.guestId === 'ghost-c')!;
+    expect(roof({}).wish).toBe(tower.guests.find((g) => g.id === 'ghost-c')!.wish);
+    expect(roof({ B2: '=SUM(A1:A3)', C3: '=SUM(B1:B2)' }).wish).toBeNull();
+    // A Guest whose home is not the target Room gets no wish from that goal.
+    expect(guests(tower, tower.initialCells).find((g) => g.guestId === 'ghost-b')!.wish).toBeNull();
+    const seance = load(level7Text);
+    const host = guests(seance, seance.initialCells).find((g) => g.guestId === 'ghost-c')!;
+    expect(host.wish).toBe(seance.guests.find((g) => g.id === 'ghost-c')!.wish);
   });
 
   it('gives null for a Guest with no wish', () => {

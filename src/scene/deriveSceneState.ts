@@ -105,6 +105,30 @@ export function corridorsFor(level: LevelSchema, result: Evaluation_Result): Cor
   return corridors;
 }
 
+/**
+ * Where a Guest stands after its met guestReachesRoom objectives, or null when none moves it. Pure.
+ * The Guest follows a chain of met objectives hop by hop from its home Room (Level 3 walks A1 to B1 to C1),
+ * so a later hop never counts while an earlier one from home is unmet. A Guest whose objectives all start
+ * away from home moves to the target of the first met one.
+ */
+export function reachedRoom(guestId: string, homeRoomId: string, objectives: ObjectiveReport): string | null {
+  const hops: Array<{ source: string; target: string; met: boolean }> = [];
+  for (const s of objectives.statuses) {
+    const o = s.objective;
+    if (o.kind === 'guestReachesRoom' && o.guestId === guestId) hops.push({ source: o.sourceRoomId, target: o.targetRoomId, met: s.met });
+  }
+  if (!hops.some((h) => h.source === homeRoomId)) return hops.find((h) => h.met)?.target ?? null;
+  let at = homeRoomId;
+  const visited = new Set([at]);
+  for (;;) {
+    const next = hops.find((h) => h.met && h.source === at && !visited.has(h.target));
+    if (!next) break;
+    at = next.target;
+    visited.add(at);
+  }
+  return at === homeRoomId ? null : at;
+}
+
 export function deriveSceneState(
   level: LevelSchema,
   result: Evaluation_Result,
@@ -154,13 +178,13 @@ export function deriveSceneState(
   const guests = level.guests.map((guest): GuestSceneState => {
     let roomId = guest.roomId;
     let seat = -1;
+    const reached = reachedRoom(guest.id, guest.roomId, objectives);
+    if (reached !== null) {
+      return { guestId: guest.id, roomId: reached, trait: guest.trait, seat, wish: wishes.get(guest.id) ?? null };
+    }
     for (const status of objectives.statuses) {
       const o = status.objective;
       if (!status.met) continue;
-      if (o.kind === 'guestReachesRoom' && o.guestId === guest.id) {
-        roomId = o.targetRoomId;
-        break;
-      }
       // A met roomSumsRooms seats the Guest of each summed Room at the table, in dependency order.
       if (o.kind === 'roomSumsRooms' && o.sourceRoomIds.includes(guest.roomId)) {
         const dining = level.rooms.find((r) => r.id === o.roomId);

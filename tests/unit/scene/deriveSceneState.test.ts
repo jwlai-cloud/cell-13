@@ -3,7 +3,7 @@ import { evaluate } from '../../../src/evaluator/evaluate';
 import { checkObjectives } from '../../../src/level/objectives';
 import { loadLevelFromJson } from '../../../src/level/validate';
 import type { LevelSchema } from '../../../src/level/schema';
-import { deriveSceneState } from '../../../src/scene/deriveSceneState';
+import { deriveSceneState, reachedRoom } from '../../../src/scene/deriveSceneState';
 import level1Text from '../../../levels/level-1.json?raw';
 import level2Text from '../../../levels/level-2.json?raw';
 import level4Text from '../../../levels/level-4.json?raw';
@@ -235,5 +235,29 @@ describe('deriveSceneState haunted and finale (Haunting 1)', () => {
     expect(derive(finaleLevel, {}).finale).toEqual({ kind: 'thirteenthRoom', active: false });
     expect(derive(finaleLevel, { [cell]: '5' }).finale).toEqual({ kind: 'thirteenthRoom', active: true });
     expect(deriveWith(finaleLevel, { [cell]: '5' }, calm.haunted, true).finale.active).toBe(false);
+  });
+});
+
+describe('reachedRoom (More rounds, Level 3 chain)', () => {
+  const hop = (sourceRoomId: string, targetRoomId: string, met: boolean) => ({
+    objective: { kind: 'guestReachesRoom' as const, guestId: 'g', sourceRoomId, targetRoomId },
+    met,
+  });
+  const report = (...statuses: Array<ReturnType<typeof hop>>) => ({ statuses, allMet: statuses.every((s) => s.met) });
+
+  it('follows met hops from home, one after the other', () => {
+    expect(reachedRoom('g', 'a', report(hop('a', 'b', true), hop('b', 'c', true)))).toBe('c');
+    expect(reachedRoom('g', 'a', report(hop('b', 'c', true), hop('a', 'b', true)))).toBe('c');
+    expect(reachedRoom('g', 'a', report(hop('a', 'b', true), hop('b', 'c', false)))).toBe('b');
+  });
+
+  it('stays home while the first hop is unmet, even when a later hop is met', () => {
+    expect(reachedRoom('g', 'a', report(hop('a', 'b', false), hop('b', 'c', true)))).toBeNull();
+  });
+
+  it('ignores other Guests, stops on a loop of hops, and falls back to the first met hop away from home', () => {
+    expect(reachedRoom('other', 'a', report(hop('a', 'b', true)))).toBeNull();
+    expect(reachedRoom('g', 'a', report(hop('a', 'b', true), hop('b', 'a', true)))).toBe('b');
+    expect(reachedRoom('g', 'z', report(hop('a', 'b', false), hop('c', 'd', true)))).toBe('d');
   });
 });

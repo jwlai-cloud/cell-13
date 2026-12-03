@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "level-7",
+  "name": "The Séance",
+  "grid": { "columns": 3, "rows": 3 },
+  "initialCells": { "A1": "6", "B1": "=SUM(A1:C1)", "C1": "7" },
+  "rooms": [
+    { "id": "room-a1", "cell": "A1", "position": { "col": 0, "floor": 0 } },
+    { "id": "room-b1", "cell": "B1", "position": { "col": 1, "floor": 0 } },
+    { "id": "room-c1", "cell": "C1", "position": { "col": 2, "floor": 0 } },
+    { "id": "seance", "cell": "B2", "position": { "col": 1, "floor": 1 } }
+  ],
+  "guests": [
+    { "id": "ghost-a", "roomId": "room-a1", "trait": "hat", "wish": "Somebody in this row is counting themselves." },
+    { "id": "ghost-b", "roomId": "room-b1", "trait": "monocle", "wish": "I count everyone in row 1. Everyone, including me." },
+    { "id": "ghost-c", "roomId": "seance", "trait": "suitcase", "wish": "This séance room wants thirteen of us, no more." }
+  ],
+  "objectives": [
+    { "kind": "noCycle", "label": "Break the loop" },
+    { "kind": "cellEqualsViaFormula", "cell": "B2", "value": 13, "label": "Make B2 equal 13 with a formula" }
+  ],
+  "storedSolution": [
+    { "cell": "B1", "text": "" },
+    { "cell": "B2", "text": "=SUM(A1:C1)" }
+  ],
+  "notes": {
+    "opening": "The hotel will not settle while a room counts itself. Break the loop, then make B2 add up to 13.",
+    "hint": "One room is counting itself. Find it, clear it or give it a plain number, then press Enter.",
+    "solved": "The séance is over and B2 reads 13. The knocking has stopped, mostly. Click Next room."
+  },
+  "guide": {
+    "mode": "goal",
+    "buttons": ["digits", "=", "SUM(", ")"],
+    "answer": "Clear B1, then write =SUM(A1:C1) in B2. Six and seven make 13. Then press Enter."
+  }
+}
