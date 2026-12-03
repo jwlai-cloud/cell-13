@@ -1,10 +1,10 @@
 // Debug query entry (design "Debug entry point"). Pure: takes the query string as an argument.
-// Reads ?level={1..5}&solved={0|1}&flash={0|1}&title={0|1}&haunted={0|1}. Anything unknown or invalid falls back
+// Reads ?level={1..8}&solved={0|1}&flash={0|1}&title={0|1}&haunted={0|1}. Anything unknown or invalid falls back
 // to the defaults (level 1, solved 0, flash 0, title 1, haunted 0) and never throws.
 
 export type DebugQuery = {
-  /** 1-based Level number, 1 to 5. */
-  level: 1 | 2 | 3 | 4 | 5;
+  /** 1-based Level number, 1 to 8. */
+  level: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   /** True when the Level's Stored_Solution is applied before the first render. */
   solved: boolean;
   /** True when the Lightning flash is forced on the first frame. */
@@ -23,7 +23,7 @@ export const DEFAULT_DEBUG_QUERY: DebugQuery = {
   haunted: false,
 };
 
-const LEVELS = { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5 } as const;
+const LEVELS = { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8 } as const;
 
 export function parseDebugQuery(search: string): DebugQuery {
   let params: URLSearchParams;

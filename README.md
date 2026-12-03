@@ -28,7 +28,7 @@ The game is a static site. It has no backend, no accounts, no API keys and no ru
 6. Read the instruction line above the key rack. It always says the next thing to do. A wrong try gets a short line from the guest in its speech bubble. **Hint** and **Restart** buttons are always there; the Hint button pulses after two wrong tries or after 20 seconds with no edit, and the hint opens by itself after three wrong tries.
 7. When a level is solved, a "Level complete" card appears with up to three Stars: one for solving, one for solving without a hint and one for solving in under a minute. Missing Stars say why. Press **Next room** to move on. Solving Level 5 opens the hidden thirteenth room and an end card with your Star total, then a free-play sandbox (no Stars there).
 
-The goal bar above the ledger reads "Level N of 5" with the level name, and lists the goals with tick boxes.
+The goal bar above the ledger reads "Level N of 8" with the level name, and lists the goals with tick boxes.
 
 Five levels in this version:
 
@@ -50,7 +50,7 @@ For development and screenshots, the game reads optional URL parameters at load.
 
 | Parameter | Values | Effect |
 |---|---|---|
-| `level` | `1` to `5` | Start on that level. |
+| `level` | `1` to `8` | Start on that level. |
 | `solved` | `0` or `1` | With `1`, apply the level's `storedSolution` before the first render. |
 | `flash` | `0` or `1` | With `1`, force the lightning flash on the first frame. |
 | `title` | `0` or `1` | With `0`, skip the Title_Card and go straight to play. The default is `1`. |

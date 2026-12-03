@@ -20,9 +20,10 @@ describe('parseDebugQuery', () => {
     for (const q of ['?title=', '?title=no', '?title=2', '?title=false']) expect(parseDebugQuery(q).title).toBe(true);
   });
 
-  it('reads level 4 and level 5', () => {
-    expect(parseDebugQuery('?level=4').level).toBe(4);
+  it('reads every level from 1 to 8', () => {
+    for (let n = 1; n <= 8; n += 1) expect(parseDebugQuery(`?level=${n}`).level).toBe(n);
     expect(parseDebugQuery('?level=5&solved=1&title=0')).toEqual({ level: 5, solved: true, flash: false, title: false, haunted: false });
+    expect(parseDebugQuery('?level=8&solved=1&title=0')).toEqual({ level: 8, solved: true, flash: false, title: false, haunted: false });
   });
 
   it('reads the haunted flag: off by default, 1 turns it on', () => {
@@ -39,7 +40,7 @@ describe('parseDebugQuery', () => {
   });
 
   it('falls back to the defaults for invalid values without throwing', () => {
-    for (const q of ['?level=6', '?level=0', '?haunted=2', '?haunted=true', '?level=constructor', '?level=__proto__', '?level=abc', '?level=', '?solved=2', '?solved=true', '?flash=yes', '?level=1.5', '?level=%E0%A4%A']) {
+    for (const q of ['?level=9', '?level=10', '?level=08', '?level=0', '?haunted=2', '?haunted=true', '?level=constructor', '?level=__proto__', '?level=abc', '?level=', '?solved=2', '?solved=true', '?flash=yes', '?level=1.5', '?level=%E0%A4%A']) {
       expect(parseDebugQuery(q)).toEqual(DEFAULT_DEBUG_QUERY);
     }
     expect(parseDebugQuery('?level=9&solved=1&flash=x')).toEqual({ level: 1, solved: true, flash: false, title: true, haunted: false });
