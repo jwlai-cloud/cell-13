@@ -20,7 +20,7 @@
   ],
   "storedSolution": [{ "cell": "C2", "text": "5" }],
   "notes": {
-    "opening": "Three rooms wait on each other and nobody goes first. Work out who should, then press Enter.",
+    "opening": "Nobody goes first. Give one room a plain number.",
     "hint": "A loop has no first step. Give one cell something that points nowhere, then press Enter.",
     "solved": "The loop is broken and the lamps are back. The ghosts are sighing. Click Next room."
   },
