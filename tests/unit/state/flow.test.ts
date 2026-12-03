@@ -10,6 +10,18 @@ describe('nextPhase', () => {
     expect(nextPhase('end', { type: 'openSandbox' })).toBe('sandbox');
   });
 
+  it('sends a finale solve straight to the end, skipping the complete card', () => {
+    expect(nextPhase('playing', { type: 'solved', finale: true })).toBe('end');
+    expect(nextPhase('playing', { type: 'solved', finale: false })).toBe('complete');
+    expect(nextPhase('playing', { type: 'solved' })).toBe('complete');
+  });
+
+  it('ignores a finale solve outside play', () => {
+    for (const p of ['title', 'complete', 'end', 'sandbox'] as Phase[]) {
+      expect(nextPhase(p, { type: 'solved', finale: true })).toBe(p);
+    }
+  });
+
   it('keeps restart in place', () => {
     for (const p of ['playing', 'sandbox'] as Phase[]) expect(nextPhase(p, { type: 'restart' })).toBe(p);
   });

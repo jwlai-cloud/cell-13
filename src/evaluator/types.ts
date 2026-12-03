@@ -25,4 +25,6 @@ export type Evaluation_Result = {
   values: Map<CellAddress, number>;
   dependencies: Map<CellAddress, CellAddress[]>;
   diagnostics: Diagnostic[];
+  /** Cells that lie on a circular reference themselves (not mere dependants), in Grid reading order. */
+  cycleMembers: CellAddress[];
 };

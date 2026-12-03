@@ -7,17 +7,29 @@ import { createGameState, type Renderers } from '../../../src/state/gameState';
 
 describe('parseDebugQuery', () => {
   it('reads valid values', () => {
-    expect(parseDebugQuery('?level=2&solved=1&flash=1')).toEqual({ level: 2, solved: true, flash: true, title: true });
-    expect(parseDebugQuery('level=1&solved=0&flash=0')).toEqual({ level: 1, solved: false, flash: false, title: true });
-    expect(parseDebugQuery('?flash=1')).toEqual({ level: 1, solved: false, flash: true, title: true });
+    expect(parseDebugQuery('?level=2&solved=1&flash=1')).toEqual({ level: 2, solved: true, flash: true, title: true, haunted: false });
+    expect(parseDebugQuery('level=1&solved=0&flash=0')).toEqual({ level: 1, solved: false, flash: false, title: true, haunted: false });
+    expect(parseDebugQuery('?flash=1')).toEqual({ level: 1, solved: false, flash: true, title: true, haunted: false });
   });
 
   it('reads the title parameter: on by default, 0 skips the Title_Card', () => {
     expect(parseDebugQuery('').title).toBe(true);
     expect(parseDebugQuery('?title=1').title).toBe(true);
     expect(parseDebugQuery('?title=0').title).toBe(false);
-    expect(parseDebugQuery('?title=0&level=2&solved=1')).toEqual({ level: 2, solved: true, flash: false, title: false });
+    expect(parseDebugQuery('?title=0&level=2&solved=1')).toEqual({ level: 2, solved: true, flash: false, title: false, haunted: false });
     for (const q of ['?title=', '?title=no', '?title=2', '?title=false']) expect(parseDebugQuery(q).title).toBe(true);
+  });
+
+  it('reads level 4 and level 5', () => {
+    expect(parseDebugQuery('?level=4').level).toBe(4);
+    expect(parseDebugQuery('?level=5&solved=1&title=0')).toEqual({ level: 5, solved: true, flash: false, title: false, haunted: false });
+  });
+
+  it('reads the haunted flag: off by default, 1 turns it on', () => {
+    expect(parseDebugQuery('').haunted).toBe(false);
+    expect(parseDebugQuery('?haunted=0').haunted).toBe(false);
+    expect(parseDebugQuery('?haunted=1').haunted).toBe(true);
+    expect(parseDebugQuery('?level=2&haunted=1').level).toBe(2);
   });
 
   it('uses the defaults when parameters are missing', () => {
@@ -27,10 +39,10 @@ describe('parseDebugQuery', () => {
   });
 
   it('falls back to the defaults for invalid values without throwing', () => {
-    for (const q of ['?level=4', '?level=0', '?level=abc', '?level=', '?solved=2', '?solved=true', '?flash=yes', '?level=1.5', '?level=%E0%A4%A']) {
+    for (const q of ['?level=6', '?level=0', '?haunted=2', '?haunted=true', '?level=constructor', '?level=__proto__', '?level=abc', '?level=', '?solved=2', '?solved=true', '?flash=yes', '?level=1.5', '?level=%E0%A4%A']) {
       expect(parseDebugQuery(q)).toEqual(DEFAULT_DEBUG_QUERY);
     }
-    expect(parseDebugQuery('?level=9&solved=1&flash=x')).toEqual({ level: 1, solved: true, flash: false, title: true });
+    expect(parseDebugQuery('?level=9&solved=1&flash=x')).toEqual({ level: 1, solved: true, flash: false, title: true, haunted: false });
   });
 });
 
@@ -48,7 +60,7 @@ describe('createGameState with debug options', () => {
   });
 
   it('reads level=3', () => {
-    expect(parseDebugQuery('?level=3&solved=1&title=0')).toEqual({ level: 3, solved: true, flash: false, title: false });
+    expect(parseDebugQuery('?level=3&solved=1&title=0')).toEqual({ level: 3, solved: true, flash: false, title: false, haunted: false });
   });
 
   it('jumps to Level 3 and applies its Stored_Solution (B2 = =SUM(A1:C1))', () => {

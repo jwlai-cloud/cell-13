@@ -99,7 +99,9 @@ export function evaluate(cellTexts: Map<CellAddress, string>, grid: GridShape): 
   const values = new Map<CellAddress, number>();
   const dependencies = new Map<CellAddress, CellAddress[]>();
   const diagnostics: Diagnostic[] = [];
+  const members: CellAddress[] = [];
   for (const address of addresses) {
+    if (cycleMembers.has(address)) members.push(address);
     values.set(address, computed.get(address) ?? 0);
     dependencies.set(address, [...(graph.get(address) ?? [])]);
     const parseDiagnostic = parseDiagnostics.get(address);
@@ -114,5 +116,5 @@ export function evaluate(cellTexts: Map<CellAddress, string>, grid: GridShape): 
     }
   }
 
-  return { values, dependencies, diagnostics };
+  return { values, dependencies, diagnostics, cycleMembers: members };
 }

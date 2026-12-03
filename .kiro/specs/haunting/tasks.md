@@ -29,7 +29,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 1: Haunting logic and the two new levels
 
-- [ ] 1. Cycle members, haunted and finale scene state, debug query
+- [x] 1. Cycle members, haunted and finale scene state, debug query
   - Add `cycleMembers: CellAddress[]` (Grid order) to `Evaluation_Result` in `src/evaluator/types.ts` and fill it in `evaluate.ts` from the existing graph analysis; update every test that builds an `Evaluation_Result` by hand.
   - Add `haunted` (`active`, `loopRoomIds`, `startTick`, `endTick`) and `finale` (`kind`, `active`) to `SceneState` in `src/scene/deriveSceneState.ts`, with the extended `prev` and `flags` arguments from the design (including `forceHaunted`).
   - Add the `finale` flag to `solved` in `src/state/flow.ts` (`playing -> end` when set).

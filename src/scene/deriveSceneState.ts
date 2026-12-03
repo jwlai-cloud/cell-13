@@ -25,6 +25,19 @@ export type GuestSceneState = {
   wish: string | null;
 };
 
+export type HauntedSceneState = {
+  /** True while a circular reference exists (or the debug override is on). */
+  active: boolean;
+  /** Rooms whose Cell is on the cycle, in cycleMembers order (every Room in Level order under a bare override). */
+  loopRoomIds: string[];
+  /** Rises by one each time the haunting begins. */
+  startTick: number;
+  /** Rises by one each time the haunting ends. */
+  endTick: number;
+};
+
+export type FinaleSceneState = { kind: 'thirteenthRoom' | null; active: boolean };
+
 export type SceneState = {
   rooms: RoomSceneState[];
   corridors: CorridorSceneState[];
@@ -37,6 +50,8 @@ export type SceneState = {
   selectedCell: CellAddress;
   /** Rises by one on every commit that leaves a parse or range diagnostic on the committed Cell. */
   invalid: { tick: number; roomId: string | null };
+  haunted: HauntedSceneState;
+  finale: FinaleSceneState;
 };
 
 /** The selection part of SceneState for a Level and a selected Cell. Pure. */
@@ -55,9 +70,28 @@ export function deriveSceneState(
   prevFlickerTick: number,
   justCommittedEasterEgg: boolean,
   selection: CellAddress,
-  prev: { invalidTick: number } = { invalidTick: 0 },
-  flags: { invalidCell: CellAddress | null } = { invalidCell: null },
+  prev: {
+    invalidTick: number;
+    haunted?: { active: boolean; startTick: number; endTick: number };
+  } = { invalidTick: 0 },
+  flags: { invalidCell: CellAddress | null; forceHaunted?: boolean } = { invalidCell: null },
 ): SceneState {
+  const prevHaunted = prev.haunted ?? { active: false, startTick: 0, endTick: 0 };
+  const hauntedActive = flags.forceHaunted === true || result.cycleMembers.length > 0;
+  const memberSet = new Set(result.cycleMembers);
+  let loopRoomIds: string[];
+  if (result.cycleMembers.length > 0) {
+    const byCell = new Map(level.rooms.map((r) => [r.cell, r.id] as const));
+    loopRoomIds = [];
+    for (const cell of result.cycleMembers) {
+      const id = byCell.get(cell);
+      if (id !== undefined && memberSet.has(cell)) loopRoomIds.push(id);
+    }
+  } else {
+    loopRoomIds = hauntedActive ? level.rooms.map((r) => r.id) : [];
+  }
+  const finaleKind = (level as { finale?: 'thirteenthRoom' }).finale ?? null;
+
   const roomByCell = new Map<string, string>();
   for (const room of level.rooms) roomByCell.set(room.cell, room.id);
 
@@ -123,6 +157,13 @@ export function deriveSceneState(
       tick: prev.invalidTick + (flags.invalidCell !== null ? 1 : 0),
       roomId: flags.invalidCell !== null ? (roomByCell.get(flags.invalidCell) ?? null) : null,
     },
+    haunted: {
+      active: hauntedActive,
+      loopRoomIds,
+      startTick: prevHaunted.startTick + (hauntedActive && !prevHaunted.active ? 1 : 0),
+      endTick: prevHaunted.endTick + (!hauntedActive && prevHaunted.active ? 1 : 0),
+    },
+    finale: { kind: finaleKind, active: finaleKind !== null && objectives.allMet && !hauntedActive },
     ...selectionState(level, selection),
   };
 }

@@ -528,3 +528,10 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Browser check limits: the MCP still could not save screenshots into the repo and its inline image is unreadable to me, so I did not re-inspect the shots by eye. DOM checks at 1280x720: ledger cells 104 by 48 px with an 18 px font, no console errors.
 - README already documents controls, music, mute, debug parameters and formulas; no change was needed.
 - Result: `npm test` 79 files, 696 tests passed; `npx tsc --noEmit` and `npm run build` passed.
+
+### Haunting task 1: Cycle members, haunted and finale scene state, debug query (2026-12-03, Kiro CLI)
+- This task ran in Kiro CLI. `Evaluation_Result` gained `cycleMembers` (cells on a cycle, Grid order), filled from the existing `analyseGraph` result. `SceneState` gained `haunted` (`active`, `loopRoomIds`, `startTick`, `endTick`) and `finale` (`kind`, `active`). `deriveSceneState` takes `prev.haunted` and `flags.forceHaunted` as optional arguments, so existing callers still compile. The `solved` flow event takes `finale` and goes `playing -> end`. `debugQuery` accepts `level` 1 to 5 and `haunted`.
+- Decision: `LevelSchema` has no `finale` field until task 2, so `deriveSceneState` reads it through a narrow cast. Task 2 replaces the cast. `gameState.ts` does not yet pass `prev.haunted` or `forceHaunted`, so ticks do not rise in play until task 3.
+- Changed earlier tests: the two hand-built `SceneState` helpers (`engine.test.ts`, `juice.test.ts`) got the new fields, and `debugQuery.test.ts` now expects `haunted: false` and accepts `level=4`. `?level=4` and `?level=5` still load Level 1 until task 4 adds the files.
+- Tests: `cycleMembers` unit tests, `deriveSceneState` tests for flags, ticks, loop rooms, the forced override and the finale, flow and debugQuery tests, and Property 25 (`haunted-iff-cycle`).
+- Result: `npm test` 80 files, 717 tests passed; `npx tsc --noEmit` and `npm run build` passed. No browser check, since nothing visible changed.

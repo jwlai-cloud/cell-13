@@ -148,3 +148,29 @@ describe('evaluate SUM', () => {
     expect(result.diagnostics).toHaveLength(1);
   });
 });
+
+describe('evaluate cycleMembers', () => {
+  it('is empty when there is no cycle', () => {
+    expect(run([['A1', '4'], ['B1', '=A1']]).cycleMembers).toEqual([]);
+    expect(run([]).cycleMembers).toEqual([]);
+  });
+
+  it('lists the cells on the cycle in Grid order, not their dependants', () => {
+    const result = run([['C2', '=A2'], ['A2', '=B2'], ['B2', '=C2'], ['D2', '=A2'], ['A1', '3']]);
+    expect(result.cycleMembers).toEqual(['A2', 'B2', 'C2']);
+    expect(result.diagnostics.filter((d) => d.kind === 'cycle').map((d) => d.address)).toEqual(['A2', 'B2', 'C2', 'D2']);
+  });
+
+  it('counts a self reference as a cycle of one', () => {
+    expect(run([['B2', '=B2']]).cycleMembers).toEqual(['B2']);
+  });
+
+  it('finds a cycle that runs through a SUM range', () => {
+    const result = run([['A1', '=SUM(A2:A3)'], ['A3', '=A1']]);
+    expect(result.cycleMembers).toEqual(['A1', 'A3']);
+  });
+
+  it('clears when the loop is broken with a plain number', () => {
+    expect(run([['A2', '=B2'], ['B2', '=C2'], ['C2', '5']]).cycleMembers).toEqual([]);
+  });
+});

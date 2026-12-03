@@ -19,6 +19,8 @@ function scene(over: Partial<SceneState> = {}): SceneState {
     selectedRoomId: null,
     selectedCell: 'B2',
     invalid: { tick: 0, roomId: null },
+    haunted: { active: false, loopRoomIds: [], startTick: 0, endTick: 0 },
+    finale: { kind: null, active: false },
     ...over,
   };
 }

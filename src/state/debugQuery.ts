@@ -1,19 +1,29 @@
 // Debug query entry (design "Debug entry point"). Pure: takes the query string as an argument.
-// Reads ?level={1|2|3}&solved={0|1}&flash={0|1}&title={0|1}. Anything unknown or invalid falls back to the
-// defaults (level 1, solved 0, flash 0, title 1) and never throws.
+// Reads ?level={1..5}&solved={0|1}&flash={0|1}&title={0|1}&haunted={0|1}. Anything unknown or invalid falls back
+// to the defaults (level 1, solved 0, flash 0, title 1, haunted 0) and never throws.
 
 export type DebugQuery = {
-  /** 1-based Level number, 1, 2 or 3. */
-  level: 1 | 2 | 3;
+  /** 1-based Level number, 1 to 5. */
+  level: 1 | 2 | 3 | 4 | 5;
   /** True when the Level's Stored_Solution is applied before the first render. */
   solved: boolean;
   /** True when the Lightning flash is forced on the first frame. */
   flash: boolean;
   /** True (the default) shows the Title_Card first; `title=0` skips it. */
   title: boolean;
+  /** True forces the haunted state until the first commit. */
+  haunted: boolean;
 };
 
-export const DEFAULT_DEBUG_QUERY: DebugQuery = { level: 1, solved: false, flash: false, title: true };
+export const DEFAULT_DEBUG_QUERY: DebugQuery = {
+  level: 1,
+  solved: false,
+  flash: false,
+  title: true,
+  haunted: false,
+};
+
+const LEVELS = { '1': 1, '2': 2, '3': 3, '4': 4, '5': 5 } as const;
 
 export function parseDebugQuery(search: string): DebugQuery {
   let params: URLSearchParams;
@@ -24,9 +34,10 @@ export function parseDebugQuery(search: string): DebugQuery {
   }
   const level = params.get('level');
   return {
-    level: level === '2' ? 2 : level === '3' ? 3 : 1,
+    level: level !== null && Object.prototype.hasOwnProperty.call(LEVELS, level) ? LEVELS[level as keyof typeof LEVELS] : 1,
     solved: params.get('solved') === '1',
     flash: params.get('flash') === '1',
     title: params.get('title') !== '0',
+    haunted: params.get('haunted') === '1',
   };
 }

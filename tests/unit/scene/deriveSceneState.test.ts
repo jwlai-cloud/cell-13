@@ -148,3 +148,92 @@ describe('deriveSceneState seats (Charm 20.8, 20.9)', () => {
     expect(scene.guests.map((g) => g.seat)).toEqual([-1, -1, -1]);
   });
 });
+
+describe('deriveSceneState haunted and finale (Haunting 1)', () => {
+  const loop = { [source]: `=${target}`, [target]: `=${source}` };
+  const calm = { haunted: { active: false, startTick: 0, endTick: 0 } };
+
+  function deriveWith(
+    level: LevelSchema,
+    cells: Record<string, string>,
+    prevHaunted: { active: boolean; startTick: number; endTick: number },
+    forceHaunted = false,
+  ) {
+    const result = evaluate(new Map(Object.entries(cells)), level.grid);
+    return deriveSceneState(
+      level,
+      result,
+      checkObjectives(level, result),
+      0,
+      false,
+      'B2',
+      { invalidTick: 0, haunted: prevHaunted },
+      { invalidCell: null, forceHaunted },
+    );
+  }
+
+  it('is calm with no cycle', () => {
+    expect(derive(level2, { [source]: '7' }).haunted).toEqual({ active: false, loopRoomIds: [], startTick: 0, endTick: 0 });
+  });
+
+  it('is haunted when a cycle exists and names the loop rooms in cycle-member order', () => {
+    const scene = deriveWith(level2, loop, calm.haunted);
+    expect(scene.haunted.active).toBe(true);
+    expect(scene.haunted.loopRoomIds).toEqual([sourceRoom.id, targetRoom.id].sort((a, b) => {
+      const order = ['A1', 'B1', 'C1'];
+      const cell = (id: string) => level2.rooms.find((r) => r.id === id)!.cell;
+      return order.indexOf(cell(a)) - order.indexOf(cell(b));
+    }));
+    expect(scene.haunted.startTick).toBe(1);
+    expect(scene.haunted.endTick).toBe(0);
+  });
+
+  it('keeps the start tick while the haunting continues and raises the end tick when it clears', () => {
+    const on = deriveWith(level2, loop, calm.haunted).haunted;
+    const still = deriveWith(level2, loop, on).haunted;
+    expect(still.startTick).toBe(1);
+    expect(still.endTick).toBe(0);
+    const off = deriveWith(level2, { [source]: '7', [target]: '7' }, still).haunted;
+    expect(off).toEqual({ active: false, loopRoomIds: [], startTick: 1, endTick: 1 });
+    const again = deriveWith(level2, loop, off).haunted;
+    expect(again.startTick).toBe(2);
+    expect(again.endTick).toBe(1);
+  });
+
+  it('leaves out cycle cells that have no room', () => {
+    const scene = deriveWith(level2, { [source]: '=C3', C3: `=${source}` }, calm.haunted);
+    expect(scene.haunted.active).toBe(true);
+    expect(scene.haunted.loopRoomIds).toEqual([sourceRoom.id]);
+  });
+
+  it('forces the haunting with every room in Level order when there is no real cycle', () => {
+    const scene = deriveWith(level2, { [source]: '7' }, calm.haunted, true);
+    expect(scene.haunted.active).toBe(true);
+    expect(scene.haunted.loopRoomIds).toEqual(level2.rooms.map((r) => r.id));
+    expect(scene.haunted.startTick).toBe(1);
+  });
+
+  it('forced haunting ends when the flag is dropped', () => {
+    const on = deriveWith(level2, { [source]: '7' }, calm.haunted, true).haunted;
+    const off = deriveWith(level2, { [source]: '7' }, on, false).haunted;
+    expect(off.active).toBe(false);
+    expect(off.endTick).toBe(1);
+  });
+
+  it('keeps the real loop rooms under the override when a cycle exists', () => {
+    const scene = deriveWith(level2, loop, calm.haunted, true);
+    expect(scene.haunted.loopRoomIds.length).toBe(2);
+  });
+
+  it('has no finale for a Level without one', () => {
+    expect(derive(level1, {}).finale).toEqual({ kind: null, active: false });
+  });
+
+  it('activates a finale only when every objective is met and the hotel is calm', () => {
+    const finaleLevel = { ...level1, finale: 'thirteenthRoom' } as LevelSchema;
+    const cell = level1.rooms[0]!.cell;
+    expect(derive(finaleLevel, {}).finale).toEqual({ kind: 'thirteenthRoom', active: false });
+    expect(derive(finaleLevel, { [cell]: '5' }).finale).toEqual({ kind: 'thirteenthRoom', active: true });
+    expect(deriveWith(finaleLevel, { [cell]: '5' }, calm.haunted, true).finale.active).toBe(false);
+  });
+});

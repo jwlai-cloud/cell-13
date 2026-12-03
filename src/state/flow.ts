@@ -1,11 +1,12 @@
 // Phase flow (pure). One transition function; events that do not apply leave the phase unchanged.
 //
 //   title -start-> playing -solved-> complete -next-> playing | end -openSandbox-> sandbox
+//   playing -solved(finale)-> end   (a Level with a finale skips the Complete_Card)
 export type Phase = 'title' | 'playing' | 'complete' | 'end' | 'sandbox';
 
 export type FlowEvent =
   | { type: 'start' }
-  | { type: 'solved' }
+  | { type: 'solved'; finale?: boolean }
   | { type: 'next'; hasNextLevel: boolean }
   | { type: 'openSandbox' }
   | { type: 'restart' };
@@ -15,7 +16,7 @@ export function nextPhase(phase: Phase, event: FlowEvent): Phase {
     case 'start':
       return phase === 'title' ? 'playing' : phase;
     case 'solved':
-      return phase === 'playing' ? 'complete' : phase;
+      return phase === 'playing' ? (event.finale === true ? 'end' : 'complete') : phase;
     case 'next':
       if (phase !== 'complete') return phase;
       return event.hasNextLevel ? 'playing' : 'end';
