@@ -40,7 +40,7 @@ describe('Thirteenth_Room', () => {
 
   it('has gold walls and a warm light', () => {
     const { part } = make();
-    expect(part.wallColor).toBe(PALETTE.trimGold);
+    expect(part.wallColor).toBe(PALETTE.gold);
     expect(part.light.color.getHex()).toBe(0xffd27a);
     part.open();
     expect(part.light.intensity).toBe(THIRTEENTH_LIGHT);

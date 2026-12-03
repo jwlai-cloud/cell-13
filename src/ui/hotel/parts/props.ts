@@ -42,11 +42,11 @@ export function createProp(kind: PropKind): PropHandle {
     const material = toonMaterial(color);
     materials.push(material);
     const full = new THREE.Color(color);
-    tinted.push({ material, full, dusk: full.clone().lerp(new THREE.Color(PALETTE.unlitDusk), DUSK_MIX) });
+    tinted.push({ material, full, dusk: full.clone().lerp(new THREE.Color(PALETTE.unlitTeal), DUSK_MIX) });
     return material;
   };
   const glowing = (color: number): THREE.MeshToonMaterial => {
-    const material = toonMaterial(color, { emissive: PALETTE.litOrange, emissiveIntensity: 0 });
+    const material = toonMaterial(color, { emissive: PALETTE.amber, emissiveIntensity: 0 });
     materials.push(material);
     glow.push(material);
     return material;
@@ -99,9 +99,9 @@ export function createProp(kind: PropKind): PropHandle {
 
   switch (kind) {
     case 'bed': {
-      const frame = solid(PALETTE.trimGold);
-      const sheet = solid(PALETTE.ghostMint);
-      const blanket = solid(PALETTE.candyPink);
+      const frame = solid(PALETTE.gold);
+      const sheet = solid(PALETTE.ghost);
+      const blanket = solid(PALETTE.velvet);
       box(0.8, 0.2, 1.0, 0, 0.1, 0, frame, true);
       box(0.72, 0.12, 0.92, 0, 0.26, 0, sheet);
       box(0.74, 0.12, 0.55, 0, 0.3, 0.19, blanket, true);
@@ -110,8 +110,8 @@ export function createProp(kind: PropKind): PropHandle {
       break;
     }
     case 'armchair': {
-      const fabric = solid(PALETTE.candyPink);
-      const trim = solid(PALETTE.trimGold);
+      const fabric = solid(PALETTE.velvet);
+      const trim = solid(PALETTE.gold);
       box(0.7, 0.26, 0.64, 0, 0.23, 0.02, fabric, true);
       box(0.7, 0.6, 0.15, 0, 0.5, -0.27, fabric, true);
       box(0.13, 0.36, 0.56, -0.29, 0.34, 0.04, fabric, true);
@@ -122,7 +122,7 @@ export function createProp(kind: PropKind): PropHandle {
       break;
     }
     case 'lamp': {
-      const brass = solid(PALETTE.trimGold);
+      const brass = solid(PALETTE.gold);
       const shade = glowing(PALETTE.paper);
       cylinder(0.14, 0.16, 0.05, 0, 0.025, 0, brass, true);
       cylinder(0.025, 0.025, 0.7, 0, 0.4, 0, brass);
@@ -131,10 +131,10 @@ export function createProp(kind: PropKind): PropHandle {
       break;
     }
     case 'piano': {
-      const body = solid(PALETTE.unlitDusk);
+      const body = solid(PALETTE.unlitTeal);
       const keys = solid(PALETTE.paper);
-      const brass = solid(PALETTE.trimGold);
-      const stool = solid(PALETTE.lime);
+      const brass = solid(PALETTE.gold);
+      const stool = solid(PALETTE.neonCyan);
       box(1.0, 0.5, 0.5, 0, 0.6, -0.1, body, true);
       box(0.92, 0.05, 0.2, 0, 0.55, 0.2, keys);
       box(1.0, 0.06, 0.14, 0, 0.36, 0.25, body);
@@ -144,9 +144,9 @@ export function createProp(kind: PropKind): PropHandle {
       break;
     }
     case 'bathtub': {
-      const shell = solid(PALETTE.ghostMint);
-      const water = solid(PALETTE.ghostCyan);
-      const brass = solid(PALETTE.trimGold);
+      const shell = solid(PALETTE.ghost);
+      const water = solid(PALETTE.ghostGlow);
+      const brass = solid(PALETTE.gold);
       const bubble = solid(PALETTE.paper);
       box(1.0, 0.4, 0.56, 0, 0.3, 0, shell, true);
       box(0.84, 0.03, 0.42, 0, 0.5, 0, water);
@@ -160,9 +160,9 @@ export function createProp(kind: PropKind): PropHandle {
       break;
     }
     case 'bookshelf': {
-      const wood = solid(PALETTE.trimGold);
-      const back = solid(PALETTE.unlitDusk);
-      const books = [PALETTE.candyPink, PALETTE.lime, PALETTE.ghostCyan, PALETTE.litOrange].map(solid);
+      const wood = solid(PALETTE.gold);
+      const back = solid(PALETTE.unlitTeal);
+      const books = [PALETTE.velvet, PALETTE.neonCyan, PALETTE.ghostGlow, PALETTE.amber].map(solid);
       box(0.78, 1.3, 0.1, 0, 0.65, -0.1, back, true);
       box(0.78, 0.06, 0.3, 0, 0.03, 0, wood);
       box(0.78, 0.06, 0.3, 0, 0.45, 0, wood);
@@ -179,8 +179,8 @@ export function createProp(kind: PropKind): PropHandle {
       break;
     }
     case 'candleTable': {
-      const wood = solid(PALETTE.trimGold);
-      const cloth = solid(PALETTE.candyPink);
+      const wood = solid(PALETTE.gold);
+      const cloth = solid(PALETTE.velvet);
       const wax = solid(PALETTE.paper);
       cylinder(0.4, 0.4, 0.05, 0, 0.55, 0, wood, true);
       cylinder(0.28, 0.4, 0.14, 0, 0.47, 0, cloth);
@@ -188,7 +188,7 @@ export function createProp(kind: PropKind): PropHandle {
       cylinder(0.2, 0.22, 0.05, 0, 0.025, 0, wood, true);
       for (const x of [-0.17, 0.12]) {
         cylinder(0.045, 0.045, 0.22, x, 0.69, x * 0.4, wax, true);
-        cone(0.04, 0.12, x, 0.86, x * 0.4, glowing(PALETTE.litOrange));
+        cone(0.04, 0.12, x, 0.86, x * 0.4, glowing(PALETTE.amber));
       }
       break;
     }

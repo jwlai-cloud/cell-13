@@ -36,11 +36,11 @@ export const BAT_COUNT = 3;
 export const PUFF_COUNT = 3;
 export const MIN_BULBS = 12;
 export const BULB_COLOURS: readonly number[] = [
-  PALETTE.candyPink,
-  PALETTE.lime,
-  PALETTE.litOrange,
-  PALETTE.ghostCyan,
-  PALETTE.trimGold,
+  PALETTE.velvet,
+  PALETTE.neonCyan,
+  PALETTE.amber,
+  PALETTE.ghostGlow,
+  PALETTE.gold,
 ];
 
 /** Number of bulbs for a Grid width: at least 12, more for a wider Hotel. */
@@ -98,7 +98,7 @@ export function createRoofPart(parent: THREE.Object3D, options: RoofOptions): Ro
   const earGeo = new THREE.ConeGeometry(0.045, 0.1, 4);
   const batMat = toonMaterial(0x7a3fb5);
   const eyeGeo = new THREE.SphereGeometry(0.03, 6, 6);
-  const eyeMat = toonMaterial(0xfff3c4, { emissive: PALETTE.moonCream, emissiveIntensity: 1 });
+  const eyeMat = toonMaterial(0xfff3c4, { emissive: PALETTE.moon, emissiveIntensity: 1 });
   geometries.push(batBodyGeo, wingGeo, earGeo, eyeGeo);
   materials.push(batMat, eyeMat);
   type Bat = { root: THREE.Group; left: THREE.Group; right: THREE.Group };

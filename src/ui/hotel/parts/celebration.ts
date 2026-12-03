@@ -65,7 +65,7 @@ export function createCelebrationPart(
   group.name = 'celebration';
   const bodyGeo = new THREE.SphereGeometry(0.16, 12, 10);
   const wingGeo = new THREE.BoxGeometry(0.4, 0.04, 0.2);
-  const batMat = toonMaterial(PALETTE.candyPink);
+  const batMat = toonMaterial(PALETTE.velvet);
   type Bat = { root: THREE.Group; left: THREE.Group; right: THREE.Group; dx: number; dy: number };
   const bats: Bat[] = [];
   for (let i = 0; i < BIG_BATS; i++) {

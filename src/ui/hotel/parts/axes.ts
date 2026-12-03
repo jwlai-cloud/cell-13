@@ -20,7 +20,7 @@ function drawBadge(canvas: HTMLCanvasElement, text: string): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.clearRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = cssHex(PALETTE.trimGold);
+  ctx.fillStyle = cssHex(PALETTE.gold);
   ctx.beginPath();
   ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 4, 0, Math.PI * 2);
   ctx.fill();

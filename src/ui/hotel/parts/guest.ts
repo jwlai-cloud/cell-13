@@ -211,8 +211,8 @@ export function createGuestPart(
   };
 
   const sheetMat = track(
-    toonMaterial(PALETTE.ghostMint, {
-      emissive: PALETTE.ghostCyan,
+    toonMaterial(PALETTE.ghost, {
+      emissive: PALETTE.ghostGlow,
       emissiveIntensity: GHOST_EMISSIVE,
       side: THREE.DoubleSide,
     }),
@@ -220,9 +220,9 @@ export function createGuestPart(
   const whiteMat = track(toonMaterial(0xffffff));
   const pupilMat = track(toonMaterial(PALETTE.outline));
   const mouthMat = track(toonMaterial(PALETTE.outline));
-  const blushMat = track(toonMaterial(PALETTE.candyPink, { emissive: PALETTE.candyPink, emissiveIntensity: 0.25 }));
-  const traitMat = track(toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0.15 }));
-  const caseMat = track(toonMaterial(PALETTE.candyPink));
+  const blushMat = track(toonMaterial(PALETTE.velvet, { emissive: PALETTE.velvet, emissiveIntensity: 0.25 }));
+  const traitMat = track(toonMaterial(PALETTE.gold, { emissive: PALETTE.gold, emissiveIntensity: 0.15 }));
+  const caseMat = track(toonMaterial(PALETTE.velvet));
   const darkMat = track(toonMaterial(PALETTE.outline));
   const addMesh = (
     geo: THREE.BufferGeometry,
@@ -269,7 +269,7 @@ export function createGuestPart(
   // Soft cyan rim glow: a slightly larger back-face shell, additive.
   const rimMat = track(
     new THREE.MeshBasicMaterial({
-      color: PALETTE.ghostCyan,
+      color: PALETTE.ghostGlow,
       transparent: true,
       opacity: GHOST_RIM_OPACITY,
       side: THREE.BackSide,
@@ -367,7 +367,7 @@ export function createGuestPart(
   const trail: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; born: number }[] = [];
   for (let i = 0; i < TRAIL_MAX; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      color: PALETTE.ghostMint,
+      color: PALETTE.ghost,
       transparent: true,
       opacity: 0,
       depthWrite: false,

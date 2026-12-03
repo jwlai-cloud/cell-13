@@ -10,6 +10,17 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
 import { CAMERA_FOV_DEG, PALETTE } from './palette';
+import {
+  HEMI_GROUND,
+  HEMI_INTENSITY,
+  HEMI_SKY,
+  LANTERN_LIGHT_DISTANCE,
+  LANTERN_LIGHT_INTENSITY,
+  MOON_LIGHT_COLOR,
+  MOON_LIGHT_INTENSITY,
+  RIM_LIGHT_INTENSITY,
+  pointLightPlan,
+} from './lights';
 import { BASE_ANGLES, BUILDING_TILT, buildingMatrix, buildingTilt, cameraPositionFor, driftAngles, fitCameraDistance } from './camera';
 import { PLINTH_HEIGHT } from './parts/shell/layout';
 import { VignetteShader } from './vignette';
@@ -69,12 +80,14 @@ export type Hotel = {
 export { cameraPositionFor, fitCameraDistance, slotPixelWidth, FILL_HEIGHT, FILL_WIDTH_MAX, BUILDING_TILT } from './camera';
 
 /**
- * Bloom settings (Charm: soft glow, never a haze over the whole picture). The threshold sits just under
- * full white, so only true light sources (lamps, lit windows) bloom. Ghosts, the moon and speech bubbles
+ * Bloom settings (Mansion 4.4: gentle, strength 0.4, at most 0.45). The threshold sits just under full white,
+ * and only light sources (windows, lanterns, candles; later neon, path and ring) use `toneMapped: false`
+ * colours above 1, so only they bloom. Ghosts, the moon and speech bubbles
  * stay below it and keep their faces and text readable.
  */
-export const BLOOM_STRENGTH = 0.3;
+export const BLOOM_STRENGTH = 0.4;
 export const BLOOM_THRESHOLD = 0.98;
+export const BLOOM_RADIUS = 0.5;
 /** Where the moon sits on screen, in normalised device coordinates: the upper right, clear of the roof. */
 export const MOON_SCREEN = { x: 0.78, y: 0.8 } as const;
 
@@ -116,17 +129,20 @@ export function createHotel(
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(PALETTE.skyBottom);
+  scene.background = new THREE.Color(PALETTE.nightHorizon);
 
   const target = new THREE.Vector3(2, 2, 0);
   const camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, width / height, 0.1, 200);
   camera.position.copy(cameraPositionFor(target));
   camera.lookAt(target);
 
-  // Bright, soft base light so unlit Rooms stay readable dusk colours. Only the moon light casts shadows.
-  const ambient = new THREE.AmbientLight(0xc9c2ff, 2.2);
+  // Night light: a soft hemisphere (navy sky over a wine ground bounce) keeps unlit Rooms readable teal-blue;
+  // the cool moon light is the one shadow caster; the Moon_Rim_Light outlines the roof from behind.
+  const ambient = new THREE.HemisphereLight(HEMI_SKY, HEMI_GROUND, HEMI_INTENSITY);
+  ambient.name = 'hemisphere';
   scene.add(ambient);
-  const moon = new THREE.DirectionalLight(PALETTE.moonCream, 1.1);
+  const moon = new THREE.DirectionalLight(MOON_LIGHT_COLOR, MOON_LIGHT_INTENSITY);
+  moon.name = 'moon-light';
   moon.position.set(-6, 14, 10);
   moon.castShadow = true;
   moon.shadow.mapSize.set(1024, 1024);
@@ -139,6 +155,11 @@ export function createHotel(
   sc.bottom = -8;
   sc.updateProjectionMatrix();
   scene.add(moon);
+  const rim = new THREE.DirectionalLight(PALETTE.rimBlue, RIM_LIGHT_INTENSITY);
+  rim.name = 'moon-rim-light';
+  rim.position.set(4, 18, -14);
+  rim.castShadow = false;
+  scene.add(rim);
 
   const backdrop = createBackdropPart(scene);
 
@@ -155,7 +176,7 @@ export function createHotel(
   const composer = new EffectComposer(renderer);
   composer.setSize(width, height);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), BLOOM_STRENGTH, 0.6, BLOOM_THRESHOLD);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(width, height), BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD);
   composer.addPass(bloom);
   composer.addPass(new ShaderPass(VignetteShader));
   composer.addPass(new OutputPass());
@@ -225,9 +246,9 @@ export function createHotel(
   // Rooms whose lamp has already come back while the sky is still easing down.
   const lampsBack = new Set<string>();
   let appliedK = -1;
-  const calmAmbient = new THREE.Color(0xc9c2ff);
+  const calmAmbient = new THREE.Color(HEMI_SKY);
   const hauntAmbient = new THREE.Color(0xffa8b0);
-  const calmBackground = new THREE.Color(PALETTE.skyBottom);
+  const calmBackground = new THREE.Color(PALETTE.nightHorizon);
   const hauntBackground = new THREE.Color(PALETTE.hauntSkyBottom);
   // The Finale: the Thirteenth_Room above the roof, the state of the sequence and the End_Card callback.
   let thirteenth: ThirteenthPart | null = null;
@@ -236,7 +257,11 @@ export function createHotel(
   let finaleGuestIds: string[] = [];
   let finaleDone: (() => void) | null = null;
   let slotHover: SlotHover | null = null;
+  // The two entrance Lantern lights (the third Lantern light belongs to the Side_Tower lantern of the facade).
+  let entranceLights: THREE.PointLight[] = [];
   const disposeParts = (): void => {
+    for (const l of entranceLights) l.removeFromParent();
+    entranceLights = [];
     for (const p of roomParts.values()) p.dispose();
     for (const p of emptyParts) p.dispose();
     for (const p of guestParts.values()) p.dispose();
@@ -298,6 +323,10 @@ export function createHotel(
     facade?.setHaunt(k);
     signPart?.setHaunt(k);
     roofPart?.setHaunt(k);
+    rim.intensity = RIM_LIGHT_INTENSITY * (1 - 0.6 * k);
+    for (const l of entranceLights) l.intensity = LANTERN_LIGHT_INTENSITY * (1 - k);
+    rim.intensity = RIM_LIGHT_INTENSITY * (1 - 0.6 * k);
+    for (const l of entranceLights) l.intensity = LANTERN_LIGHT_INTENSITY * (1 - k);
     fog?.setHaunt(k);
     ambient.color.copy(calmAmbient).lerp(hauntAmbient, k);
     (scene.background as THREE.Color).copy(calmBackground).lerp(hauntBackground, k);
@@ -477,6 +506,8 @@ export function createHotel(
       const byCell = new Map<string, (typeof level.rooms)[number]>();
       for (const room of level.rooms) byCell.set(room.cell, room);
       const emptyPartsByCell = new Map<string, RoomPart>();
+      // Point lights are planned once here: one per Room in a Level of at most nine Slots, none in the Sandbox.
+      const lightPlan = pointLightPlan(level.grid, level.rooms.length);
       const occupied = new Set<string>();
       for (const slot of allSlots(level.grid)) occupied.add(`${slot.col},${slot.floor}`);
       facade = createFacadePart(building, { columns, floors, occupied, finale: level.finale !== undefined });
@@ -494,7 +525,11 @@ export function createHotel(
         const variant = variantForSlot(slotIndex(slot.col, slot.floor));
         if (room) {
           roomPositions.set(room.id, pos);
-          const part = createRoomPart(building, room.id, pos, { cellName: room.cell, variant });
+          const part = createRoomPart(building, room.id, pos, {
+            cellName: room.cell,
+            variant,
+            pointLight: lightPlan.roomLights,
+          });
           part.setReducedMotion(reducedMotion);
           roomParts.set(room.id, part);
           slotParts.set(slot.cell, part);
@@ -552,6 +587,16 @@ export function createHotel(
       // The building stands on its plinth and leans a little about the middle of the framed part.
       buildingCentreX = (facade.frameBox.min.x + facade.frameBox.max.x) / 2;
       buildingFloors = floors;
+      backdrop.setCentre(buildingCentreX);
+      // The two entrance Lantern lights stand by the front steps (the standing Lantern spots).
+      for (const spot of facade.lanternSpots.filter((s) => s.kind === 'standing')) {
+        const l = new THREE.PointLight(PALETTE.amber, LANTERN_LIGHT_INTENSITY * (1 - hauntK), LANTERN_LIGHT_DISTANCE, 2);
+        l.name = 'lantern-light';
+        l.position.set(spot.at.x, spot.at.y + 1.2, spot.at.z);
+        l.castShadow = false;
+        building.add(l);
+        entranceLights.push(l);
+      }
       pivot.position.set(buildingCentreX, 0, 0);
       pivot.rotation.z = buildingTilt(floors);
       building.position.set(-buildingCentreX, PLINTH_HEIGHT, 0);

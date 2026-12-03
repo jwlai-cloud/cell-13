@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { cameraPositionFor } from '../../../../src/ui/hotel/Hotel';
 import { BASE_ANGLES } from '../../../../src/ui/hotel/camera';
 import { MAX_VIGNETTE, VignetteShader } from '../../../../src/ui/hotel/vignette';
-import { BLOOM_STRENGTH, BLOOM_THRESHOLD, MOON_SCREEN, moonWorldPosition } from '../../../../src/ui/hotel/Hotel';
+import { BLOOM_RADIUS, BLOOM_STRENGTH, BLOOM_THRESHOLD, MOON_SCREEN, moonWorldPosition } from '../../../../src/ui/hotel/Hotel';
 import source from '../../../../src/ui/layout/Layout.ts?raw';
 import hotelSource from '../../../../src/ui/hotel/Hotel.ts?raw';
 import { allSlots } from '../../../../src/ui/hotel/slots';
 import level1Text from '../../../../levels/level-1.json?raw';
 import sandboxText from '../../../../levels/sandbox.json?raw';
+import { LANTERN_LIGHT_COUNT, MAX_POINT_LIGHTS, pointLightPlan } from '../../../../src/ui/hotel/lights';
 
 describe('Hotel Slots (Charm 7.1, 7.3)', () => {
   // The Hotel needs WebGL, so the layout is checked through the pure slot list it is built from and
@@ -53,9 +54,10 @@ describe('Hotel camera and palette', () => {
     expect('time' in VignetteShader.uniforms).toBe(false);
   });
 
-  it('keeps bloom gentle: strength 0.3, threshold near white so only lamps bloom (Charm 9.9, 9.12)', () => {
-    expect(BLOOM_STRENGTH).toBe(0.3);
-    expect(BLOOM_STRENGTH).toBeLessThanOrEqual(0.4);
+  it('keeps bloom gentle: strength 0.4, radius 0.5, threshold 0.98 (Mansion 4.4; was 0.3 before Mansion task 3)', () => {
+    expect(BLOOM_STRENGTH).toBe(0.4);
+    expect(BLOOM_STRENGTH).toBeLessThanOrEqual(0.45);
+    expect(BLOOM_RADIUS).toBe(0.5);
     // Raised from 0.85 in the visual review: ghosts and speech bubbles stay under the threshold.
     expect(BLOOM_THRESHOLD).toBe(0.98);
     expect(BLOOM_THRESHOLD).toBeGreaterThanOrEqual(0.8);
@@ -83,7 +85,7 @@ describe('Layout frame', () => {
   });
 
   it('paints the frame and letterbox with a Palette colour, not black or midnight blue (Charm 9.13)', () => {
-    expect(source).toContain('PALETTE.skyBottom');
+    expect(source).toContain('PALETTE.nightHorizon');
     expect(source).not.toContain('#000;');
     expect(source).not.toContain('#101923');
   });
@@ -272,5 +274,54 @@ describe('Hotel calm mood (Haunting 13.1 to 13.7, 13.9)', () => {
     expect(hotelSource).toContain('fog?.setReducedMotion(on)');
     expect(hotelSource).toContain('fog?.tick(dt)');
     expect(hotelSource).toContain('fog?.dispose()');
+  });
+});
+
+describe('Hotel lights (Mansion 4.1, 4.2, 4.3)', () => {
+  const levels = import.meta.glob('../../../../levels/*.json', { eager: true, import: 'default' }) as Record<
+    string,
+    { grid: { columns: number; rows: number }; rooms: unknown[] }
+  >;
+
+  it('plans one point light per Room in a 3 by 3 Level plus three Lantern lights, at most 12', () => {
+    expect(MAX_POINT_LIGHTS).toBe(12);
+    expect(LANTERN_LIGHT_COUNT).toBe(3);
+    for (const [file, level] of Object.entries(levels)) {
+      const plan = pointLightPlan(level.grid, level.rooms.length);
+      expect(plan.total, file).toBeLessThanOrEqual(MAX_POINT_LIGHTS);
+      if (level.grid.columns * level.grid.rows <= 9) {
+        expect(plan.roomLights, file).toBe(true);
+        expect(plan.roomLightCount, file).toBe(level.rooms.length);
+      }
+    }
+    expect(pointLightPlan({ columns: 3, rows: 3 }, 9).total).toBe(12);
+  });
+
+  it('gives Sandbox Rooms no point light (emissive glow only)', () => {
+    const sandbox = JSON.parse(sandboxText) as { grid: { columns: number; rows: number }; rooms: unknown[] };
+    const plan = pointLightPlan(sandbox.grid, sandbox.rooms.length);
+    expect(plan.roomLights).toBe(false);
+    expect(plan.roomLightCount).toBe(0);
+    expect(plan.total).toBe(LANTERN_LIGHT_COUNT);
+  });
+
+  it('creates point lights only while loading a Level, never on update or haunting', () => {
+    const update = hotelSource.slice(hotelSource.indexOf('    update(state: SceneState): void {'));
+    const beforeUpdate = hotelSource.slice(0, hotelSource.indexOf('    update(state: SceneState): void {'));
+    expect(update).not.toContain('new THREE.PointLight');
+    expect(beforeUpdate.slice(beforeUpdate.indexOf('loadLevel(level: LevelSchema)'))).toContain('new THREE.PointLight');
+    expect(hotelSource).toContain('pointLight: lightPlan.roomLights');
+    // The haunt only scales intensities.
+    const haunt = hotelSource.slice(hotelSource.indexOf('function applyHaunt'), hotelSource.indexOf('const setHauntTarget'));
+    expect(haunt).toContain('l.intensity = LANTERN_LIGHT_INTENSITY * (1 - k)');
+    expect(haunt).not.toContain('new THREE');
+  });
+
+  it('uses a hemisphere ambient, one shadow-casting moon light and a rim light without shadow', () => {
+    expect(hotelSource).toContain('new THREE.HemisphereLight(HEMI_SKY, HEMI_GROUND, HEMI_INTENSITY)');
+    expect(hotelSource).not.toContain('new THREE.AmbientLight');
+    expect(hotelSource).toContain('new THREE.DirectionalLight(PALETTE.rimBlue, RIM_LIGHT_INTENSITY)');
+    expect(hotelSource).toContain('rim.castShadow = false');
+    expect(hotelSource.match(/castShadow = true/g)).toHaveLength(1);
   });
 });

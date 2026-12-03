@@ -10,6 +10,7 @@ import {
   WALK_SECONDS,
 } from '../../../../../src/ui/hotel/parts/guest';
 import { ROOM_WIDTH } from '../../../../../src/ui/hotel/parts/room';
+import { PALETTE } from '../../../../../src/ui/hotel/palette';
 
 const A = new THREE.Vector3(0, 1.1, 0);
 const B = new THREE.Vector3(3.2, 1.1, 0);
@@ -111,11 +112,11 @@ describe('Guest walk', () => {
     expect(n).toBe(1);
   });
 
-  it('colours the Trail mint', () => {
+  it('colours the Trail ghost white (Mansion 2.6; was mint before Mansion task 3)', () => {
     const scene = new THREE.Scene();
     createGuestPart(scene, 'g');
     for (const m of trailMeshes(scene)) {
-      expect(((m.material as THREE.MeshBasicMaterial).color).getHex()).toBe(0xe6fff5);
+      expect(((m.material as THREE.MeshBasicMaterial).color).getHex()).toBe(PALETTE.ghost);
     }
   });
 

@@ -32,16 +32,16 @@ describe('toonGradient', () => {
 
 describe('toonMaterial', () => {
   it('is a MeshToonMaterial using the shared gradient', () => {
-    const m = toonMaterial(PALETTE.wallPlum);
+    const m = toonMaterial(PALETTE.wine);
     expect(m).toBeInstanceOf(THREE.MeshToonMaterial);
     expect(m.gradientMap).toBe(toonGradient());
-    expect(m.color.getHex()).toBe(PALETTE.wallPlum);
+    expect(m.color.getHex()).toBe(PALETTE.wine);
     m.dispose();
   });
 
   it('passes emissive options through', () => {
-    const m = toonMaterial(0xffffff, { emissive: PALETTE.litOrange, emissiveIntensity: 1.5 });
-    expect(m.emissive.getHex()).toBe(PALETTE.litOrange);
+    const m = toonMaterial(0xffffff, { emissive: PALETTE.amber, emissiveIntensity: 1.5 });
+    expect(m.emissive.getHex()).toBe(PALETTE.amber);
     expect(m.emissiveIntensity).toBe(1.5);
     m.dispose();
   });

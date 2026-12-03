@@ -68,7 +68,7 @@ describe('createGuestPart', () => {
     expect(GUEST_OPACITY).toBe(1);
     expect(mat.transparent).toBe(false);
     expect(mat.opacity).toBe(1);
-    expect(mat.color.getHex()).toBe(PALETTE.ghostMint);
+    expect(mat.color.getHex()).toBe(PALETTE.ghost);
     expect(sheet.children.some((c) => c.name === 'outline')).toBe(true);
     const head = scene.getObjectByName('guest-head') as THREE.Mesh;
     expect(head.children.some((c) => c.name === 'outline')).toBe(true);
@@ -82,7 +82,7 @@ describe('createGuestPart', () => {
     let cyanLights = 0;
     let rims = 0;
     scene.traverse((o) => {
-      if (o instanceof THREE.PointLight && o.color.getHex() === PALETTE.ghostCyan) cyanLights++;
+      if (o instanceof THREE.PointLight && o.color.getHex() === PALETTE.ghostGlow) cyanLights++;
       if (o instanceof THREE.Mesh) {
         const m = o.material as THREE.MeshBasicMaterial;
         if (m.side === THREE.BackSide && m.blending === THREE.AdditiveBlending) rims++;
@@ -90,7 +90,7 @@ describe('createGuestPart', () => {
     });
     // Not a light source: no point light, a faint cyan lift, and a soft cyan rim shell.
     expect(cyanLights).toBe(0);
-    expect(mat.emissive.getHex()).toBe(PALETTE.ghostCyan);
+    expect(mat.emissive.getHex()).toBe(PALETTE.ghostGlow);
     expect(mat.emissiveIntensity).toBeLessThanOrEqual(0.1);
     expect(rims).toBeGreaterThanOrEqual(2);
     // The head top sits at the declared body height.
@@ -113,7 +113,7 @@ describe('createGuestPart', () => {
     expect(count('guest-mouth')).toBe(1);
     expect(count('guest-blush')).toBe(2);
     const blush = scene.getObjectByName('guest-blush') as THREE.Mesh;
-    expect((blush.material as THREE.MeshToonMaterial).color.getHex()).toBe(PALETTE.candyPink);
+    expect((blush.material as THREE.MeshToonMaterial).color.getHex()).toBe(PALETTE.velvet);
   });
 
   it('draws every Trait at least 30% of the body height', () => {

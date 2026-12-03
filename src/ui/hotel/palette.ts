@@ -1,20 +1,29 @@
-// Cosy-spooky palette (Charm design, Palette table). Colour is never the only signal; shapes and text
-// carry the same state. The Outline colour is thin only and never a large surface.
+// Night palette (Mansion design, Palette table): a navy-to-teal sky, wine walls, slate roof, dark wood,
+// brass and amber light, teal-blue unlit rooms and white ghosts. Colour is never the only signal; shapes
+// and text carry the same state. The Outline colour is thin only and never a large surface.
 export const PALETTE = {
-  skyTop: 0x3b1e7a,
-  skyBottom: 0x2b3a9c,
-  moonCream: 0xfff3c4,
-  wallPlum: 0x8a4a9e,
-  wallTeal: 0x2fb5a8,
-  trimGold: 0xf2c14e,
-  litOrange: 0xff9f43,
-  litPink: 0xff7eb6,
-  unlitDusk: 0x5b5aa6,
-  ghostMint: 0xe6fff5,
-  ghostCyan: 0x5ff0ff,
-  candyPink: 0xff5fa2,
-  lime: 0xb6f24a,
-  outline: 0x3b1d5a,
+  nightTop: 0x0f1d38,
+  nightHorizon: 0x1f4e5f,
+  cloud: 0x5a6b84,
+  moon: 0xe8ecf0,
+  castle: 0x1a2840,
+  wine: 0x6e1a2c,
+  wineLit: 0x8e2a3a,
+  velvet: 0x8c1c2e,
+  slate: 0x2e3444,
+  woodDark: 0x5c3a24,
+  brass: 0xc9a24b,
+  gold: 0xe8c26a,
+  amber: 0xffb347,
+  amberDeep: 0xe8892b,
+  unlitTeal: 0x2f5a6e,
+  rimBlue: 0x8fb8ff,
+  ghost: 0xf4fbff,
+  ghostGlow: 0xbff6ff,
+  neonCyan: 0x4ff3ff,
+  loopPink: 0xff3fa4,
+  fog: 0x8fa3b8,
+  outline: 0x1c1626,
   paper: 0xf6ecd2,
   inkRed: 0x8c1c13,
   // Haunted state only (Haunting design, Palette additions).
@@ -25,29 +34,27 @@ export const PALETTE = {
   redEyes: 0xff3b30,
   hauntInk: 0xc4161c,
   brassPlate: 0xc9a24b,
-  // Mansion shell (Mansion design, Palette): wine walls, slate roof, dark wood and brass trim, amber glass.
-  wine: 0x6e1a2c,
-  slate: 0x2e3444,
-  woodDark: 0x5c3a24,
-  brass: 0xc9a24b,
-  amber: 0xffb347,
 } as const;
 
 /** Palette colours that cover large surfaces. Each must keep a relative luminance of at least 0.03. */
 export const LARGE_SURFACE_COLORS: readonly number[] = [
-  PALETTE.skyTop,
-  PALETTE.skyBottom,
-  PALETTE.wallPlum,
-  PALETTE.wallTeal,
-  PALETTE.unlitDusk,
+  PALETTE.nightHorizon,
+  PALETTE.wine,
+  PALETTE.wineLit,
+  PALETTE.slate,
+  PALETTE.unlitTeal,
 ];
 
+/** Sky floors: the sky top may go down to 0.012, the horizon stays at 0.06 or more (Mansion 2.7). */
+export const SKY_TOP_MIN_LUMINANCE = 0.012;
+export const SKY_HORIZON_MIN_LUMINANCE = 0.06;
+
 /**
- * How far an unlit surface is pulled toward the unlit dusk colour (0 keeps its own colour, 1 is pure
- * dusk). High enough that dark rooms read clearly cooler and dimmer than lit ones.
+ * How far an unlit surface is pulled toward `unlitTeal` (0 keeps its own colour, 1 is pure
+ * unlit teal). High enough that dark rooms read clearly cooler and dimmer than lit ones.
  */
 export const DUSK_MIX = 0.72;
-/** How far a lit surface is warmed toward lit orange. */
+/** How far a lit surface is warmed toward amber. */
 export const WARM_MIX = 0.3;
 
 /** WCAG contrast ratio of two 0xRRGGBB colours (1 to 21). */

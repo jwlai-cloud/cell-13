@@ -46,7 +46,7 @@ if (app) {
   });
 
   document.body.style.margin = '0';
-  document.body.style.background = cssHex(PALETTE.skyBottom);
+  document.body.style.background = cssHex(PALETTE.nightHorizon);
   const layout = createLayout(app);
 
   let game: GameState | null = null;

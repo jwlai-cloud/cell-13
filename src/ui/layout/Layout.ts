@@ -38,9 +38,9 @@ export interface Layout {
 }
 
 const LAYOUT_CSS = `
-.c13-viewport { position: fixed; inset: 0; background: ${cssHex(PALETTE.skyBottom)}; overflow: hidden; }
+.c13-viewport { position: fixed; inset: 0; background: ${cssHex(PALETTE.nightHorizon)}; overflow: hidden; }
 .c13-frame { position: absolute; left: 0; top: 0; width: ${LOGICAL_WIDTH}px; height: ${LOGICAL_HEIGHT}px;
-  transform-origin: 0 0; display: flex; background: ${cssHex(PALETTE.skyBottom)}; overflow: hidden; }
+  transform-origin: 0 0; display: flex; background: ${cssHex(PALETTE.nightHorizon)}; overflow: hidden; }
 .c13-ledger-slot { position: relative; flex: 0 0 ${LEDGER_WIDTH}px; width: ${LEDGER_WIDTH}px; height: 100%; overflow: hidden; }
 .c13-hotel-slot { position: relative; flex: 0 0 ${HOTEL_WIDTH}px; width: ${HOTEL_WIDTH}px; height: 100%; overflow: hidden; }
 .c13-hotel-slot > canvas { display: block; }

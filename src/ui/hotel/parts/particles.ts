@@ -19,8 +19,8 @@ export type ParticlePool = {
   dispose(): void;
 };
 
-const SPARKLE_COLOURS = [PALETTE.trimGold, PALETTE.ghostCyan, PALETTE.candyPink, PALETTE.lime];
-const CONFETTI_COLOURS = [PALETTE.candyPink, PALETTE.lime, PALETTE.litOrange, PALETTE.ghostCyan, PALETTE.trimGold];
+const SPARKLE_COLOURS = [PALETTE.gold, PALETTE.ghostGlow, PALETTE.velvet, PALETTE.neonCyan];
+const CONFETTI_COLOURS = [PALETTE.velvet, PALETTE.neonCyan, PALETTE.amber, PALETTE.ghostGlow, PALETTE.gold];
 const PARKED_Y = -1000;
 const at = (a: Float32Array, i: number): number => a[i] ?? 0;
 const GRAVITY = { sparkle: -0.6, confetti: -2.2 } as const;

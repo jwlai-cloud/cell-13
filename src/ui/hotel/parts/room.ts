@@ -11,7 +11,7 @@ import type { RoomSceneState } from '../../../scene/deriveSceneState';
 import { DUSK_MIX, PALETTE, WARM_MIX } from '../palette';
 import { SLOT_INNER_HEIGHT, SLOT_PITCH_X, SLOT_PITCH_Y, slotWorldCenter } from '../slots';
 import { createOutline, toonMaterial } from '../toon';
-import { drawPlateBackground, makeGlowTexture } from '../textures';
+import { drawPlateBackground, makeDamaskTexture, makeGlowTexture } from '../textures';
 import { createProp, type PropHandle, type PropKind } from './props';
 import { easeOutBack, easeOutCubic, springBounce } from '../tween';
 import { archFrameGeometry, archRingGeometry } from './shell/arch';
@@ -38,6 +38,8 @@ export type RoomPart = {
   readonly wallLight: number;
   /** Lamp strength right now: the glow of the Room's lamp after the haunt override (0 when out). */
   readonly lampLevel: number;
+  /** The Room's own amber point light, or null when the Room glows by emissive colour only (Sandbox). */
+  readonly light: THREE.PointLight | null;
   /** World position of the Room's centre (used by the Hotel root to place Guests). */
   readonly position: THREE.Vector3;
   /** Show or hide the bright outline frame around the Slot (selected Cell). Works for Empty_Slots too. */
@@ -108,13 +110,16 @@ export function flickerFactor(timeSec: number, phase: number): number {
   return 1 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 17.9 + 1.7) + 0.03 * Math.sin(t * 3.1);
 }
 
-/** Wallpaper colours, all from the Palette. */
-export const WALLPAPERS: readonly number[] = [
-  PALETTE.wallPlum,
-  PALETTE.wallTeal,
-  PALETTE.candyPink,
-  PALETTE.unlitDusk,
-];
+/** Wallpaper colours, all from the Palette: the wine reds of the Mansion (lit wallpaper is `wineLit`). */
+export const WALLPAPERS: readonly number[] = [PALETTE.wineLit, PALETTE.wine];
+
+/** Room point light (Mansion design H): amber, short reach, eased with the lamp and off with the haunt. */
+export const ROOM_LIGHT_INTENSITY = 6;
+export const ROOM_LIGHT_DISTANCE = 3.2;
+export const ROOM_LIGHT_DECAY = 2;
+/** Red velvet curtains at the sides of the arch: width and inset from the Room edge. */
+export const CURTAIN_WIDTH = 0.3;
+export const CURTAIN_INSET = 0.22;
 
 /** Fixed Prop sets (two or three Props each). Every set has a lamp or a table with candles to glow. */
 export const PROP_SETS: readonly (readonly PropKind[])[] = [
@@ -146,14 +151,14 @@ export function variantForSlot(index: number): RoomVariant {
   return { wallpaper, props };
 }
 
-/** The dusky colour a surface takes while unlit: its own colour pulled well toward the Palette dusk. */
+/** The dusky colour a surface takes while unlit: its own colour pulled well toward `unlitTeal`. */
 export function duskColor(color: number): THREE.Color {
-  return new THREE.Color(color).lerp(new THREE.Color(PALETTE.unlitDusk), DUSK_MIX);
+  return new THREE.Color(color).lerp(new THREE.Color(PALETTE.unlitTeal), DUSK_MIX);
 }
 
-/** The warm colour a surface takes while lit: its own colour warmed toward lit orange. */
+/** The warm colour a surface takes while lit: its own colour warmed toward amber. */
 export function litColor(color: number): THREE.Color {
-  return new THREE.Color(color).lerp(new THREE.Color(PALETTE.litOrange), WARM_MIX);
+  return new THREE.Color(color).lerp(new THREE.Color(PALETTE.amber), WARM_MIX);
 }
 
 /**
@@ -210,6 +215,11 @@ export type RoomPartOptions = {
   variant?: RoomVariant;
   /** An Empty_Slot: furnished and unlit, with a muted Cell address and no ghost. */
   empty?: boolean;
+  /**
+   * Give the Room its own amber point light (Mansion 4.1, 4.2). The Hotel asks for it only in a Level with at
+   * most nine Slots; the light is created here once and afterwards only its intensity changes.
+   */
+  pointLight?: boolean;
 };
 
 export function createRoomPart(
@@ -233,15 +243,24 @@ export function createRoomPart(
 
   const wallFull = litColor(variant.wallpaper);
   const wallDusk = duskColor(variant.wallpaper);
-  const floorFull = litColor(PALETTE.trimGold);
-  const floorDusk = duskColor(PALETTE.trimGold);
+  const floorFull = litColor(PALETTE.woodDark);
+  const floorDusk = duskColor(PALETTE.woodDark);
+  const curtainFull = litColor(PALETTE.velvet);
+  const curtainDusk = duskColor(PALETTE.velvet);
 
   // Wallpaper and floor are toon materials: the colour shows dusky while unlit and full while lit, with
-  // an emissive lift of the same colour on top.
-  const wallMat = track(toonMaterial(variant.wallpaper, { emissive: variant.wallpaper, emissiveIntensity: 0 }));
-  const floorMat = track(toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0 }));
-  const frameMat = track(toonMaterial(PALETTE.trimGold));
-  const rugMat = track(toonMaterial(PALETTE.litPink));
+  // an emissive lift of the same colour on top. The wallpaper carries a faint damask pattern.
+  const damask = makeDamaskTexture();
+  textures.push(damask);
+  const wallMat = track(
+    toonMaterial(variant.wallpaper, { emissive: variant.wallpaper, emissiveIntensity: 0, map: damask }),
+  );
+  const floorMat = track(toonMaterial(PALETTE.woodDark, { emissive: PALETTE.woodDark, emissiveIntensity: 0 }));
+  const frameMat = track(toonMaterial(PALETTE.brass));
+  const rugMat = track(toonMaterial(PALETTE.velvet));
+  const curtainMat = track(
+    toonMaterial(PALETTE.velvet, { emissive: PALETTE.velvet, emissiveIntensity: 0, side: THREE.DoubleSide }),
+  );
 
   const addBox = (
     w: number,
@@ -319,6 +338,44 @@ export function createRoomPart(
   };
   buildArch(ROOM_WIDTH);
 
+  // Red velvet curtains: two softly folded cloth panels hanging just inside the arch at its sides. They
+  // move out with the side walls when the Room widens, so they keep their shape.
+  const curtains: Array<{ mesh: THREE.Mesh; sign: number }> = [];
+  {
+    const ch = ROOM_HEIGHT - 0.2;
+    const g = new THREE.PlaneGeometry(CURTAIN_WIDTH, ch, 6, 4);
+    const pos = g.attributes['position'] as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      // Folds across, and a gentle sweep toward the wall at the bottom (tied back).
+      const fold = 0.04 * Math.sin((x / CURTAIN_WIDTH + 0.5) * Math.PI * 3);
+      pos.setZ(i, fold);
+      pos.setX(i, x * (0.75 + 0.25 * ((y + ch / 2) / ch)));
+    }
+    g.computeVertexNormals();
+    geometries.push(g);
+    for (const sign of [-1, 1]) {
+      const m = new THREE.Mesh(g, curtainMat);
+      m.name = 'curtain';
+      m.position.set(sign * (hw - CURTAIN_INSET), 0.02, hd - 0.08);
+      m.receiveShadow = true;
+      group.add(m);
+      curtains.push({ mesh: m, sign });
+    }
+  }
+
+  // The Room's own amber point light (only when the Hotel asks for it). Created once; only its intensity
+  // changes afterwards, so the light count of the scene never changes while a Level is played.
+  let roomLight: THREE.PointLight | null = null;
+  if (options.pointLight) {
+    roomLight = new THREE.PointLight(PALETTE.amber, 0, ROOM_LIGHT_DISTANCE, ROOM_LIGHT_DECAY);
+    roomLight.name = 'room-light';
+    roomLight.position.set(0, 0.45, 0.25);
+    roomLight.castShadow = false;
+    group.add(roomLight);
+  }
+
   // Round rug under the Props.
   {
     const g = new THREE.CylinderGeometry(0.85, 0.85, 0.02, 28);
@@ -330,8 +387,10 @@ export function createRoomPart(
 
   // Window on the back wall. Its emissive colour drives the bloom pass when the Room is lit.
   const windowMat = track(
-    toonMaterial(PALETTE.skyBottom, { emissive: PALETTE.litOrange, emissiveIntensity: 0 }),
+    toonMaterial(PALETTE.nightHorizon, { emissive: PALETTE.amber, emissiveIntensity: 0 }),
   );
+  // A light source: it may cross the bloom threshold, so it skips tone mapping (Mansion 4.4).
+  windowMat.toneMapped = false;
   const windowGeo = new THREE.PlaneGeometry(0.7, 0.55);
   geometries.push(windowGeo);
   const windowMesh = new THREE.Mesh(windowGeo, windowMat);
@@ -399,7 +458,7 @@ export function createRoomPart(
   const glowMat = track(
     new THREE.MeshBasicMaterial({
       map: glowTexture,
-      color: PALETTE.litOrange,
+      color: PALETTE.amber,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -481,6 +540,7 @@ export function createRoomPart(
     shell.scale.x = f;
     wideGroup.scale.x = f;
     for (const w of sideWalls) w.mesh.position.x = w.sign * (W / 2 - w.inset);
+    for (const c of curtains) c.mesh.position.x = c.sign * (W / 2 - CURTAIN_INSET);
     // Spread the Props over the wider floor (their own size is kept).
     props.forEach((p, i) => p.object.position.setX(propBaseX[i]! * f));
     const fw = W + 0.34;
@@ -517,16 +577,20 @@ export function createRoomPart(
     if (baseIntensity > 0) {
       wallMat.color.copy(wallFull).lerp(wallDusk, hauntK);
       floorMat.color.copy(floorFull).lerp(floorDusk, hauntK);
+      curtainMat.color.copy(curtainFull).lerp(curtainDusk, hauntK);
     } else {
       wallMat.color.copy(wallDusk);
       floorMat.color.copy(floorDusk);
+      curtainMat.color.copy(curtainDusk);
     }
+    curtainMat.emissiveIntensity = baseIntensity > 0 ? (0.15 + 0.1 * k) * f : 0;
+    if (roomLight) roomLight.intensity = lit ? ROOM_LIGHT_INTENSITY * (0.6 + 0.4 * k) * f : 0;
     // A Loop_Room's wall light flickers at a fixed low level while haunted (never above 0.45 emissive).
     const wallFlicker = flickerLevel > 0 ? flickerLevel * 0.5 * hauntK : 0;
     wallMat.emissiveIntensity = (baseIntensity > 0 ? (0.3 + 0.25 * k) * f : 0) + wallFlicker;
     floorMat.emissiveIntensity = baseIntensity > 0 ? (0.2 + 0.15 * k) * f : 0;
     for (const m of glowMats) {
-      m.emissive.set(k > 0.5 ? PALETTE.litPink : PALETTE.litOrange);
+      m.emissive.set(k > 0.5 ? PALETTE.amberDeep : PALETTE.amber);
       m.emissiveIntensity = lit ? (0.9 + 0.7 * k) * f : 0;
     }
     glowMat.opacity = lit ? (0.3 + 0.25 * k) * f : 0;
@@ -554,6 +618,9 @@ export function createRoomPart(
     },
     get wallLight(): number {
       return flickerLevel;
+    },
+    get light(): THREE.PointLight | null {
+      return roomLight;
     },
     get lampLevel(): number {
       return lampNow;

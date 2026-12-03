@@ -111,8 +111,8 @@ export function createCorridorPart(
   geometries.push(tubeGeo);
   const totalIndices = tubeGeo.index ? tubeGeo.index.count : 0;
   const tubeMat = new THREE.MeshStandardMaterial({
-    color: PALETTE.ghostCyan,
-    emissive: new THREE.Color(PALETTE.ghostCyan),
+    color: PALETTE.ghostGlow,
+    emissive: new THREE.Color(PALETTE.ghostGlow),
     emissiveIntensity: 1.1,
     roughness: 0.4,
   });

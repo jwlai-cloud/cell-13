@@ -6,6 +6,7 @@
 // Level's grid bounds: it reads no Cell text and no SceneState. The Shell casts no shadows.
 import * as THREE from 'three';
 import { PALETTE } from '../palette';
+import { LANTERN_LIGHT_DISTANCE, LANTERN_LIGHT_INTENSITY } from '../lights';
 import { toonMaterial } from '../toon';
 import { makeClapboardTexture, makeFishScaleTexture } from '../textures';
 import { ROOM_DEPTH, ROOM_HEIGHT, ROOM_SPACING_X, ROOM_SPACING_Y, ROOM_WIDTH } from './room';
@@ -100,7 +101,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const scales = makeFishScaleTexture();
   scales.repeat.set(Math.max(3, layout.mansard.width / 2.4), 2.2);
   textures.push(clap, scales);
-  const stoneColour = new THREE.Color(PALETTE.slate).lerp(new THREE.Color(PALETTE.moonCream), 0.28).getHex();
+  const stoneColour = new THREE.Color(PALETTE.slate).lerp(new THREE.Color(PALETTE.moon), 0.28).getHex();
   const mats: ShellMaterials & { roof: THREE.Material } = {
     wall: kit.mat(toonMaterial(PALETTE.wine, { map: clap })),
     stone: kit.mat(toonMaterial(stoneColour)),
@@ -168,7 +169,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const capGeo = new THREE.CylinderGeometry(0.02, 0.22, 0.16, 4);
   const cap = kit.mesh(capGeo, mats.wood, lantern, 0, 0.25, 0);
   cap.rotation.y = Math.PI / 4;
-  const lanternLight = new THREE.PointLight(PALETTE.amber, 1.1, 7, 2);
+  const lanternLight = new THREE.PointLight(PALETTE.amber, LANTERN_LIGHT_INTENSITY, LANTERN_LIGHT_DISTANCE, 2);
   lanternLight.position.set(0, 0, 0.25);
   lanternLight.castShadow = false;
   lantern.add(lanternLight);
@@ -223,13 +224,15 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   bounds.expandByPoint(signPosition);
 
   let reducedMotion = false;
-  let intensity = 1.1;
+  let intensity = LANTERN_LIGHT_INTENSITY;
   let hauntDim = 1;
+  // The Lantern light goes fully out with the haunt (the glass keeps a faint glow through `hauntDim`).
+  let lanternOn = 1;
   let lastK = 1;
   const glassMat = mats.glass as THREE.MeshToonMaterial;
   const apply = (k: number): void => {
     lastK = k;
-    intensity = 1.1 * k * hauntDim;
+    intensity = LANTERN_LIGHT_INTENSITY * k * lanternOn;
     lanternLight.intensity = intensity;
     lanternMat.emissiveIntensity = 1.6 * Math.min(1.3, k) * hauntDim;
   };
@@ -265,6 +268,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     setHaunt(k: number): void {
       const c = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0));
       hauntDim = 1 - 0.75 * c;
+      lanternOn = 1 - c;
       glassMat.emissiveIntensity = 0.9 * hauntDim;
       apply(reducedMotion ? 1 : lastK);
     },

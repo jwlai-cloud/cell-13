@@ -184,10 +184,10 @@ export function makeFishScaleTexture(): THREE.CanvasTexture {
   return toTexture(canvas, [4, 1.6]);
 }
 
-/** Vertical violet-to-indigo sky gradient (stars are drawn separately and twinkle). */
+/** Vertical navy-to-teal night sky gradient (stars, clouds and the moon are drawn separately). */
 export function makeSkyTexture(
-  top: number = PALETTE.skyTop,
-  bottom: number = PALETTE.skyBottom,
+  top: number = PALETTE.nightTop,
+  bottom: number = PALETTE.nightHorizon,
 ): THREE.CanvasTexture {
   const { canvas, ctx } = makeCanvas(64, 512);
   if (ctx) {
@@ -214,22 +214,22 @@ export function makeGlowTexture(): THREE.CanvasTexture {
   return toTexture(canvas);
 }
 
-/** Large cream moon with a soft halo and gentle craters. */
+/** White-grey moon disc with a faint inner halo and soft grey craters. */
 export function makeMoonTexture(): THREE.CanvasTexture {
   const { canvas, ctx } = makeCanvas(256, 256);
   if (ctx) {
     ctx.clearRect(0, 0, 256, 256);
     const halo = ctx.createRadialGradient(128, 128, 70, 128, 128, 128);
-    halo.addColorStop(0, 'rgba(255,243,196,0.5)');
-    halo.addColorStop(1, 'rgba(255,243,196,0)');
+    halo.addColorStop(0, 'rgba(232,236,240,0.35)');
+    halo.addColorStop(1, 'rgba(232,236,240,0)');
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = cssHex(PALETTE.moonCream);
+    ctx.fillStyle = cssHex(PALETTE.moon);
     ctx.beginPath();
     ctx.arc(128, 128, 76, 0, Math.PI * 2);
     ctx.fill();
     const rand = seeded(9);
-    ctx.fillStyle = 'rgba(242,193,78,0.35)';
+    ctx.fillStyle = 'rgba(150,160,175,0.3)';
     for (let i = 0; i < 7; i++) {
       const a = rand() * Math.PI * 2;
       const r = rand() * 46;
@@ -252,4 +252,53 @@ export function drawPlateBackground(ctx: CanvasRenderingContext2D, w: number, h:
   ctx.strokeStyle = '#5a3d1a';
   ctx.lineWidth = 6;
   ctx.strokeRect(3, 3, w - 6, h - 6);
+}
+
+/**
+ * Faint damask wallpaper in light greys: the material colour (wine while lit, teal while unlit) tints it,
+ * and the motif only darkens it by about 12%, so the pattern stays a whisper behind the Guest.
+ */
+export function makeDamaskTexture(): THREE.CanvasTexture {
+  const { canvas, ctx } = makeCanvas(128, 128);
+  if (ctx) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    // One diamond-and-leaf motif per tile corner and centre (a half-drop repeat).
+    const motif = (cx: number, cy: number): void => {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 22);
+      ctx.quadraticCurveTo(cx + 14, cy, cx, cy + 22);
+      ctx.quadraticCurveTo(cx - 14, cy, cx, cy - 22);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(cx - 12, cy, 6, 3, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(cx + 12, cy, 6, 3, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    for (const [x, y] of [[0, 0], [128, 0], [0, 128], [128, 128], [64, 64]] as const) motif(x, y);
+  }
+  return toTexture(canvas, [2, 1.6]);
+}
+
+/** A soft grey-blue cloud band: overlapping puffs on a transparent canvas. Deterministic for a seed. */
+export function makeCloudTexture(seed: number): THREE.CanvasTexture {
+  const { canvas, ctx } = makeCanvas(512, 96);
+  if (ctx) {
+    ctx.clearRect(0, 0, 512, 96);
+    const rand = seeded(seed);
+    for (let i = 0; i < 14; i++) {
+      const x = 30 + rand() * 452;
+      const y = 40 + rand() * 24;
+      const r = 18 + rand() * 26;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.55)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+  }
+  const tex = toTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
 }

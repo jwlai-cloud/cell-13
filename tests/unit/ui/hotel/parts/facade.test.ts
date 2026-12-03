@@ -96,13 +96,14 @@ describe('createBackdropPart', () => {
     // The Hotel can move it (to the upper right, clear of the roof).
     part.setMoonPosition(new THREE.Vector3(9, 8, -9.5));
     expect(part.moonPosition.toArray()).toEqual([9, 8, -9.5]);
-    let silhouetteOrFog = 0;
+    let translucent = 0;
     group.traverse((o) => {
       const m = o as THREE.Mesh;
-      // The Haunt_Sky plane is faded in only while the Hotel is haunted (Haunting task 5); it is clear when calm.
-      if (m.isMesh && m.name !== 'haunt-sky' && (m.material as THREE.Material).opacity < 1) silhouetteOrFog++;
+      // The Haunt_Sky plane is faded in only while haunted; the cloud bands (Mansion task 3) are soft
+      // translucent strips. Nothing else in the backdrop is translucent (no fog bands).
+      if (m.isMesh && m.name !== 'haunt-sky' && !m.name.startsWith('cloud-') && (m.material as THREE.Material).opacity < 1) translucent++;
     });
-    expect(silhouetteOrFog).toBe(0); // no dark silhouettes, no fog bands
+    expect(translucent).toBe(0);
     part.dispose();
     expect(scene.getObjectByName('backdrop')).toBeUndefined();
   });

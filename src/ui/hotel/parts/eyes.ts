@@ -1,5 +1,5 @@
 // Eyes part (Haunting design, Component F). One pair of eyes per Slot, drawn with a single instanced mesh.
-// Modes: `off` (nothing), `sleepy` (half-closed cream eyes for the calm state) and `red` (open Red_Eyes
+// Modes: `off` (nothing), `sleepy` (half-closed warm gold eyes for the calm state) and `red` (open Red_Eyes
 // that blink every 2 to 5 s while haunted). Under reduced motion the eyes are open and steady.
 // The part reads no Cell text and no SceneState: the Hotel tells it which mode each Slot is in.
 import * as THREE from 'three';
@@ -44,7 +44,7 @@ const BLINK_SECONDS = 0.14;
 const LOOK_RANGE = 0.05;
 
 const RED = new THREE.Color(PALETTE.redEyes);
-const SLEEPY = new THREE.Color(PALETTE.moonCream).multiplyScalar(0.8);
+const SLEEPY = new THREE.Color(PALETTE.gold).multiplyScalar(0.8);
 
 /**
  * Slots that get Sleepy_Eyes in the Calm_State: every unlit Slot that holds no Guest. An Empty_Slot (no Room)

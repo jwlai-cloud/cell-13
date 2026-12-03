@@ -22,6 +22,9 @@ import {
   ARCH_RISE,
   PLATE_Y,
   ROOM_HEIGHT,
+  ROOM_LIGHT_DISTANCE,
+  ROOM_LIGHT_INTENSITY,
+  CURTAIN_INSET,
 } from '../../../../../src/ui/hotel/parts/room';
 import { PALETTE, relativeLuminance } from '../../../../../src/ui/hotel/palette';
 import { createFakeDocument, type Painted } from '../fakeCanvas';
@@ -201,9 +204,9 @@ describe('createRoomPart', () => {
     expect(walls[0]!.color.getHex()).toBe(duskColor(variant.wallpaper).getHex());
   });
 
-  it('pulls unlit colours toward the cool dusk and lit colours toward warm orange', () => {
-    const dusk = new THREE.Color(PALETTE.unlitDusk);
-    const orange = new THREE.Color(PALETTE.litOrange);
+  it('pulls unlit colours toward unlit teal and lit colours toward amber (Mansion 2.4, 2.5)', () => {
+    const dusk = new THREE.Color(PALETTE.unlitTeal);
+    const orange = new THREE.Color(PALETTE.amber);
     for (const color of WALLPAPERS) {
       const own = new THREE.Color(color);
       const d = duskColor(color);
@@ -232,7 +235,7 @@ describe('createRoomPart', () => {
   });
 
   it('keeps every unlit colour above the luminance floor (Charm 10.5)', () => {
-    for (const color of [...WALLPAPERS, PALETTE.trimGold]) {
+    for (const color of [...WALLPAPERS, PALETTE.gold]) {
       expect(relativeLuminance(duskColor(color).getHex())).toBeGreaterThanOrEqual(0.03);
     }
   });
@@ -262,7 +265,7 @@ describe('createRoomPart', () => {
     const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(0) });
     part.setReducedMotion(true); // value changes show at once (the 0.4 s easing is tested below)
     const glowing = (): THREE.MeshToonMaterial[] =>
-      toonMaterials(scene).filter((m) => m.emissive.getHex() === PALETTE.litOrange || m.emissive.getHex() === PALETTE.litPink);
+      toonMaterials(scene).filter((m) => m.emissive.getHex() === PALETTE.amber || m.emissive.getHex() === PALETTE.amberDeep);
     expect(glowing().length).toBeGreaterThan(0);
     expect(glowing().every((m) => m.emissiveIntensity === 0)).toBe(true);
     part.update({ roomId: 'r', lit: true, value: 1, seats: 0 });
@@ -274,11 +277,83 @@ describe('createRoomPart', () => {
     expect(glowing().every((m) => m.emissiveIntensity === 0)).toBe(true);
   });
 
-  it('uses no per-room point lights and casts no shadow', () => {
+  it('has no point light unless the Hotel asks for one, and casts no shadow', () => {
     const scene = new THREE.Scene();
-    createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
     expect(lights(scene)).toHaveLength(0);
+    expect(part.light).toBeNull();
     scene.traverse((o) => expect(o.castShadow).toBe(false));
+  });
+
+  it('owns one amber point light that follows the lamp and goes out with the haunt (Mansion 4.1, 4.2)', () => {
+    const scene = new THREE.Scene();
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', pointLight: true });
+    part.setReducedMotion(true);
+    expect(lights(scene)).toHaveLength(1);
+    const light = part.light!;
+    expect(light.color.getHex()).toBe(PALETTE.amber);
+    expect(light.distance).toBe(ROOM_LIGHT_DISTANCE);
+    expect(light.decay).toBe(2);
+    expect(light.castShadow).toBe(false);
+    expect(light.intensity).toBe(0);
+    part.update({ roomId: 'r', lit: true, value: 1, seats: 0 });
+    const low = light.intensity;
+    expect(low).toBeGreaterThan(0);
+    part.update({ roomId: 'r', lit: true, value: 999, seats: 0 });
+    expect(light.intensity).toBeGreaterThan(low);
+    expect(light.intensity).toBeLessThanOrEqual(ROOM_LIGHT_INTENSITY);
+    part.setHaunted(1, 1);
+    expect(light.intensity).toBe(0);
+    part.setHaunted(0, 0);
+    expect(light.intensity).toBeGreaterThan(0);
+    part.update(unlit);
+    expect(light.intensity).toBe(0);
+    // Only the intensity ever changed: still exactly one light, the same object.
+    expect(lights(scene)).toEqual([light]);
+  });
+
+  it('paints wine damask wallpaper and red velvet curtains while lit, teal-blue while unlit (Mansion 2.4, 2.5)', () => {
+    const scene = new THREE.Scene();
+    const part = createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(0) });
+    part.setReducedMotion(true);
+    expect(WALLPAPERS).toContain(PALETTE.wineLit);
+    for (const w of WALLPAPERS) expect([PALETTE.wine, PALETTE.wineLit]).toContain(w);
+    const wall = toonMaterials(scene).find((m) => m.emissive.getHex() === variantForSlot(0).wallpaper)!;
+    expect(wall.map).not.toBeNull();
+    const curtains: THREE.Mesh[] = [];
+    scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.name === 'curtain') curtains.push(o);
+    });
+    expect(curtains).toHaveLength(2);
+    const cloth = curtains[0]!.material as THREE.MeshToonMaterial;
+    const teal = new THREE.Color(PALETTE.unlitTeal);
+    const velvet = new THREE.Color(PALETTE.velvet);
+    expect(cloth.color.getHex()).toBe(duskColor(PALETTE.velvet).getHex());
+    expect(colorDistance(wall.color, teal)).toBeLessThan(colorDistance(wall.color, new THREE.Color(PALETTE.wineLit)));
+    part.update({ roomId: 'r', lit: true, value: 5, seats: 0 });
+    expect(cloth.color.getHex()).toBe(litColor(PALETTE.velvet).getHex());
+    expect(colorDistance(cloth.color, velvet)).toBeLessThan(colorDistance(cloth.color, teal));
+    expect(wall.color.r).toBeGreaterThan(wall.color.b);
+    // Unlit is clearly dimmer than lit but stays above the luminance floor.
+    const litLum = relativeLuminance(wall.color.getHex());
+    part.update(unlit);
+    const unlitLum = relativeLuminance(wall.color.getHex());
+    expect(unlitLum).toBeGreaterThanOrEqual(0.03);
+    expect(wall.color.b).toBeGreaterThan(wall.color.r);
+    expect(litLum).not.toBe(unlitLum);
+  });
+
+  it('keeps the curtains at the arch sides when the Room widens', () => {
+    const scene = new THREE.Scene();
+    const part = createRoomPart(scene, 'r', roomWorldPosition(1, 0), { cellName: 'B1' });
+    part.setReducedMotion(true);
+    part.setWidthSlots(3);
+    const xs: number[] = [];
+    scene.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.name === 'curtain') xs.push(Math.abs(o.position.x));
+    });
+    expect(xs).toHaveLength(2);
+    for (const x of xs) expect(x).toBeCloseTo(roomWidthForSlots(3) / 2 - CURTAIN_INSET, 6);
   });
 
   it('flickers while lit and holds steady under reduced motion', () => {

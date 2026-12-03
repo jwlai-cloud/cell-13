@@ -100,7 +100,7 @@ export function createThirteenthPart(parent: THREE.Object3D, options: Thirteenth
   };
 
   // Gold walls: back and sides of the little room, set into the Dormer.
-  const wallMat = track(toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0.35, transparent: true, opacity: 0 }));
+  const wallMat = track(toonMaterial(PALETTE.gold, { emissive: PALETTE.gold, emissiveIntensity: 0.35, transparent: true, opacity: 0 }));
   const back = addMesh(new THREE.PlaneGeometry(W, H), wallMat, room, 0, H / 2, -DEPTH);
   back.name = 'thirteenth-walls';
   for (const s of [-1, 1]) {

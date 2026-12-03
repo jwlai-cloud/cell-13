@@ -52,7 +52,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 4.5, 4.6, 4.7, 4.8, 4.9, 20.1, 21.1, 21.2_
 
-- [ ] 3. Night palette, sky and warm lighting
+- [x] 3. Night palette, sky and warm lighting
   - Replace the candy colours in `src/ui/hotel/palette.ts` with the night palette from the design, update `LARGE_SURFACE_COLORS` and point `DUSK_MIX` at `unlitTeal`; restyle the letterbox and frame background.
   - In `parts/backdrop.ts` draw the navy-to-teal sky, slow grey-blue cloud bands, the white-grey moon with a halo and the Far_Castles with amber windows; keep `setHaunt` easing to the Haunt_Sky.
   - Rooms: wine wallpaper with a faint damask canvas texture and red velvet curtains while lit, dark teal-blue while unlit; ghosts white with a soft glow.
