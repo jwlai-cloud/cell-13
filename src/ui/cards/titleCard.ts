@@ -9,6 +9,8 @@ export type TitleCardCopy = {
   readonly captions: readonly [string, string, string];
   readonly startLabel: string;
   readonly regionLabel: string;
+  /** Loading line while models load; `{done}` and `{total}` are filled in. */
+  readonly loadingLine: string;
 };
 
 export type TitleCardHandlers = {
@@ -19,12 +21,25 @@ export type TitleCardHandlers = {
 export type TitleCard = {
   readonly element: HTMLElement;
   readonly button: HTMLButtonElement;
+  /** The small loading line under Start. Hidden once loading is done. */
+  readonly loading: HTMLElement;
   /** Show the card, focus the Start button and make `inertTarget` inert. */
   show(): void;
   /** Hide the card and release `inertTarget`. */
   hide(): void;
+  /**
+   * Model loading progress. While `done < total`, Start is disabled and the loading line shows
+   * "… done of total". Once `done >= total`, Start enables, the line hides and, if the card is showing,
+   * Start takes focus. Before the first call Start is enabled.
+   */
+  setLoading(done: number, total: number): void;
   dispose(): void;
 };
+
+/** Fill the loading line template. */
+export function loadingText(template: string, done: number, total: number): string {
+  return template.replace('{done}', String(done)).replace('{total}', String(total));
+}
 
 /** Start button size in pixels (Requirement 2.10: at least 44 by 44). */
 export const START_BUTTON_MIN_PX = 44;
@@ -49,7 +64,10 @@ export const TITLE_CARD_CSS = `
   border-radius: 999px; box-shadow: 0 6px 0 #8f2a66; }
 .c13-titlecard button:hover { background: #ee6aac; }
 .c13-titlecard button:active { transform: translateY(4px); box-shadow: 0 2px 0 #8f2a66; }
+.c13-titlecard button:disabled { cursor: progress; opacity: 0.6; transform: none; }
 .c13-titlecard button:focus-visible { outline: 4px dotted #3b2a4a; outline-offset: 4px; }
+.c13-titlecard .c13-title-loading { margin: 12px 0 0; font: 400 16px "JetBrains Mono", monospace; }
+.c13-titlecard .c13-title-loading[hidden] { display: none; }
 `;
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -195,12 +213,18 @@ export function createTitleCard(
   button.type = 'button';
   button.textContent = copy.startLabel;
 
-  element.append(name, line, steps, button);
+  const loading = document.createElement('p');
+  loading.className = 'c13-title-loading';
+  loading.setAttribute('role', 'status');
+  loading.id = 'c13-title-loading';
+  loading.hidden = true;
+
+  element.append(name, line, steps, button, loading);
   parent.appendChild(element);
 
   let fired = false;
   const start = (): void => {
-    if (fired) return;
+    if (fired || button.disabled) return;
     fired = true;
     handlers.onStart();
   };
@@ -217,15 +241,26 @@ export function createTitleCard(
   return {
     element,
     button,
+    loading,
     show() {
       fired = false;
       element.hidden = false;
       if (inertTarget) inertTarget.inert = true;
-      button.focus();
+      if (!button.disabled) button.focus();
     },
     hide() {
       element.hidden = true;
       if (inertTarget) inertTarget.inert = false;
+    },
+    setLoading(done: number, total: number) {
+      const busy = done < total;
+      const wasBusy = button.disabled;
+      button.disabled = busy;
+      loading.hidden = !busy;
+      loading.textContent = busy ? loadingText(copy.loadingLine, done, total) : '';
+      if (busy) button.setAttribute('aria-describedby', loading.id);
+      else button.removeAttribute('aria-describedby');
+      if (wasBusy && !busy && !element.hidden) button.focus();
     },
     dispose() {
       if (inertTarget) inertTarget.inert = false;

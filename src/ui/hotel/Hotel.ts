@@ -32,6 +32,7 @@ import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker, stormShake } from 
 import { createShadowPart, type ShadowPart } from './parts/shadow';
 import { createThirteenthPart, THIRTEENTH_HEIGHT, type ThirteenthPart } from './parts/thirteenth';
 import { FLY_SECONDS, finaleStepsDue, type FinaleStep } from './finale';
+import type { ModelLibrary } from './models/library';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -51,6 +52,13 @@ export type Hotel = {
   whenGuestsSettled(cb: () => void): void;
   /** Report the Slot under the pointer as a Cell address, or null when none. Replaces any earlier callback. */
   onSlotHover(cb: (address: string | null) => void): void;
+  /**
+   * Receive the loaded Model_Library. For now (Mansion task 1) the Hotel only stores it; placing the
+   * furniture, Lanterns and Yard comes in task 4.
+   */
+  setModels(library: ModelLibrary): void;
+  /** The stored Model_Library, or null before `setModels`. */
+  readonly models: ModelLibrary | null;
   resize(width: number, height: number): void;
   dispose(): void;
 };
@@ -233,6 +241,8 @@ export function createHotel(
   composer.addPass(new OutputPass());
 
   let reducedMotion = false;
+  // The Model_Library, stored by setModels. Placing models comes in Mansion task 4.
+  let models: ModelLibrary | null = null;
   // Seconds since the Easter egg fired, or null when idle. `lastEggTick` detects a new egg in SceneState.
   let eggElapsed: number | null = null;
   let lastEggTick = 0;
@@ -857,6 +867,12 @@ export function createHotel(
         () => [...slotParts.values()].filter((p) => !p.hidden).map((p) => p.hit),
         cb,
       );
+    },
+    setModels(library: ModelLibrary): void {
+      models = library;
+    },
+    get models(): ModelLibrary | null {
+      return models;
     },
     resize(w: number, h: number): void {
       renderer.setSize(w, h);

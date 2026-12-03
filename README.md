@@ -188,6 +188,8 @@ Both are excerpts. A real level file also needs every field in the table above.
 
 Concept and visual direction were drafted with ChatGPT and Codex on 13 November 2026, inside the submission period. The design was reviewed and the rules were researched with Claude. Concept images were generated with OpenAI image tools and are reference only. All game code was written in Kiro.
 
+The 3D furniture and Halloween models under `public/models/` are from **KayKit Furniture Bits 1.0** and **KayKit Halloween Bits 1.0** by Kay Lousberg (KayKit, www.kaylousberg.com), licensed CC0 1.0. See [public/models/CREDITS.md](public/models/CREDITS.md) for the files used.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).

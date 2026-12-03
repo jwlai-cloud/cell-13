@@ -17,6 +17,7 @@ export const TITLE_CARD = {
   captions: ['1. Click a cell.', '2. Type a number or a formula.', '3. Press Enter and watch the hotel.'],
   startLabel: 'Start',
   regionLabel: 'Welcome to Cell 13',
+  loadingLine: 'Setting the tables… {done} of {total}',
 } as const;
 
 export const COMPLETE_CARD = {

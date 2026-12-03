@@ -20,6 +20,9 @@ import { createCompleteCard } from './ui/cards/completeCard';
 import { createEndCard } from './ui/cards/endCard';
 import { createTitleCard } from './ui/cards/titleCard';
 import { createHotel } from './ui/hotel/Hotel';
+import { createGltfLoad } from './ui/hotel/models/gltf';
+import { loadModelLibrary } from './ui/hotel/models/library';
+import { MODEL_BASE, MODEL_MANIFEST } from './ui/hotel/models/manifest';
 import { PALETTE, cssHex } from './ui/hotel/palette';
 import { createLedger } from './ui/ledger/Ledger';
 import { createControls, initialReducedMotion } from './ui/ledger/controls';
@@ -33,6 +36,15 @@ function showLevelError(target: HTMLElement, fieldPath: string, reason: string):
 }
 
 if (app) {
+  // Start loading the CC0 models at once (Mansion Requirement 6.2). The loader never rejects; failed
+  // roles end up in `missing`. Progress drives the Title_Card loading line once the card exists.
+  let modelProgress = { done: 0, total: MODEL_MANIFEST.length };
+  let onModelProgress: (done: number, total: number) => void = () => {};
+  const modelsReady = loadModelLibrary(MODEL_MANIFEST, `${import.meta.env.BASE_URL}${MODEL_BASE}`, createGltfLoad(), (done, total) => {
+    modelProgress = { done, total };
+    onModelProgress(done, total);
+  });
+
   document.body.style.margin = '0';
   document.body.style.background = cssHex(PALETTE.skyBottom);
   const layout = createLayout(app);
@@ -72,6 +84,8 @@ if (app) {
 
   // Hovering a Slot in the Hotel marks its Cell in the Ledger. The callback carries a Cell address only.
   hotel.onSlotHover((address) => ledgerView.setHoverCell(address));
+  // The Hotel stores the Model_Library when it is ready (with `title=0` the game is already running).
+  void modelsReady.then((library) => hotel.setModels(library));
 
   let loadedLevelId = '';
   const hotelRenderer: Renderer = {
@@ -239,6 +253,9 @@ if (app) {
         },
         ledgerPanel,
       );
+      // Start stays disabled with the loading line until every model role has loaded or failed.
+      titleCard.setLoading(modelProgress.done, modelProgress.total);
+      onModelProgress = (done, total) => titleCard.setLoading(done, total);
       titleCard.show();
     } else {
       ledgerView.focus();

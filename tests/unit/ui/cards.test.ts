@@ -5,6 +5,7 @@ import { createCompleteCard } from '../../../src/ui/cards/completeCard';
 import { createEndCard } from '../../../src/ui/cards/endCard';
 import {
   createTitleCard,
+  loadingText,
   START_BUTTON_MIN_PX,
   TITLE_CARD_CSS,
   TITLE_CARD_MIN_FONT_PX,
@@ -15,7 +16,9 @@ class FakeElement {
   className = '';
   textContent: string | null = '';
   type = '';
+  id = '';
   hidden = false;
+  disabled = false;
   inert = false;
   focused = 0;
   tag: string;
@@ -30,6 +33,9 @@ class FakeElement {
   }
   getAttribute(name: string): string | null {
     return this.attrs.get(name) ?? null;
+  }
+  removeAttribute(name: string): void {
+    this.attrs.delete(name);
   }
   append(...nodes: FakeElement[]): void {
     this.children.push(...nodes);
@@ -169,6 +175,74 @@ describe('Title_Card behaviour', () => {
     card.dispose();
     expect(root.removed).toBe(true);
     expect(ledger.inert).toBe(false);
+  });
+});
+
+describe('Title_Card model loading line (Mansion 6.2)', () => {
+  it('has a loading line template with the done and total counts', () => {
+    expect(TITLE_CARD.loadingLine).toBe('Setting the tables… {done} of {total}');
+    expect(loadingText(TITLE_CARD.loadingLine, 12, 24)).toBe('Setting the tables… 12 of 24');
+  });
+
+  it('starts enabled with the line hidden before any progress arrives', () => {
+    const { card, button } = makeCard();
+    const loading = card.loading as unknown as FakeElement;
+    expect(button.disabled).toBe(false);
+    expect(loading.hidden).toBe(true);
+    expect(loading.getAttribute('role')).toBe('status');
+  });
+
+  it('keeps Start disabled with the loading line while models load', () => {
+    const { card, button, starts } = makeCard();
+    const loading = card.loading as unknown as FakeElement;
+    card.setLoading(0, 23);
+    card.show();
+    expect(button.disabled).toBe(true);
+    expect(button.focused).toBe(0);
+    expect(loading.hidden).toBe(false);
+    expect(loading.textContent).toBe('Setting the tables… 0 of 23');
+    expect(button.getAttribute('aria-describedby')).toBe(loading.id);
+    card.setLoading(12, 23);
+    expect(loading.textContent).toBe('Setting the tables… 12 of 23');
+    expect(button.disabled).toBe(true);
+    // A click or key on the disabled button does nothing.
+    button.fire('click');
+    button.fire('keydown', { key: 'Enter', preventDefault: () => {} });
+    expect(starts).toHaveLength(0);
+  });
+
+  it('enables and focuses Start once every role has loaded or failed', () => {
+    const { card, button, starts } = makeCard();
+    const loading = card.loading as unknown as FakeElement;
+    card.setLoading(0, 23);
+    card.show();
+    card.setLoading(23, 23);
+    expect(button.disabled).toBe(false);
+    expect(loading.hidden).toBe(true);
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    expect(button.focused).toBe(1);
+    button.fire('click');
+    expect(starts).toHaveLength(1);
+  });
+
+  it('does not take focus when loading ends while the card is hidden', () => {
+    const { card, button } = makeCard();
+    card.setLoading(3, 23);
+    card.setLoading(23, 23);
+    expect(button.disabled).toBe(false);
+    expect(button.focused).toBe(0);
+  });
+
+  it('enables at once for an empty manifest', () => {
+    const { card, button } = makeCard();
+    card.setLoading(0, 0);
+    expect(button.disabled).toBe(false);
+    card.show();
+    expect(button.focused).toBe(1);
+  });
+
+  it('styles the loading line at 16 px or more', () => {
+    expect(TITLE_CARD_CSS).toMatch(/\.c13-title-loading \{[^}]*font: 400 16px/);
   });
 });
 
