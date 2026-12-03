@@ -49,6 +49,7 @@ import { FENCE_OFFSET, createYardPart, yardLayout, type YardPart } from './parts
 import { createBranchesPart } from './parts/branches';
 import { ROOM_DEPTH } from './parts/room';
 import { createLoopRingPart, LOOP_RING_Z, type LoopRingPart } from './parts/loopRing';
+import { bubbleFit, separateBubbles, SPEECH_HEIGHT, SPEECH_WIDTH, type BubbleRect, type SpeechPart } from './parts/speech';
 
 /** How long a ghost's Failure_Line or Tutorial line stays in its Speech_Bubble (Mansion 17.1). */
 export const SAY_SECONDS = 6;
@@ -505,6 +506,38 @@ export function createHotel(
     else if (step === 'done') completeFinale();
   };
 
+  // Speech_Bubbles on screen (play-test 16, item 5): each is grown until its text is at least
+  // SPEECH_MIN_FONT_PX tall at the current canvas size, then lifted clear of the bubbles below it.
+  const bubbleSize = new THREE.Vector2();
+  const bubbleA = new THREE.Vector3();
+  const bubbleB = new THREE.Vector3();
+  const layoutBubbles = (): void => {
+    renderer.getSize(bubbleSize);
+    const w = bubbleSize.x;
+    const h = bubbleSize.y;
+    const shown: { speech: SpeechPart; fit: number; pxPerUnit: number }[] = [];
+    const rects: BubbleRect[] = [];
+    for (const g of guestParts.values()) {
+      const s = g.speech;
+      if (!s.visible) continue;
+      s.holder.updateWorldMatrix(true, false);
+      bubbleA.copy(s.anchor);
+      s.holder.localToWorld(bubbleA).project(camera);
+      bubbleB.copy(s.anchor).setY(s.anchor.y + 1);
+      s.holder.localToWorld(bubbleB).project(camera);
+      const pxPerUnit = Math.abs(bubbleA.y - bubbleB.y) * (h / 2);
+      if (!(pxPerUnit > 0)) continue;
+      const fit = bubbleFit(pxPerUnit);
+      const x = ((bubbleA.x + 1) / 2) * w;
+      // Centre after growing upwards from the bottom edge.
+      const y = ((1 - bubbleA.y) / 2) * h - ((fit - 1) * SPEECH_HEIGHT * pxPerUnit) / 2;
+      shown.push({ speech: s, fit, pxPerUnit });
+      rects.push({ x, y, w: SPEECH_WIDTH * fit * pxPerUnit, h: SPEECH_HEIGHT * fit * pxPerUnit });
+    }
+    const lifts = separateBubbles(rects);
+    shown.forEach((b, i) => b.speech.setFit(b.fit, lifts[i]! / b.pxPerUnit));
+  };
+
   const loop = (): void => {
     if (!running) return;
     frame = requestAnimationFrame(loop);
@@ -603,6 +636,7 @@ export function createHotel(
     camera.position.set(cameraBase.x + (shake?.x ?? 0), cameraBase.y + (shake?.y ?? 0), cameraBase.z);
     camera.updateMatrixWorld(true);
     shadow?.tick(dt);
+    layoutBubbles();
     particles.tick(dt);
     slotHover?.flush();
     composer.render(dt);

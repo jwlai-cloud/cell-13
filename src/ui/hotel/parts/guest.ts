@@ -10,7 +10,7 @@ import { PALETTE } from '../palette';
 import { createOutline, toonMaterial } from '../toon';
 import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
 import { easeOutCubic, shakeOffset, squashStretch } from '../tween';
-import { createSpeechPart } from './speech';
+import { createSpeechPart, type SpeechPart } from './speech';
 import { RING_LAP_SECONDS as RING_LAP } from './loopRing';
 
 export type GuestPartState = {
@@ -79,6 +79,8 @@ export type GuestPart = {
   setReducedMotion(on: boolean): void;
   /** The Wish on show in the Speech_Bubble, or null while the bubble is hidden. */
   readonly wish: string | null;
+  /** The Speech_Bubble itself, so the Hotel can size and space the bubbles on screen. */
+  readonly speech: SpeechPart;
   /** A Failure_Line or Tutorial line shown instead of the Wish (Mansion 17.1); null brings the Wish back. */
   setSay(text: string | null): void;
   dispose(): void;
@@ -523,6 +525,9 @@ export function createGuestPart(
     },
     get wish(): string | null {
       return speech.text;
+    },
+    get speech(): SpeechPart {
+      return speech;
     },
     setMood(next: GuestMood): void {
       mood = next;

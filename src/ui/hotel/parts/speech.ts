@@ -14,6 +14,12 @@ export type SpeechPart = {
   readonly text: string | null;
   /** Advance the pop-in. `timeSec` is wall-clock seconds. */
   tick(timeSec: number): void;
+  /** Local point the bubble is centred on before any lift (in `holder` space). */
+  readonly anchor: THREE.Vector3;
+  /** The object the bubble hangs on (the Guest group). */
+  readonly holder: THREE.Object3D;
+  /** Grow the bubble by `scale` (keeping its bottom edge) and lift it by `lift` local units. */
+  setFit(scale: number, lift: number): void;
   setReducedMotion(on: boolean): void;
   dispose(): void;
 };
@@ -32,6 +38,60 @@ export const SPEECH_POP_SECONDS = 0.25;
 export const SPEECH_FILL = '#f4eedf';
 const CANVAS_W = 540;
 const CANVAS_H = 200;
+/** Canvas font size of a one-line and a two-line Wish, in canvas pixels. */
+export const SPEECH_FONT_ONE_LINE = 66;
+export const SPEECH_FONT_TWO_LINES = 58;
+/** The smaller font size as a share of the bubble height, so the on-screen size can be worked out. */
+export const SPEECH_FONT_SHARE = SPEECH_FONT_TWO_LINES / CANVAS_H;
+/** Smallest on-screen font size, in CSS pixels (play-test 16, item 5), and the largest fit scale. */
+export const SPEECH_MIN_FONT_PX = 16;
+export const SPEECH_MAX_FIT = 2.5;
+/** Screen gap kept between two bubbles, in CSS pixels. */
+export const SPEECH_GAP_PX = 6;
+
+/**
+ * Scale that brings the bubble's text to at least `minPx` on screen, given how many screen pixels one
+ * local unit spans at the bubble. Never below 1, never above SPEECH_MAX_FIT. Pure.
+ */
+export function bubbleFit(pxPerUnit: number, minPx: number = SPEECH_MIN_FONT_PX): number {
+  if (!(pxPerUnit > 0)) return 1;
+  const fontPx = SPEECH_FONT_SHARE * SPEECH_HEIGHT * pxPerUnit;
+  return Math.min(SPEECH_MAX_FIT, Math.max(1, minPx / fontPx));
+}
+
+/** A bubble on screen: centre and size in CSS pixels, y growing downwards. */
+export type BubbleRect = { x: number; y: number; w: number; h: number };
+
+/**
+ * How far to lift each bubble (screen pixels, upwards) so no two overlap. The lowest bubble on screen
+ * stays put; each one above it rises just clear of those already placed. Pure; returns lifts in input order.
+ */
+export function separateBubbles(rects: readonly BubbleRect[], gap: number = SPEECH_GAP_PX): number[] {
+  const order = rects.map((_, i) => i).sort((a, b) => rects[b]!.y - rects[a]!.y);
+  const lifts = rects.map(() => 0);
+  const placed: BubbleRect[] = [];
+  for (const i of order) {
+    const r = rects[i]!;
+    let lift = 0;
+    for (let pass = 0; pass <= placed.length; pass++) {
+      let moved = false;
+      for (const p of placed) {
+        const overlapX = Math.abs(r.x - p.x) < (r.w + p.w) / 2 + gap;
+        const top = r.y - lift - r.h / 2;
+        const bottom = r.y - lift + r.h / 2;
+        const overlapY = bottom > p.y - p.h / 2 - gap && top < p.y + p.h / 2 + gap;
+        if (overlapX && overlapY) {
+          lift = Math.max(lift, r.y + r.h / 2 - (p.y - p.h / 2) + gap);
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    lifts[i] = lift;
+    placed.push({ ...r, y: r.y - lift });
+  }
+  return lifts;
+}
 
 /**
  * Wrap a Wish into at most two lines of at most `lineChars` characters, breaking at spaces. Text past
@@ -94,7 +154,7 @@ function drawBubble(canvas: HTMLCanvasElement, text: string): void {
   // Cover the tail's join so the bubble and tail read as one shape.
   ctx.fillRect(w / 2 - 19, 6 + bodyH - 6, 38, 8);
   const lines = wrapWish(text);
-  const size = lines.length > 1 ? 54 : 62;
+  const size = lines.length > 1 ? SPEECH_FONT_TWO_LINES : SPEECH_FONT_ONE_LINE;
   ctx.fillStyle = '#3a2160';
   ctx.font = `700 ${size}px ${SPEECH_FONT}`;
   ctx.textAlign = 'center';
@@ -148,8 +208,17 @@ export function createSpeechPart(parent: THREE.Object3D): SpeechPart {
     drawBubble(parts.canvas, text);
     parts.texture.needsUpdate = true;
   };
+  const anchor = new THREE.Vector3(0, SPEECH_CENTER_Y, 0.3);
+  let fit = 1;
+  let fitLift = 0;
+  let pop = 1;
   const setScale = (k: number): void => {
-    parts?.sprite.scale.set(SPEECH_WIDTH * k, SPEECH_HEIGHT * k, 1);
+    pop = k;
+    parts?.sprite.scale.set(SPEECH_WIDTH * k * fit, SPEECH_HEIGHT * k * fit, 1);
+  };
+  const place = (): void => {
+    // Grow upwards from the bottom edge, so the tail still points at the Guest.
+    parts?.sprite.position.set(anchor.x, anchor.y + ((fit - 1) * SPEECH_HEIGHT) / 2 + fitLift, anchor.z);
   };
 
   return {
@@ -164,6 +233,7 @@ export function createSpeechPart(parent: THREE.Object3D): SpeechPart {
         return;
       }
       parts ??= build();
+      place();
       redraw();
       parts.sprite.visible = true;
       if (!wasShown && !reducedMotion) {
@@ -179,6 +249,19 @@ export function createSpeechPart(parent: THREE.Object3D): SpeechPart {
     },
     get text(): string | null {
       return text;
+    },
+    get anchor(): THREE.Vector3 {
+      return anchor;
+    },
+    holder: parent,
+    setFit(scale: number, lift: number): void {
+      const s = Number.isFinite(scale) ? Math.min(SPEECH_MAX_FIT, Math.max(1, scale)) : 1;
+      const l = Number.isFinite(lift) ? Math.max(0, lift) : 0;
+      if (s === fit && l === fitLift) return;
+      fit = s;
+      fitLift = l;
+      setScale(pop);
+      place();
     },
     tick(timeSec: number): void {
       if (popStart === undefined) return;

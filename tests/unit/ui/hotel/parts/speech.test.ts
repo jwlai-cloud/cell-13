@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
+  bubbleFit,
   createSpeechPart,
+  separateBubbles,
   SPEECH_FONT,
+  SPEECH_FONT_SHARE,
+  SPEECH_GAP_PX,
   SPEECH_HEIGHT,
   SPEECH_MAX_CHARS,
   SPEECH_MAX_LINES,
+  SPEECH_MIN_FONT_PX,
   SPEECH_POP_SECONDS,
   SPEECH_WIDTH,
   wrapWish,
@@ -154,5 +159,54 @@ describe('Guest Speech_Bubble', () => {
     expect(guest.wish).toBe('Click my room!');
     guest.setSay(null);
     expect(guest.wish).toBe('Take me to B1.');
+  });
+});
+
+describe('bubble size and spacing on screen (play-test 16, item 5)', () => {
+  it('grows a bubble until its text is at least 16 px, and never shrinks it', () => {
+    expect(SPEECH_MIN_FONT_PX).toBeGreaterThanOrEqual(16);
+    for (const px of [10, 25, 40, 60, 200]) {
+      const k = bubbleFit(px);
+      expect(k).toBeGreaterThanOrEqual(1);
+      const fontPx = SPEECH_FONT_SHARE * SPEECH_HEIGHT * px * k;
+      if (k < 2.5) expect(fontPx).toBeGreaterThanOrEqual(SPEECH_MIN_FONT_PX - 1e-9);
+    }
+    expect(bubbleFit(0)).toBe(1);
+    expect(bubbleFit(Number.NaN)).toBe(1);
+  });
+
+  it('lifts bubbles so none overlap, keeping the lowest one in place', () => {
+    const rects = [
+      { x: 100, y: 300, w: 200, h: 80 },
+      { x: 180, y: 290, w: 200, h: 80 },
+      { x: 140, y: 280, w: 200, h: 80 },
+      { x: 600, y: 300, w: 200, h: 80 },
+    ];
+    const lifts = separateBubbles(rects);
+    expect(lifts[0]).toBe(0);
+    expect(lifts[3]).toBe(0);
+    const moved = rects.map((r, i) => ({ ...r, y: r.y - lifts[i]! }));
+    for (let i = 0; i < moved.length; i++) {
+      for (let j = i + 1; j < moved.length; j++) {
+        const a = moved[i]!;
+        const b = moved[j]!;
+        const overlapX = Math.abs(a.x - b.x) < (a.w + b.w) / 2;
+        const overlapY = Math.abs(a.y - b.y) < (a.h + b.h) / 2 + SPEECH_GAP_PX - 1e-9;
+        expect(overlapX && overlapY, `${i} and ${j}`).toBe(false);
+      }
+    }
+  });
+
+  it('keeps the bubble bottom in place while it grows and adds the lift', () => {
+    const root = new THREE.Group();
+    const part = createSpeechPart(root);
+    part.setReducedMotion(true);
+    part.setWish('Light my room, please.');
+    const sprite = bubble(root)!;
+    const bottom = sprite.position.y - sprite.scale.y / 2;
+    part.setFit(1.5, 0.4);
+    expect(sprite.scale.y).toBeCloseTo(SPEECH_HEIGHT * 1.5, 6);
+    expect(sprite.position.y - sprite.scale.y / 2).toBeCloseTo(bottom + 0.4, 6);
+    part.dispose();
   });
 });
