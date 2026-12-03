@@ -39,3 +39,9 @@ export const BUTTON_LABELS = {
 
 /** Shown in the goal bar when the Level has no number (the sandbox). */
 export const FREE_PLAY_LABEL = 'Free play';
+
+/** Ink colour of the Night Auditor's note while the hotel is haunted (about 5:1 on the paper). */
+export const HAUNT_INK = '#c4161c';
+
+/** Announced through the Live_Region when the haunting ends. */
+export const HAUNT_ENDED_ANNOUNCEMENT = 'The hotel is calm again';

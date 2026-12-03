@@ -20,7 +20,8 @@ import {
 import { createFormulaBar, FORMULA_BAR_CSS } from './formulaBar';
 import { createGoalBar, GOAL_BAR_CSS } from './goalBar';
 import { createLiveRegion } from './liveRegion';
-import { BUTTON_LABELS } from '../../auditor/uiCopy';
+import { BUTTON_LABELS, HAUNT_ENDED_ANNOUNCEMENT, HAUNT_INK } from '../../auditor/uiCopy';
+import { hauntEndAnnouncement, shouldFocusOnLevelStart } from './levelStart';
 
 export type LedgerDeps = {
   getCellText: (address: CellAddress) => string;
@@ -90,6 +91,7 @@ const LEDGER_CSS = `
 .c13-margin { flex: none; width: 100%; box-sizing: border-box; margin-top: 6px; font: 400 22px/1.25 "Caveat", cursive;
   color: #8c1c13; white-space: normal; overflow-wrap: break-word; overflow: visible; }
 .c13-margin .c13-ink { display: block; }
+.c13-ledger[data-haunted] .c13-margin { color: ${HAUNT_INK}; font-weight: 700; }
 .c13-margin .c13-ink.c13-write { animation: c13-write 0.9s ease-out both; }
 .c13-footer { display: flex; gap: 10px; flex-wrap: wrap; }
 .c13-footer button { min-width: 44px; min-height: 44px; padding: 6px 16px; font: 700 16px "JetBrains Mono", monospace;
@@ -180,6 +182,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
   let problemKeys = new Set<string>();
   let lastInvalidTick = 0;
   let hoverCell: CellAddress | null = null;
+  let lastStartTick: number | null = null;
+  let lastEndTick: number | null = null;
 
   const currentSelection = (): CellAddress => snapshot?.selection ?? 'B2';
 
@@ -333,6 +337,10 @@ export function createLedger(deps: LedgerDeps): Ledger {
         applyHover(cellEls, hoverCell);
       }
       root.classList.toggle('c13-reduced', next.reducedMotion);
+      // The haunted flag drives the alarm-red note ink. Colour is not the only signal: the note text and
+      // the LOOP stamp say the same thing.
+      if (next.scene.haunted.active) root.dataset['haunted'] = 'true';
+      else delete root.dataset['haunted'];
       hintButton.disabled = next.phase === 'sandbox';
       draw();
       goalBar.render(next.goals, next.reducedMotion);
@@ -355,7 +363,13 @@ export function createLedger(deps: LedgerDeps): Ledger {
       lastInvalidTick = next.scene.invalid.tick;
       if (sameLevel && !next.reducedMotion) shake(targets.cells);
       lastTexts = texts;
+      const hauntEnded = hauntEndAnnouncement(lastEndTick, next.scene.haunted.endTick, sameLevel, HAUNT_ENDED_ANNOUNCEMENT);
+      if (hauntEnded !== null) live.announce(hauntEnded);
+      lastEndTick = next.scene.haunted.endTick;
       lastLevelId = next.level.id;
+      // A new Level starts with the Formula_Bar focused, but never while a card or the title shows.
+      if (shouldFocusOnLevelStart(lastStartTick, next.levelStartTick, next.phase)) bar.focus();
+      lastStartTick = next.levelStartTick;
     },
     writeNote(text, reducedMotion) {
       const ink = document.createElement('span');

@@ -200,6 +200,7 @@ if (app) {
       startPhase: debug.title ? 'title' : 'playing',
       startLevelIndex: debug.level - 1,
       solved: debug.solved,
+      forceHaunted: debug.haunted,
       hooks: {
         onSolved: () => {
           // The Level completes once the objective is met and the Guest has arrived. The Complete_Card

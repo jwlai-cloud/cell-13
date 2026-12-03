@@ -160,7 +160,7 @@ describe('Level progression', () => {
     expect(solved).toHaveLength(0);
   });
 
-  it('advances to Level 2: cells reset to initialCells, B2 selected, opening note shown, renderers notified', () => {
+  it('advances to Level 2: cells reset to initialCells, start cell B1 selected, opening note shown, renderers notified', () => {
     const { game, calls } = startWithHook();
     game.commit('B2', '5');
     game.select('C3');
@@ -169,7 +169,7 @@ describe('Level progression', () => {
     const s = game.getSnapshot();
     expect(s.level.id).toBe('level-2');
     expect(s.levelIndex).toBe(1);
-    expect(s.selection).toBe('B2');
+    expect(s.selection).toBe('B1');
     expect(s.note).toBe(s.level.notes.opening);
     expect(game.getCellText('B2')).toBe('');
     expect(game.getCellText('A1')).toBe('7');

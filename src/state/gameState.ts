@@ -6,7 +6,7 @@
 //   commit -> evaluate -> checkObjectives -> deriveSceneState -> Ledger / Hotel / Audio / Auditor
 import { evaluate } from '../evaluator/evaluate';
 import type { CellAddress, Evaluation_Result } from '../evaluator/types';
-import { buildGoalList, nextTargetCell, type GoalList } from '../level/goals';
+import { buildGoalList, nextTargetCell, startCell, type GoalList } from '../level/goals';
 import { checkObjectives, type ObjectiveReport } from '../level/objectives';
 import type { LevelFailure, LevelSchema } from '../level/schema';
 import { loadLevelFromJson } from '../level/validate';
@@ -34,6 +34,8 @@ export type Snapshot = {
   levelCount: number;
   /** Game phase: `title` until Start, then `playing`. */
   phase: Phase;
+  /** Rises by one on every Level load, restart, Next and Start. The Ledger focuses the Formula_Bar when it changes. */
+  levelStartTick: number;
   /** Cells the Player has typed in during this Level (reset when a Level loads). */
   touched: ReadonlySet<CellAddress>;
   /** The Cell to pulse in the Ledger: the next Cell to type in, or null once typed in or nothing is left. */
@@ -75,7 +77,7 @@ export type GameState = {
   setVolume(volume: number): void;
   /**
    * Move to the next Level with no menu: validate it, reset the cells to its `initialCells`, select
-   * B2 and show its opening note. Returns `{ ok: false }` when already on the last Level (the
+   * its start Cell and show its opening note. Returns `{ ok: false }` when already on the last Level (the
    * game stays on its solved state, there is no ending) or a failure naming the invalid field.
    */
   advance(): AdvanceResult;
@@ -147,6 +149,8 @@ export function createGameState(
     solved?: boolean;
     /** First phase: `title` shows the Title_Card; the default `playing` skips it. */
     startPhase?: Phase;
+    /** Debug entry: show the haunted state until the first commit. */
+    forceHaunted?: boolean;
     /** Sandbox Level JSON text, loaded by `startSandbox()`. It is not counted in `levelCount`. */
     sandboxText?: string;
     hooks?: GameHooks;
@@ -166,7 +170,7 @@ export function createGameState(
       else cellTexts.set(edit.cell, edit.text);
     }
   }
-  let selection: CellAddress = START_SELECTION;
+  let selection: CellAddress = computeStartCell();
   let reducedMotion = options.reducedMotion ?? false;
   let muted = options.muted ?? false;
   let musicOn = options.musicOn ?? true;
@@ -176,11 +180,20 @@ export function createGameState(
   let invalidTick = 0;
   let note = level.notes.opening;
   let solvedFired = false;
+  let levelStartTick = 0;
+  let forceHaunted = options.forceHaunted === true;
+  let hauntedPrev = { active: false, startTick: 0, endTick: 0 };
   const touchedCells = new Set<CellAddress>();
 
   let snapshot = build();
   // A Level started already solved (debug entry) does not fire the solved hook.
   solvedFired = snapshot.objectives.allMet;
+
+  /** The Cell to select when the current Cell texts load: the first target Cell, or B2. */
+  function computeStartCell(): CellAddress {
+    const result = evaluate(cellTexts, level.grid);
+    return startCell(level, checkObjectives(level, result), result.values);
+  }
 
   function build(justCommittedEasterEgg = false, committed: CellAddress | null = null): Snapshot {
     const result = evaluate(cellTexts, level.grid);
@@ -198,9 +211,10 @@ export function createGameState(
       flickerTick,
       justCommittedEasterEgg,
       selection,
-      { invalidTick },
-      { invalidCell },
+      { invalidTick, haunted: hauntedPrev },
+      { invalidCell, forceHaunted },
     );
+    hauntedPrev = { active: scene.haunted.active, startTick: scene.haunted.startTick, endTick: scene.haunted.endTick };
     invalidTick = scene.invalid.tick;
     // The tick only ever grows, one step per committed 13, so the Hotel can tell a new egg from a re-render.
     flickerTick = scene.easterEggFlickerTick;
@@ -215,8 +229,9 @@ export function createGameState(
       goals,
       levelCount: levelTexts.length,
       phase,
+      levelStartTick,
       touched: new Set(touchedCells),
-      targetCell: nextTargetCell(level, objectives, touchedCells),
+      targetCell: nextTargetCell(level, objectives, touchedCells, result.values),
       scene,
       note,
       reducedMotion,
@@ -240,7 +255,11 @@ export function createGameState(
     cellTexts.clear();
     touchedCells.clear();
     for (const [address, text] of Object.entries(level.initialCells)) cellTexts.set(address, text);
-    selection = START_SELECTION;
+    forceHaunted = false;
+    // A new Level starts calm in the store's memory, so a Level that opens haunted raises startTick.
+    hauntedPrev = { ...hauntedPrev, active: false };
+    selection = computeStartCell();
+    levelStartTick += 1;
     note = level.notes.opening;
     snapshot = build();
     solvedFired = snapshot.objectives.allMet;
@@ -255,6 +274,8 @@ export function createGameState(
       else cellTexts.set(address, text);
       // A commit counts as typing in the Cell, so the pulse stops.
       touchedCells.add(address);
+      // The debug haunting lasts until the first commit.
+      forceHaunted = false;
       snapshot = build(text.trim() === EASTER_EGG_VALUE, address);
       note = selectNote({
         event: 'edit',
@@ -267,7 +288,8 @@ export function createGameState(
       });
       snapshot = { ...snapshot, note };
       notify();
-      if (snapshot.objectives.allMet && !solvedFired) {
+      // The solved hook waits until the haunting is over.
+      if (snapshot.objectives.allMet && !snapshot.scene.haunted.active && !solvedFired) {
         solvedFired = true;
         options.hooks?.onSolved?.(snapshot);
       }
@@ -284,7 +306,7 @@ export function createGameState(
       return { ok: true };
     },
     completeLevel() {
-      const next = nextPhase(phase, { type: 'solved' });
+      const next = nextPhase(phase, { type: 'solved', finale: level.finale !== undefined });
       if (next === phase) return;
       phase = next;
       snapshot = { ...snapshot, phase };
@@ -324,8 +346,9 @@ export function createGameState(
       const next = nextPhase(phase, { type: 'start' });
       if (next === phase) return;
       phase = next;
-      selection = START_SELECTION;
-      snapshot = { ...snapshot, phase, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } };
+      selection = computeStartCell();
+      levelStartTick += 1;
+      snapshot = { ...snapshot, phase, selection, levelStartTick, scene: { ...snapshot.scene, ...selectionState(level, selection) } };
       notify();
     },
     select(address) {
@@ -340,7 +363,7 @@ export function createGameState(
       snapshot = {
         ...snapshot,
         touched: new Set(touchedCells),
-        targetCell: nextTargetCell(level, snapshot.objectives, touchedCells),
+        targetCell: nextTargetCell(level, snapshot.objectives, touchedCells, snapshot.result.values),
       };
       notify();
     },

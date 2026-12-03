@@ -28,7 +28,7 @@ function edit(address: string, text: string, solved = false, extra: Record<strin
 }
 
 // A note ends with a next step: a sentence that tells the Player what to do.
-const NEXT_STEP = /\b(type|try|write|use|click|clear|look|turn|put)\b[^.]*[.]$/i;
+const NEXT_STEP = /\b(type|try|write|use|click|clear|look|turn|put|press)\b[^.]*[.]$/i;
 
 describe('selectNote', () => {
   it('returns the Level notes for opening and hint', () => {
@@ -47,7 +47,7 @@ describe('selectNote', () => {
     expect(edit('B2', '13', true)).toContain('We do not say that number here.');
     expect(edit('B2', '-4', true)).toContain('B2 will not take that');
     const cyc = edit('A1', '=B1', true, { B1: '=A1' });
-    expect(cyc).toContain('points back at itself');
+    expect(cyc).toContain('waits on itself');
     expect(cyc).toContain('A1');
   });
 

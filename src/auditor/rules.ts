@@ -13,7 +13,7 @@ export const AUDITOR_RULES = {
   /** Invalid Cell text. The reason is shown in the red-ink stamp on the Cell, so it is not repeated here. */
   invalid: '{cell} will not take that. Use a whole number from 0 to 999, or a reference like =A1.',
   /** A reference loop. {cell} is a Cell in the loop. */
-  cycle: '{cell} points back at itself through the other cells. Clear one cell in the loop and write a number.',
+  cycle: '{cell} waits on itself through the other cells. Change one cell in the loop, then press Enter.',
   /** A committed Cell that now holds a value above 0. */
   editLit: '{cell} now holds {value}. The ledger has noted it. Look at the hotel, then try another cell.',
   /** A committed Cell that is empty or 0. */

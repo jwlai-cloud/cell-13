@@ -46,7 +46,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 12.2, 12.6, 15.1_
 
-- [ ] 3. Game state: start cell, focus on level start, solved hold, haunted ink
+- [x] 3. Game state: start cell, focus on level start, solved hold, haunted ink
   - In `src/state/gameState.ts` select `startCell(...)` on every Level load, restart, Next and Start; add `levelStartTick` to `Snapshot`; pass `forceHaunted` to `deriveSceneState` until the first commit; fire `onSolved` only while `scene.haunted.active` is false; send `finale` with the `solved` flow event.
   - In `src/ui/ledger/Ledger.ts` focus the Formula_Bar when `levelStartTick` changes (not while the phase is `title`, `complete` or `end`) and set `data-haunted` from the scene; add the haunted note ink (`HAUNT_INK` from `uiCopy.ts`) and the "The hotel is calm again" announcement.
   - Change the global cycle note in `src/auditor/rules.ts` to the design text and keep it at most 120 characters.
