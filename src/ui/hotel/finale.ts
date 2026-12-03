@@ -8,11 +8,17 @@ export const UNFOLD_SECONDS = 1.2;
 export const FLY_SECONDS = 2;
 /** The Shadow_Figure rises for 1 s, tips his hat once for 1 s, then sinks for 1 s. */
 export const FIGURE_RISE_AT = 0;
-export const HAT_TIP_AT = 1;
-export const FIGURE_SINK_AT = 2.1;
-export const FLY_AT = 0.6;
-/** The Finale ends here; the End_Card callback runs at this time. */
-export const FINALE_SECONDS = 3;
+export const HAT_TIP_AT = 1.2;
+export const FIGURE_SINK_AT = 3.6;
+/** The Guests leave once the shutters are open, so they fly into a lit room. */
+export const FLY_AT = UNFOLD_SECONDS;
+/**
+ * The Finale ends here and the End_Card callback runs. Five seconds, with or without reduced motion, so
+ * the Player sees the open room before the card slides in (play-test 16, item 3).
+ */
+export const FINALE_SECONDS = 5;
+/** The camera tilts up to the roof over this long (not under reduced motion), then holds. */
+export const CAMERA_LIFT_SECONDS = 1.6;
 
 export type FinaleStep = 'unfold' | 'burst' | 'rise' | 'fly' | 'tipHat' | 'sink' | 'done';
 
@@ -40,3 +46,24 @@ export function unfoldProgress(elapsed: number): number {
   if (!Number.isFinite(elapsed) || elapsed <= 0) return 0;
   return elapsed >= UNFOLD_SECONDS ? 1 : elapsed / UNFOLD_SECONDS;
 }
+
+/**
+ * How far the camera has tilted up to the roof, 0..1, at `elapsed` seconds into the Finale (ease in and
+ * out over CAMERA_LIFT_SECONDS, then held at 1). Always 0 under reduced motion: the camera never moves.
+ */
+export function cameraLift(elapsed: number, reducedMotion: boolean): number {
+  if (reducedMotion || !Number.isFinite(elapsed) || elapsed <= 0) return 0;
+  if (elapsed >= CAMERA_LIFT_SECONDS) return 1;
+  const t = elapsed / CAMERA_LIFT_SECONDS;
+  return t * t * (3 - 2 * t);
+}
+
+/** How the lifted camera differs from the normal framing at full lift. */
+export const CAMERA_LIFT = {
+  /** Share of the way the look-at point moves from the building centre to the Thirteenth_Room. */
+  towardRoom: 0.75,
+  /** Degrees the camera drops so it looks up at the roof. */
+  elevationDeg: -8,
+  /** The camera comes this much closer (share of the fitted distance). */
+  closer: 0.3,
+} as const;

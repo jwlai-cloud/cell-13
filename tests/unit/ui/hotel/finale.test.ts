@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CAMERA_LIFT,
+  CAMERA_LIFT_SECONDS,
+  cameraLift,
   FINALE_SECONDS,
   FINALE_STEPS,
   FIGURE_SINK_AT,
@@ -66,5 +69,25 @@ describe('Finale timeline (Haunting 10.1 to 10.4)', () => {
     const times = FINALE_STEPS.map((s) => s.at);
     expect([...times].sort((a, b) => a - b)).toEqual(times);
     expect(FINALE_STEPS[FINALE_STEPS.length - 1]!.step).toBe('done');
+  });
+
+  // Play-test 16, item 3: the End_Card covered the room the moment it opened.
+  it('waits 5 s before the End_Card, and the Guests fly into a room that is already open', () => {
+    expect(FINALE_SECONDS).toBe(5);
+    expect(FLY_AT).toBeGreaterThanOrEqual(UNFOLD_SECONDS);
+    expect(run(4.9)).not.toContain('done');
+    expect(run(5.05)).toContain('done');
+  });
+
+  it('tilts the camera up to the roof and holds it there, and never moves it under reduced motion', () => {
+    expect(cameraLift(0, false)).toBe(0);
+    const mid = cameraLift(CAMERA_LIFT_SECONDS / 2, false);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    expect(cameraLift(CAMERA_LIFT_SECONDS, false)).toBe(1);
+    expect(cameraLift(FINALE_SECONDS, false)).toBe(1);
+    expect(CAMERA_LIFT_SECONDS).toBeLessThan(FINALE_SECONDS);
+    for (const t of [0, 0.5, CAMERA_LIFT_SECONDS, FINALE_SECONDS]) expect(cameraLift(t, true)).toBe(0);
+    expect(CAMERA_LIFT.elevationDeg).toBeLessThan(0);
   });
 });

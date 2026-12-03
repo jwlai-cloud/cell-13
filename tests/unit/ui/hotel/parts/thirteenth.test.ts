@@ -6,6 +6,7 @@ import {
   SHUTTER_OPEN_ANGLE,
   THIRTEENTH_HEIGHT,
   THIRTEENTH_LIGHT,
+  THIRTEENTH_SCALE,
   THIRTEENTH_WIDTH,
 } from '../../../../../src/ui/hotel/parts/thirteenth';
 import { UNFOLD_SECONDS } from '../../../../../src/ui/hotel/finale';
@@ -67,8 +68,8 @@ describe('Thirteenth_Room', () => {
     part.unfold(UNFOLD_SECONDS);
     expect(part.amount).toBe(1);
     const body = parent.getObjectByName('thirteenth-body')!;
-    expect(body.scale.x).toBeCloseTo(1, 5);
-    expect(body.scale.y).toBeCloseTo(1, 5);
+    expect(body.scale.x).toBeCloseTo(THIRTEENTH_SCALE, 5);
+    expect(body.scale.y).toBeCloseTo(THIRTEENTH_SCALE, 5);
     expect(part.light.intensity).toBe(THIRTEENTH_LIGHT);
     part.unfold(UNFOLD_SECONDS + 5);
     expect(part.amount).toBe(1);

@@ -42,7 +42,7 @@ import { createFogPart, type FogPart } from './parts/fog';
 import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker, stormShake } from './haunt';
 import { createShadowPart, type ShadowPart } from './parts/shadow';
 import { createThirteenthPart, type ThirteenthPart } from './parts/thirteenth';
-import { FLY_SECONDS, finaleStepsDue, type FinaleStep } from './finale';
+import { CAMERA_LIFT, FLY_SECONDS, cameraLift, finaleStepsDue, type FinaleStep } from './finale';
 import type { ModelLibrary } from './models/library';
 import { createLanternsPart, type LanternsPart } from './parts/lanterns';
 import { FENCE_OFFSET, createYardPart, yardLayout, type YardPart } from './parts/yard';
@@ -309,7 +309,10 @@ export function createHotel(
   // The Finale: the Thirteenth_Room above the roof, the state of the sequence and the End_Card callback.
   let thirteenth: ThirteenthPart | null = null;
   let finaleState: 'idle' | 'running' | 'open' = 'idle';
-  let finaleTimeline: { elapsed: number; last: number } | null = null;
+  // `still`: reduced motion. The room shows open at once, nothing moves, and only the 5 s wait runs.
+  let finaleTimeline: { elapsed: number; last: number; still: boolean } | null = null;
+  // Seconds since the Finale began, for the camera tilt up to the roof; null when the camera is not lifted.
+  let finaleLiftElapsed: number | null = null;
   let finaleGuestIds: string[] = [];
   let finaleDone: (() => void) | null = null;
   let slotHover: SlotHover | null = null;
@@ -383,6 +386,7 @@ export function createHotel(
     thirteenth = null;
     finaleState = 'idle';
     finaleTimeline = null;
+    finaleLiftElapsed = null;
     finaleGuestIds = [];
     finaleDone = null;
     lastStartTick = 0;
@@ -434,10 +438,22 @@ export function createHotel(
   let buildingCentreX = 0;
   let buildingFloors = 3;
   let cameraDistance = 40;
-  const placeCamera = (angles: { azimuthDeg: number; elevationDeg: number }): void => {
-    cameraBase.copy(cameraPositionFor(target, angles, cameraDistance));
+  const liftLook = new THREE.Vector3();
+  const roomWorld = new THREE.Vector3();
+  // `lift` 0..1 tilts the camera up to the Thirteenth_Room during the Finale (play-test 16, item 3).
+  const placeCamera = (angles: { azimuthDeg: number; elevationDeg: number }, lift = 0): void => {
+    let look = target;
+    let view = angles;
+    let distance = cameraDistance;
+    if (lift > 0 && thirteenth) {
+      thirteenth.object.getWorldPosition(roomWorld);
+      look = liftLook.copy(target).lerp(roomWorld, CAMERA_LIFT.towardRoom * lift);
+      view = { azimuthDeg: angles.azimuthDeg, elevationDeg: angles.elevationDeg + CAMERA_LIFT.elevationDeg * lift };
+      distance = cameraDistance * (1 - CAMERA_LIFT.closer * lift);
+    }
+    cameraBase.copy(cameraPositionFor(look, view, distance));
     camera.position.copy(cameraBase);
-    camera.lookAt(target);
+    camera.lookAt(look);
     camera.updateMatrixWorld(true);
   };
   const fitCamera = (): void => {
@@ -476,6 +492,7 @@ export function createHotel(
     celebration?.reset();
     shadow?.sink();
     finaleTimeline = null;
+    finaleLiftElapsed = null;
     finaleDone = null;
     finaleState = 'idle';
   };
@@ -511,12 +528,16 @@ export function createHotel(
       const from = finaleTimeline.last;
       finaleTimeline.elapsed += Math.min(dt, 0.1);
       finaleTimeline.last = finaleTimeline.elapsed;
-      thirteenth?.unfold(finaleTimeline.elapsed);
+      const still = finaleTimeline.still;
+      if (!still) thirteenth?.unfold(finaleTimeline.elapsed);
       for (const step of finaleStepsDue(from, finaleTimeline.elapsed)) {
+        // Under reduced motion the room is already open and nothing moves; only the wait runs out.
+        if (still && step !== 'done') continue;
         runFinaleStep(step);
         if (finaleTimeline === null) break;
       }
     }
+    if (finaleLiftElapsed !== null) finaleLiftElapsed += Math.min(dt, 0.1);
     // Haunt strength eases over SKY_SECONDS toward the target.
     if (hauntElapsed < SKY_SECONDS) {
       hauntElapsed += dt;
@@ -574,7 +595,10 @@ export function createHotel(
     lightning.tick(dt * 1000, reducedMotion);
     // Camera: a slow Drift round the target (none under reduced motion), then the Storm shake on top (0.25 s,
     // 0.05 at most, never under reduced motion). Hover reads this live camera every frame.
-    if (facade) placeCamera(reducedMotion ? BASE_ANGLES : driftAngles(now));
+    if (facade) {
+      const lift = finaleLiftElapsed === null ? 0 : cameraLift(finaleLiftElapsed, reducedMotion);
+      placeCamera(reducedMotion ? BASE_ANGLES : driftAngles(now), lift);
+    }
     const shake = !reducedMotion && lightning.stormElapsed >= 0 ? stormShake(lightning.stormElapsed) : null;
     camera.position.set(cameraBase.x + (shake?.x ?? 0), cameraBase.y + (shake?.y ?? 0), cameraBase.z);
     camera.updateMatrixWorld(true);
@@ -947,14 +971,20 @@ export function createHotel(
         finaleGuestIds = state.guests.map((g) => g.guestId);
         if (firstRender) {
           showFinaleOpen();
+          finaleLiftElapsed = Number.POSITIVE_INFINITY;
         } else if (reducedMotion) {
-          // Reduced motion: the open room, the Guests at it and a steady brightening at once.
+          // Reduced motion: the open room, the Guests at it and a steady brightening at once, no camera
+          // move, and the same 5 s wait before the End_Card (play-test 16, item 3).
           showFinaleOpen();
           shadow?.sink();
           celebration?.start(() => {}, { big: true });
+          finaleState = 'running';
+          finaleTimeline = { elapsed: 0, last: -1, still: true };
+          finaleLiftElapsed = 0;
         } else {
           finaleState = 'running';
-          finaleTimeline = { elapsed: 0, last: -1 };
+          finaleTimeline = { elapsed: 0, last: -1, still: false };
+          finaleLiftElapsed = 0;
         }
       } else if (!state.finale.active && finaleState !== 'idle') {
         endFinale();
@@ -982,10 +1012,12 @@ export function createHotel(
       backdrop.setReducedMotion(on);
       particles.setReducedMotion(on);
       celebration?.setReducedMotion(on);
-      // Reduced motion switched on mid-Finale: jump to the end state and run the End_Card callback.
-      if (on && finaleState === 'running') {
+      // Reduced motion switched on mid-Finale: jump to the end state but keep the 5 s wait for the End_Card.
+      if (on && finaleState === 'running' && finaleTimeline && !finaleTimeline.still) {
         shadow?.sink();
-        completeFinale();
+        thirteenth?.open();
+        flyGuests(0);
+        finaleTimeline.still = true;
       }
     },
     celebrate(cb: () => void): void {

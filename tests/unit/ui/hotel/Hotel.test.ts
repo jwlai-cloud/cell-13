@@ -260,7 +260,11 @@ describe('Hotel Finale (Haunting 9.7, 9.11, 10.1 to 10.4, 10.8, 10.9)', () => {
   it('under reduced motion shows the end state at once: room open, Guests placed, steady glow, no flight', () => {
     expect(hotelSource).toContain('} else if (reducedMotion) {');
     expect(hotelSource).toContain('flyGuests(0)');
-    expect(hotelSource).toContain("if (on && finaleState === 'running') {");
+    expect(hotelSource).toContain("if (on && finaleState === 'running' && finaleTimeline && !finaleTimeline.still) {");
+    // Play-test 16, item 3: reduced motion keeps the same 5 s wait before the End_Card, with no camera move.
+    expect(hotelSource).toContain("finaleTimeline = { elapsed: 0, last: -1, still: true };");
+    expect(hotelSource).toContain("if (still && step !== 'done') continue;");
+    expect(hotelSource).toContain('cameraLift(finaleLiftElapsed, reducedMotion)');
   });
 
   it('puts the room away again when the Finale is no longer active, and on every Level load', () => {

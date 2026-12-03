@@ -209,7 +209,7 @@ describe('building matrix', () => {
 
 describe('the Hotel camera at run time (Mansion 4.6, 4.9)', () => {
   it('drifts only without reduced motion, and puts the Storm shake on top', () => {
-    expect(hotelSource).toContain('placeCamera(reducedMotion ? BASE_ANGLES : driftAngles(now))');
+    expect(hotelSource).toContain('placeCamera(reducedMotion ? BASE_ANGLES : driftAngles(now), lift)');
     expect(hotelSource).toContain('cameraBase.x + (shake?.x ?? 0)');
   });
 
