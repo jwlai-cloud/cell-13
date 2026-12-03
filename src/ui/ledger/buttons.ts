@@ -1,6 +1,7 @@
 // Formula_Buttons (Mansion design L, Requirement 14; handovers/15 "brass keys"): round brass keys like an
 // old cash register. Digits form a 5-wide keypad, then one row of `=`, `SUM(`, `)`, `⌫` and the green
-// Enter bell. Only the buttons the Level needs are shown. Every key calls `preventDefault()` on
+// Enter bell. When digits and formula symbols are both shown (Level 4, Sandbox), all keys share one
+// dense wrapping row instead, so the Ledger column fits in 720 px. Only the buttons the Level needs are shown. Every key calls `preventDefault()` on
 // `mousedown`, so pressing it never blurs the Formula_Bar and never cancels the Draft.
 import type { FormulaButton } from '../../guide/draftEdit';
 import { FORMULA_BUTTON_LABELS } from '../../auditor/uiCopy';
@@ -20,6 +21,13 @@ export const BUTTONS_CSS = `
 .c13-keys .c13-key-word { font: 400 18px ${DISPLAY_FONT}; }
 .c13-keys .c13-key-enter { min-width: 104px; color: #ffffff; border-color: #134d1f; font: 700 18px ${DISPLAY_FONT};
   background: radial-gradient(circle at 35% 30%, #3fa553, ${T.enterGreen} 65%, #17541f); }
+.c13-keys[data-dense] .c13-keyrow { gap: 5px; max-width: 352px; }
+.c13-keys[data-dense] .c13-key-enter { min-width: 96px; }
+.c13-ledger:has(.c13-keys[data-dense]) { gap: 5px; }
+.c13-ledger:has(.c13-keys[data-dense]) .c13-margin { font-size: 19px; line-height: 1.15; }
+.c13-ledger:has(.c13-keys[data-dense]) .c13-rack:not(.c13-rack-small) .c13-cell { height: 70px; padding: 2px 6px; }
+.c13-ledger:has(.c13-keys[data-dense]) .c13-rack:not(.c13-rack-small) .c13-num,
+.c13-ledger:has(.c13-keys[data-dense]) .c13-rack:not(.c13-rack-small) .c13-val { font-size: 24px; }
 .c13-reduced .c13-keys button { transition: none; }
 .c13-reduced .c13-keys button:active { transform: none; }
 `;
@@ -48,6 +56,13 @@ export function buttonLabel(b: FormulaButton): { text: string; name: string } {
     case 'enter':
       return L.enter;
   }
+}
+
+/** True when the keypad shows digits and at least one formula symbol (`=`, `SUM(` or `)`). */
+export function isDenseKeypad(buttons: readonly FormulaButton[]): boolean {
+  const hasDigit = buttons.some((b) => b.kind === 'digit');
+  const hasSymbol = buttons.some((b) => b.kind === '=' || b.kind === 'SUM(' || b.kind === ')');
+  return hasDigit && hasSymbol;
 }
 
 export type FormulaButtons = {
@@ -91,6 +106,18 @@ export function createFormulaButtons(deps: ButtonsDeps): FormulaButtons {
       element.replaceChildren();
       const digits = buttons.filter((b) => b.kind === 'digit');
       const rest = buttons.filter((b) => b.kind !== 'digit');
+      // Dense: digits together with formula symbols (Level 4, Sandbox). One wrapping row of up to seven
+      // keys saves a whole row of height so the Ledger column fits in 720 px.
+      const dense = isDenseKeypad(buttons);
+      if (dense) element.dataset['dense'] = 'true';
+      else delete element.dataset['dense'];
+      if (dense) {
+        const row = document.createElement('div');
+        row.className = 'c13-keyrow';
+        for (const b of [...digits, ...rest]) row.appendChild(make(b));
+        element.appendChild(row);
+        return;
+      }
       for (let i = 0; i < digits.length; i += 5) {
         const row = document.createElement('div');
         row.className = 'c13-keyrow';

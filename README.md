@@ -20,13 +20,13 @@ The game is a static site. It has no backend, no accounts, no API keys and no ru
 
 ## How to play
 
-1. The game opens on the Title_Card ("Cell 13", one line and a **Start** button). Start also unlocks sound.
-2. Level 1 begins with cell **B2** selected. A goal bar above the ledger lists what to do, and the target cell pulses until you type in it.
-3. Click a cell, or move between cells with the arrow keys.
-4. Type a value into the formula bar. Press **Enter** to commit it, or **Escape** to throw the edit away.
+1. The game opens on the Title_Card ("Cell 13", one line and a **Start** button) over the title backdrop. Start also unlocks sound.
+2. Level 1 is guided. The screen dims except for room B2 and its key, a pointing hand shows where to click, and the ghost says each step: click my room, type a number, press Enter. A **Skip tutorial** link is always there. The tutorial runs once per page load.
+3. Select a cell by clicking its room in the hotel, its key in the ledger, or with the arrow keys.
+4. Build the value with the brass Formula_Buttons under the formula bar (digits for Level 1, `=` for Level 2, `=`, `SUM(` and `)` from Level 3) or type it into the formula bar. While a formula that starts with `=` is open, clicking a room types its address (for example `A1`), and dragging from one room to another types a range (for example `A1:C1`). Press **Enter** (the green button or the key) to commit, or **Escape** to throw the edit away. While you type, the hotel shows a faint preview of what Enter will do.
 5. Watch the hotel. A room bound to a cell lights up when that cell holds a number above 0.
-6. Read the red-ink notes from the Night Auditor in the ledger margin. Each note ends with the next thing to try. **Hint** and **Restart** buttons are always there.
-7. When a level is solved, a "Level complete" card appears. Press **Next room** to move on. Solving Level 5 opens the hidden thirteenth room and an end card, then a free-play sandbox.
+6. Read the instruction line above the key rack. It always says the next thing to do. A wrong try gets a short line from the guest in its speech bubble. **Hint** and **Restart** buttons are always there; the Hint button pulses after two wrong tries or after 20 seconds with no edit, and the hint opens by itself after three wrong tries.
+7. When a level is solved, a "Level complete" card appears with up to three Stars: one for solving, one for solving without a hint and one for solving in under a minute. Missing Stars say why. Press **Next room** to move on. Solving Level 5 opens the hidden thirteenth room and an end card with your Star total, then a free-play sandbox (no Stars there).
 
 The goal bar above the ledger reads "Level N of 5" with the level name, and lists the goals with tick boxes.
 
@@ -112,8 +112,23 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `storedSolution` | `Array<{ cell: CellAddress; text: string }>` | An ordered list of cell edits that solves the level. Tests check that it does. |
 | `notes` | `{ opening: string; hint: string; solved: string }` | The Night Auditor's notes for this level. |
 | `notes.opening` | `string` | Shown when the level starts. |
-| `notes.hint` | `string` | Shown after 20 seconds with no edit. |
-| `notes.solved` | `string` | Shown when the level is complete. |
+| `notes.hint` | `string` | Shown when the player presses Hint. After 20 seconds with no edit the Hint button pulses; it no longer opens the hint by itself. |
+| `notes.solved` | `string` | Shown on the Level complete card. |
+| `guide` | `object` (optional) | How much the game guides this level. |
+| `guide.mode` | `"steps" \| "nudge" \| "goal"` | `steps` spells out each step in the instruction line, `nudge` shows the opening note, `goal` shows the first unmet goal label. |
+| `guide.buttons` | `Array<"digits" \| "=" \| "SUM(" \| ")">` | Which Formula_Buttons to show. `⌫` and Enter are always shown. |
+| `guide.tutorial` | `boolean` (optional) | Run the guided tutorial on this level (Level 1). |
+| `guide.answer` | `string` (optional) | In `goal` mode, the second Hint press shows this text. |
+
+Example (Level 5):
+
+```json
+"guide": {
+  "mode": "goal",
+  "buttons": ["=", "SUM(", ")"],
+  "answer": "Try =SUM(B1:B2) in C3. Seven and six make 13. Then press Enter."
+}
+```
 
 `CellAddress` is a column letter followed by a row number, such as `"B2"`.
 

@@ -125,7 +125,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 4: Screenshots, checks and documentation
 
-- [ ] 10. Screenshots against the concept art, visual fixes, frame rate, README, Dev_Log and push
+- [x] 10. Screenshots against the concept art, visual fixes, frame rate, README, Dev_Log and push
   - With the Browser_Checker at 1280 by 720, capture `mansion-title.png` (`?`, no interaction), `mansion-level1-lit.png` (`?title=0&level=1&solved=1`), `mansion-level2-solved.png` (`?title=0&level=2&solved=1`), `mansion-level4-haunted.png` (`?title=0&level=4`) and `mansion-level5-solved.png` (`?title=0&level=5&solved=1`) into `docs/screenshots/`; click "Mute" before any other interaction on every page you interact with; put each next to the Concept_Art, list the differences, fix the biggest one, and log what was fixed.
   - On one `?title=0` page (Mute first), play all five Levels with the mouse only, time the first play of Level 1 (under 20 s with the Tutorial), and check that the Ledger column does not overflow; log the results and fix any failure.
   - Measure the average fps over 5 s in the title view, Level 1 lit, Level 4 haunted and Level 5 solved, and record the numbers with the machine description in `docs/kiro-development.md`; fix or report anything under 30. Close the page when done.

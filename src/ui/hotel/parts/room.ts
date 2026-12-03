@@ -145,7 +145,7 @@ export function flickerFactor(timeSec: number, phase: number): number {
 export const WALLPAPERS: readonly number[] = [PALETTE.wineLit, PALETTE.wine];
 
 /** Room point light (Mansion design H): amber, short reach, eased with the lamp and off with the haunt. */
-export const ROOM_LIGHT_INTENSITY = 6;
+export const ROOM_LIGHT_INTENSITY = 3.5;
 export const ROOM_LIGHT_DISTANCE = 3.2;
 export const ROOM_LIGHT_DECAY = 2;
 /** Red velvet curtains at the sides of the arch: width and inset from the Room edge. */
@@ -746,13 +746,14 @@ export function createRoomPart(
     if (roomLight) roomLight.intensity = lit ? ROOM_LIGHT_INTENSITY * (0.6 + 0.4 * k) * f : 0;
     // A Loop_Room's wall light flickers at a fixed low level while haunted (never above 0.45 emissive).
     const wallFlicker = flickerLevel > 0 ? flickerLevel * 0.5 * hauntK : 0;
-    wallMat.emissiveIntensity = (baseIntensity > 0 ? (0.3 + 0.25 * k) * f : 0) + wallFlicker;
-    floorMat.emissiveIntensity = baseIntensity > 0 ? (0.2 + 0.15 * k) * f : 0;
+    // Kept low (task 10 screenshot fix) so the wine damask stays visible instead of washing to peach.
+    wallMat.emissiveIntensity = (baseIntensity > 0 ? (0.14 + 0.1 * k) * f : 0) + wallFlicker;
+    floorMat.emissiveIntensity = baseIntensity > 0 ? (0.1 + 0.08 * k) * f : 0;
     for (const m of glowMats) {
       m.emissive.set(k > 0.5 ? PALETTE.amberDeep : PALETTE.amber);
       m.emissiveIntensity = lit ? (0.9 + 0.7 * k) * f : 0;
     }
-    glowMat.opacity = lit ? (0.3 + 0.25 * k) * f : 0;
+    glowMat.opacity = lit ? (0.08 + 0.07 * k) * f : 0;
     labelMat.color.setScalar(baseIntensity > 0 && lampOn > 0.5 ? 1 : options.empty ? 0.42 : 0.55);
     const amount = baseIntensity > 0 ? lampOn : 0;
     if (amount !== propsLit) {
