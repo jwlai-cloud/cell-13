@@ -26,15 +26,23 @@ The game is a static site. It has no backend, no accounts, no API keys and no ru
 4. Type a value into the formula bar. Press **Enter** to commit it, or **Escape** to throw the edit away.
 5. Watch the hotel. A room bound to a cell lights up when that cell holds a number above 0.
 6. Read the red-ink notes from the Night Auditor in the ledger margin. Each note ends with the next thing to try. **Hint** and **Restart** buttons are always there.
-7. When a level is solved, a "Level complete" card appears. Press **Next room** to move on. After the last level, an end card opens a free-play sandbox.
+7. When a level is solved, a "Level complete" card appears. Press **Next room** to move on. Solving Level 5 opens the hidden thirteenth room and an end card, then a free-play sandbox.
 
-Levels in this version:
+The goal bar above the ledger reads "Level N of 5" with the level name, and lists the goals with tick boxes.
+
+Five levels in this version:
 
 - **Level 1, "Lights On"**: put a number in the room's cell and the room lights up.
 - **Level 2, "The Corridor"**: point one room's cell at another with a reference such as `=A1`. A corridor grows between the two rooms and a guest walks along it.
 - **Level 3, "The Long Table"**: three ghosts hold 4, 7 and 9 in A1, B1 and C1. Write `=SUM(A1:C1)` in B2. The dining room widens across three slots and the ghosts sit down, one per seat. A plain number in B2 does not count, even if it equals the total.
+- **Level 4, "The Loop"**: three rooms on floor 2 wait on each other in a circle, so the hotel opens haunted. Break the loop so all three rooms light. The notes nudge but do not give the answer.
+- **Level 5, "Cell 13"**: make C3 equal exactly 13 with a formula. Typing 13 does not count, and several formulas work. Solving it unfolds a thirteenth room on the roof, the ghosts fly up to it, and the end card opens a sandbox on the full grid.
 
-Controls: mouse and keyboard only. The ledger has a **Mute** button, a music switch, a volume control and a **Reduced motion** switch, all reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
+### The haunting
+
+When a formula loops back on itself (for example `A2` points at `C2`, `B2` at `A2` and `C2` at `B2`), the hotel is haunted. The sky turns red, red eyes open in the windows, lamps go out, the loop rooms flicker, the ghosts are frightened, a huge shadow of the Night Auditor rises behind the roof, lightning flashes and the music drops to a slow waltz. It always ends the moment the loop is broken, and the hotel returns to its calm state. In the calm state there is a far flash of lightning and a bat across the moon every 20 to 40 seconds. With reduced motion switched on there is no shake and no flash.
+
+Controls: mouse and keyboard only (click a cell or use the arrow keys, type in the formula bar, **Enter** to commit, **Escape** to cancel). The ledger has a **Mute** button, a music switch, a volume control and a **Reduced motion** switch, all reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
 
 ## Debug query
 
@@ -42,12 +50,13 @@ For development and screenshots, the game reads optional URL parameters at load.
 
 | Parameter | Values | Effect |
 |---|---|---|
-| `level` | `1`, `2` or `3` | Start on that level. |
+| `level` | `1` to `5` | Start on that level. |
 | `solved` | `0` or `1` | With `1`, apply the level's `storedSolution` before the first render. |
 | `flash` | `0` or `1` | With `1`, force the lightning flash on the first frame. |
 | `title` | `0` or `1` | With `0`, skip the Title_Card and go straight to play. The default is `1`. |
+| `haunted` | `0` or `1` | With `1`, force the haunted state until the first commit. |
 
-Unknown or invalid values fall back to the defaults (`level=1`, `solved=0`, `flash=0`, `title=1`). Example: `http://localhost:5173/cell-13/?title=0&level=3&solved=1`.
+Unknown or invalid values fall back to the defaults (`level=1`, `solved=0`, `flash=0`, `title=1`, `haunted=0`). Example: `http://localhost:5173/cell-13/?title=0&level=3&solved=1`.
 
 ## Formula features
 
@@ -62,7 +71,7 @@ Supported in this version:
 
 Anything else is rejected with a red-ink stamp on the cell that names the problem. That includes negative numbers, decimals, numbers above 999, and references to cells outside the grid. A chain of references that loops back on itself is marked as a cycle, and every cell in or depending on the loop gets the value 0.
 
-Not yet supported (planned for later versions): arithmetic operators, functions other than `SUM` such as `IF`, two-dimensional ranges, text values, undo, save and resume, and the ending.
+Not yet supported (planned for later versions): arithmetic operators, functions other than `SUM` such as `IF`, two-dimensional ranges, text values, undo, save and resume.
 
 Formulas are parsed by a hand-written tokenizer and parser. They are never run with `eval`, `Function` or any other dynamic code execution.
 
@@ -96,6 +105,10 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `objectives[]` (`guestReachesRoom`) | `{ kind: "guestReachesRoom"; guestId: string; sourceRoomId: string; targetRoomId: string }` | Met while the source room is lit and the target room's cell is a direct reference to the source room's cell. A plain number in the target cell does not count, even if it lights the room. |
 | `objectives[]` (`roomSumsRooms`) | `{ kind: "roomSumsRooms"; roomId: string; sourceRoomIds: string[] }` | Met while every source room is lit, the dining room's cell depends on every source room's cell (for example `=SUM(A1:C1)`), and its value is above 0. A plain number in the dining room's cell does not count, even if it equals the total. |
 | `objectives[].label` | `string` (optional) | Plain-words text for the goal checklist, at most 80 characters. Works on every objective kind. |
+| `objectives[]` (`noCycle`) | `{ kind: "noCycle" }` | Met while no cell in the grid is part of a circular reference. |
+| `objectives[]` (`roomsLit`) | `{ kind: "roomsLit"; roomIds: string[] }` | Met while every listed room's cell holds a number above 0. |
+| `objectives[]` (`cellEqualsViaFormula`) | `{ kind: "cellEqualsViaFormula"; cell: CellAddress; value: number }` | Met while the cell evaluates to `value` and its text is a formula (starts with `=`). Typing the number itself does not count. |
+| `finale` | `"thirteenthRoom"` (optional) | Played when the level is solved: the hidden thirteenth room unfolds on the roof, the ghosts fly up to it, and the end card opens the sandbox. |
 | `storedSolution` | `Array<{ cell: CellAddress; text: string }>` | An ordered list of cell edits that solves the level. Tests check that it does. |
 | `notes` | `{ opening: string; hint: string; solved: string }` | The Night Auditor's notes for this level. |
 | `notes.opening` | `string` | Shown when the level starts. |
@@ -103,6 +116,35 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `notes.solved` | `string` | Shown when the level is complete. |
 
 `CellAddress` is a column letter followed by a row number, such as `"B2"`.
+
+### Level 4 and Level 5 examples
+
+Level 4 opens haunted because its starting cells loop. Its two objectives use `noCycle` and `roomsLit`:
+
+```json
+{
+  "id": "level-4",
+  "initialCells": { "A2": "=C2", "B2": "=A2", "C2": "=B2" },
+  "objectives": [
+    { "kind": "noCycle", "label": "Break the loop" },
+    { "kind": "roomsLit", "roomIds": ["room-a2", "room-b2", "room-c2"], "label": "Light all three rooms on floor 2" }
+  ]
+}
+```
+
+Level 5 uses `cellEqualsViaFormula` and the `finale` field:
+
+```json
+{
+  "id": "level-5",
+  "finale": "thirteenthRoom",
+  "objectives": [
+    { "kind": "cellEqualsViaFormula", "cell": "C3", "value": 13, "label": "Make C3 equal 13 with a formula. Typing 13 does not count." }
+  ]
+}
+```
+
+Both are excerpts. A real level file also needs every field in the table above.
 
 ### Complete example
 

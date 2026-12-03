@@ -612,3 +612,8 @@ Work driven from the `living-cells` spec in `.kiro/specs/living-cells/`, with th
 - Frame rates (real Chrome window, Apple M1 Pro, 16 GB, 1280x720, `requestAnimationFrame` count over 5 s, one Mute click only on the first page before screenshots): calm title view 119.4 fps, haunted Level 4 start 119.9 fps, calm Level 5 120.0 fps, Level 5 solved 120.1 fps. The display caps at 120 Hz, so these show headroom, not a maximum. Nothing is under 30 fps. These numbers are from a fast machine and say nothing about slow ones.
 - Console: the usual single 404 (favicon) and Three.js deprecation warnings. The dev server was stopped by PID and the page closed.
 - Result: `npm test` 99 files, 926 tests passed; `npx tsc --noEmit` and `npm run build` passed.
+
+### Haunting task 12: README, Dev_Log, final checks and push (2026-12-03, Kiro CLI)
+- This task ran in Kiro CLI. `README.md` now describes five levels and the "Level N of 5" goal bar, the haunting, Levels 4 and 5, the `noCycle`, `roomsLit` and `cellEqualsViaFormula` objective kinds, the `finale` field with a Level 4 and a Level 5 excerpt, the debug parameters `level` (1 to 5) and `haunted`, and the controls. The "and the ending" line in the not-yet-supported list is gone, since the ending exists. The Level 4 and 5 text nudges and does not give a formula.
+- No browser check and no sound change in this task.
+- Result: `npm test` 99 files, 926 tests passed; `npx tsc --noEmit` and `npm run build` passed (the build prints the existing 500 kB chunk warning). The Pages workflow and live URL are checked after the push, see below.

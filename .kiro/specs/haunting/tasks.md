@@ -122,7 +122,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit the screenshots and fixes.
   - _Requirements: 3.12, 13.8, 15.5, 15.6, 15.7, 15.8_
 
-- [ ] 12. README, Dev_Log, final checks, push and stop
+- [x] 12. README, Dev_Log, final checks, push and stop
   - Update `README.md`: five levels (including "Level N of 5"), the haunting, the new objective kinds and the `finale` field with a Level 4 and a Level 5 example, the debug parameters `level` (1 to 5) and `haunted`, and the controls.
   - Add the final Dev_Log entry, run `npm test` and `npx tsc --noEmit` one last time, push to `main`, confirm the Pages workflow succeeds and the live URL loads.
   - Then STOP and ask the user to review. Do not start another spec.
