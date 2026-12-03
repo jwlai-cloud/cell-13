@@ -148,6 +148,8 @@ export const WALLPAPERS: readonly number[] = [PALETTE.wineLit, PALETTE.wine];
 export const ROOM_LIGHT_INTENSITY = 3.5;
 export const ROOM_LIGHT_DISTANCE = 3.2;
 export const ROOM_LIGHT_DECAY = 2;
+/** Emissive lift on lit, non-glowing furniture, as a share of its own colour (play-test 16, item 4). */
+export const FURNITURE_FILL = 0.3;
 /** Red velvet curtains at the sides of the arch: width and inset from the Room edge. */
 export const CURTAIN_WIDTH = 0.3;
 export const CURTAIN_INSET = 0.22;
@@ -761,6 +763,13 @@ export function createRoomPart(
       for (const f of furniture) {
         f.prop?.setLit(amount);
         f.placed?.setLit(amount);
+        // Play-test 16, item 4: a soft self-lift so lit furniture reads against the wallpaper.
+        if (f.placed && !f.item.glow) {
+          for (const m of f.placed.materials) {
+            m.emissive.copy(m.color);
+            m.emissiveIntensity = FURNITURE_FILL * amount;
+          }
+        }
       }
     }
   };

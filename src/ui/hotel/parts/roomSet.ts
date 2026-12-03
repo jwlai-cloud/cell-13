@@ -91,39 +91,47 @@ export function seatX(i: number, n: number): number {
  */
 export function roomSetItems(kind: RoomSetKind, slots = 1): readonly RoomSetItem[] {
   switch (kind) {
+    // Play-test 16, item 4: every piece is about a third bigger, and the pieces beside the Guest's place
+    // (|x| past GUEST_ZONE.halfWidth) stand forward near the arch, so they read from the street.
     case 'bedroom':
       return [
-        item('bed', 'bed', -0.62, -0.62, 0.5, { maxWidth: BED_MAX_WIDTH, maxDepth: 1.1, canopy: true }),
-        item('lampTable', 'lamp', 0.85, -0.85, 0.55, { maxWidth: 0.45, maxDepth: 0.45, glow: true }),
-        item('pictureFrame', null, 0.75, -1.16, 0.45, { y: 0.95, maxWidth: 0.6, maxDepth: 0.1 }),
+        item('bed', 'bed', -0.62, -0.5, 0.7, { maxWidth: BED_MAX_WIDTH, maxDepth: 1.1, canopy: true }),
+        item('lampTable', 'lamp', 0.86, 0.35, 0.8, { maxWidth: 0.5, maxDepth: 0.5, glow: true }),
+        item('pictureFrame', null, 0.7, -1.16, 0.6, { y: 0.9, maxWidth: 0.75, maxDepth: 0.1 }),
         item('rug', null, 0.1, -0.15, 0.03, { maxWidth: 1.6, maxDepth: 1.0 }),
       ];
     case 'library':
       return [
-        item('bookshelf', 'bookshelf', -0.68, -0.98, 1.6, { maxWidth: 1.0, maxDepth: 0.4 }),
-        item('books', null, 0.02, -1.0, 0.18, { maxWidth: 0.32, maxDepth: 0.25 }),
-        item('armchair', 'armchair', 0.82, -0.45, 0.72, { maxWidth: 0.72, maxDepth: 0.72, rotY: -0.45 }),
-        item('lampTable', 'lamp', 0.36, -1.0, 0.55, { maxWidth: 0.4, maxDepth: 0.4, glow: true }),
+        item('bookshelf', 'bookshelf', -0.66, -0.92, 1.75, { maxWidth: 1.05, maxDepth: 0.45 }),
+        item('books', null, 0.02, -0.95, 0.28, { maxWidth: 0.42, maxDepth: 0.32 }),
+        item('armchair', 'armchair', 0.84, 0.3, 0.95, { maxWidth: 0.6, maxDepth: 0.6, rotY: -0.3 }),
+        item('lampTable', 'lamp', 0.36, -0.95, 0.8, { maxWidth: 0.45, maxDepth: 0.45, glow: true }),
       ];
     case 'dining': {
       const n = Math.max(1, Math.round(slots));
       const items: RoomSetItem[] = [];
+      const tableH = 0.68;
       for (let i = 0; i < n; i++) {
         const x = seatX(i, n);
-        items.push(item('tableLong', i === 0 ? 'candleTable' : null, x, -0.78, 0.5, { maxWidth: 1.7, maxDepth: 0.62 }));
+        items.push(item('tableLong', i === 0 ? 'candleTable' : null, x, -0.7, tableH, { maxWidth: 1.7, maxDepth: 0.62 }));
       }
-      // One chair per Seat in a widened Room; two chairs at the table ends in a one-Slot dining room.
-      const chairs = n > 1 ? Array.from({ length: n }, (_, i) => seatX(i, n)) : [-0.85, 0.85];
-      for (const x of chairs) items.push(item('chair', null, x, -0.2, 0.62, { maxWidth: 0.45, maxDepth: 0.45, rotY: Math.PI }));
-      items.push(item('candleTriple', null, seatX(Math.floor((n - 1) / 2), n) + (n > 1 ? 0 : 0.35), -0.8, 0.3, { y: 0.5, maxWidth: 0.3, maxDepth: 0.2, glow: true }));
+      // One chair per Seat in a widened Room (behind the seated Guest); two chairs forward at the sides
+      // of a one-Slot dining room, clear of the Guest's place.
+      if (n > 1) {
+        for (let i = 0; i < n; i++) items.push(item('chair', null, seatX(i, n), -0.2, 0.82, { maxWidth: 0.45, maxDepth: 0.45, rotY: Math.PI }));
+      } else {
+        for (const x of [-0.88, 0.88]) items.push(item('chair', null, x, 0.25, 0.85, { maxWidth: 0.45, maxDepth: 0.45, rotY: Math.PI }));
+      }
+      items.push(item('candleTriple', null, seatX(Math.floor((n - 1) / 2), n) + (n > 1 ? 0 : 0.35), -0.72, 0.4, { y: tableH, maxWidth: 0.36, maxDepth: 0.24, glow: true }));
       return items;
     }
     case 'parlour':
       return [
-        item('couch', 'armchair', -0.55, -0.82, 0.55, { maxWidth: 1.2, maxDepth: 0.6 }),
-        item('pictureFrame', null, -0.55, -1.16, 0.42, { y: 1.0, maxWidth: 0.6, maxDepth: 0.1 }),
-        item('pictureFrame', null, 0.25, -1.16, 0.3, { y: 1.2, maxWidth: 0.4, maxDepth: 0.1 }),
-        item('cabinet', 'bookshelf', 0.85, -0.95, 0.85, { maxWidth: 0.6, maxDepth: 0.45 }),
+        item('couch', 'armchair', -0.55, -0.62, 0.75, { maxWidth: 1.25, maxDepth: 0.65 }),
+        item('pictureFrame', null, -0.55, -1.16, 0.55, { y: 1.05, maxWidth: 0.75, maxDepth: 0.1 }),
+        item('pictureFrame', null, 0.3, -1.16, 0.42, { y: 1.2, maxWidth: 0.52, maxDepth: 0.1 }),
+        // Against the right wall, facing into the Room.
+        item('cabinet', 'bookshelf', 0.95, 0.2, 1.1, { maxWidth: 0.6, maxDepth: 0.45, rotY: -Math.PI / 2 }),
       ];
   }
 }

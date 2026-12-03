@@ -65,6 +65,18 @@ describe('Room_Set choice (Mansion 7.1, 7.3, 7.7)', () => {
       if (it.role === 'chair') expect(clearsGuest(it, it.x)).toBe(true);
     }
   });
+
+  it('stands the side pieces forward and sizes the furniture up (play-test 16, item 4)', () => {
+    const find = (k: (typeof ROOM_SET_KINDS)[number], role: string) => roomSetItems(k).filter((i) => i.role === role);
+    for (const it of [...find('bedroom', 'lampTable'), ...find('library', 'armchair'), ...find('dining', 'chair'), ...find('parlour', 'cabinet')]) {
+      expect(it.z, it.role).toBeGreaterThan(0);
+    }
+    expect(find('bedroom', 'bed')[0]!.height).toBeGreaterThanOrEqual(0.7);
+    expect(find('library', 'bookshelf')[0]!.height).toBeGreaterThanOrEqual(1.7);
+    // The candles still stand on the table top.
+    const table = find('dining', 'tableLong')[0]!;
+    expect(find('dining', 'candleTriple')[0]!.y).toBe(table.height);
+  });
 });
 
 describe('furnished Rooms (Mansion 6.5, 6.6, 7.2, 7.4, 7.5, 7.6)', () => {
