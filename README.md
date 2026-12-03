@@ -205,6 +205,8 @@ Concept and visual direction were drafted with ChatGPT and Codex on 13 November 
 
 The 3D furniture and Halloween models under `public/models/` are from **KayKit Furniture Bits 1.0** and **KayKit Halloween Bits 1.0** by Kay Lousberg (KayKit, www.kaylousberg.com), licensed CC0 1.0. See [public/models/CREDITS.md](public/models/CREDITS.md) for the files used.
 
+The fonts under `public/fonts/` are **Caveat** (The Caveat Project Authors), **IM Fell English** (Igino Marini) and **JetBrains Mono** (The JetBrains Mono Project Authors), all licensed under the SIL Open Font License 1.1. See [public/fonts/CREDITS.md](public/fonts/CREDITS.md).
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).

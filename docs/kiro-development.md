@@ -2,7 +2,7 @@
 
 A dated, truthful record of the prompts, decisions, bugs and surprises in building Cell 13 with Kiro. Entries record only things that happened. Dates are local time (AWST).
 
-Provenance note (updated 2026-12-03, Mansion task 9): the title backdrop `public/concept-art.jpg` is AI-generated concept art made by the author, resized from `docs/reference/cell-13.png` (which stays uncommitted). Everything else the game shows or plays is generated in code, apart from the credited CC0 KayKit models and the OFL fonts.
+Provenance note (updated 2026-12-03, Mansion task 9): the title backdrop `public/concept-art.jpg` is AI-generated concept art made by the author, resized from `docs/reference/cell-13.png` (which stays uncommitted). Everything else the game shows or plays is generated in code, apart from the credited CC0 KayKit models and the OFL fonts. The fonts are Caveat (The Caveat Project Authors), IM Fell English (Igino Marini) and JetBrains Mono (The JetBrains Mono Project Authors), all SIL Open Font License 1.1, credited in `public/fonts/CREDITS.md` (added 2026-12-03, play-test 16).
 
 ## 2026-12-01: Spec 1 (living-cells), tasks 1.1 to 1.5
 
