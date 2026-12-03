@@ -15,7 +15,10 @@ import { parseDebugQuery } from './state/debugQuery';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
 import { createGameState, DEFAULT_VOLUME, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
-import { COMPLETE_CARD, END_CARD, TITLE_CARD } from './auditor/uiCopy';
+import { COMPLETE_CARD, END_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD } from './auditor/uiCopy';
+import { renderStars } from './ui/cards/stars';
+import { createCoach, type CoachRect } from './ui/guide/coach';
+import { tutorialTargets } from './guide/tutorial';
 import { createCompleteCard } from './ui/cards/completeCard';
 import { createEndCard } from './ui/cards/endCard';
 import { createTitleCard } from './ui/cards/titleCard';
@@ -150,12 +153,12 @@ if (app) {
   // Night Auditor: the Instruction_Line replaced the margin note (Mansion 15.1). The Ledger draws it and
   // announces it, including the cycle and Easter egg notes it carries as alerts, so nothing is written here.
   const auditor: Renderer = { render: () => {} };
-  // A soft two-note bell nudge plays, then the hint is written.
-  const KNOCK_LEAD_MS = 2000;
+  // After 20 s with no edit a soft two-note bell plays and the Hint_Button pulses. It no longer opens the
+  // hint by itself (Mansion 17.6): only a press, or the third Wrong_Try, does.
   const idle = createIdleTimer({
     onIdle: () => {
       engine?.playSfx('nudge');
-      window.setTimeout(() => game?.showHint(), engine ? KNOCK_LEAD_MS : 0);
+      game?.pulseHint();
     },
     setTimer: (cb, ms) => window.setTimeout(cb, ms),
     clearTimer: (h) => window.clearTimeout(h as number),
@@ -195,9 +198,14 @@ if (app) {
       if (wanted === 'complete') {
         idle.stop();
         completeCard.setBody(s.level.notes.solved);
+        completeCard.setExtra(s.guide.lastStars ? renderStars(s.guide.lastStars, STAR_COPY, { reducedMotion: s.reducedMotion }) : null);
         completeCard.show(s.reducedMotion);
       } else if (wanted === 'end') {
         idle.stop();
+        // The Level 5 Stars and the total over the five Levels (none after a debug-solved start).
+        endCard.setExtra(
+          s.guide.lastStars ? renderStars(s.guide.lastStars, STAR_COPY, { reducedMotion: s.reducedMotion, total: s.guide.total }) : null,
+        );
         endCard.show(s.reducedMotion);
       } else {
         ledgerView.focus();
@@ -206,10 +214,56 @@ if (app) {
     },
   };
 
+  // The Tutorial's Coach_Mark overlay over the whole frame. It reads its targets every frame, so the ring
+  // follows the drifting camera. It takes no clicks except on the Skip_Link.
+  const coach = createCoach(layout.overlaySlot, {
+    skipLabel: SKIP_TUTORIAL_LABEL,
+    onSkip: () => {
+      game?.skipTutorial();
+      ledgerView.focus();
+    },
+    getRects: () => {
+      const step = game?.getSnapshot().guide.tutorialStep ?? null;
+      if (step === null) return [];
+      const targets = tutorialTargets(step);
+      const rects: CoachRect[] = [];
+      if (targets.hotelCell) {
+        const r = hotel.slotScreenRect(targets.hotelCell);
+        const canvas = layout.hotelSlot.querySelector('canvas')?.getBoundingClientRect();
+        if (r && canvas) rects.push({ x: canvas.left + r.x, y: canvas.top + r.y, width: r.width, height: r.height });
+      }
+      for (const name of targets.ledger) {
+        const r = ledgerView.anchorRect(name);
+        if (r) rects.push(r);
+      }
+      return rects;
+    },
+  });
+  const coachLoop = (): void => {
+    coach.tick();
+    window.requestAnimationFrame(coachLoop);
+  };
+  window.requestAnimationFrame(coachLoop);
+  const coachRenderer: Renderer = {
+    render: (s: Snapshot) => coach.setActive(s.phase === 'playing' && s.guide.tutorialStep !== null, s.reducedMotion),
+  };
+
   const created = createGameState(
     [level1Text, level2Text, level3Text, level4Text, level5Text],
-    { ledger: { render: (s: Snapshot) => { ledgerView.render(s); cards.render(s); } }, hotel: hotelRenderer, audio, auditor },
     {
+      ledger: {
+        render: (s: Snapshot) => {
+          ledgerView.render(s);
+          cards.render(s);
+          coachRenderer.render(s);
+        },
+      },
+      hotel: hotelRenderer,
+      audio,
+      auditor,
+    },
+    {
+      now: () => performance.now(),
       sandboxText,
       reducedMotion,
       startPhase: debug.title ? 'title' : 'playing',

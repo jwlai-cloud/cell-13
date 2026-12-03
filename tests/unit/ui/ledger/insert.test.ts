@@ -46,9 +46,17 @@ describe('Ledger wiring for clicks and the Instruction_Line', () => {
     expect(ledgerSource).toContain('insertReference(dragRange(from, to, grid), from)');
   });
 
-  it('the Instruction_Line replaces the margin note and is announced only on a commit, hint or new Level', () => {
+  it('the Instruction_Line replaces the margin note and is announced only on a commit, hint, Tutorial step or new Level', () => {
     expect(ledgerSource).toContain("margin.className = 'c13-margin c13-instruction';");
-    expect(ledgerSource).toContain('prev.result !== next.result || prev.guide.hint !== next.guide.hint');
+    // Mansion task 8 adds the Tutorial step to the announce reasons (Requirement 16.9).
+    for (const reason of [
+      'prev.result !== next.result',
+      'prev.guide.hint !== next.guide.hint',
+      'prev.levelStartTick !== next.levelStartTick',
+      'prev.guide.tutorialStep !== next.guide.tutorialStep',
+    ]) {
+      expect(ledgerSource).toContain(reason);
+    }
     expect(mainSource).not.toContain('ledgerView.writeNote(');
     // notes.solved goes on the Complete_Card body.
     expect(mainSource).toContain('completeCard.setBody(s.level.notes.solved);');

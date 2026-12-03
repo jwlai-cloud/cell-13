@@ -85,3 +85,37 @@ export const FORMULA_BUTTON_LABELS = {
   enter: { text: ENTER_LABEL, name: 'Enter, commit the formula' },
   groupName: 'Formula buttons',
 } as const;
+
+/** The Tutorial's three lines, one per step (Mansion Requirement 16.2 to 16.4). The ghost says each one. */
+export const TUTORIAL_LINES = ['Click my room!', 'Type any number.', 'Press Enter!'] as const;
+
+/** The Skip_Link of the Tutorial overlay. */
+export const SKIP_TUTORIAL_LABEL = 'Skip tutorial';
+
+/**
+ * Failure_Lines (Mansion design B, `failure.ts`). Braces are filled with Cell addresses, ranges or values.
+ * Each filled line is at most 80 characters; lines a `nudge` or `goal` Level can reach name no formula.
+ */
+export const FAILURE_LINES = {
+  roomLitDark: 'Still dark in {cell}. Any number from 1 up lights my lamp.',
+  roomLitUnreadable: "I can't read that. Type a plain number, like 5.",
+  reachNumber: 'That lit my room, but I wanted to walk to {target}. Start with =.',
+  reachOtherRef: 'That points at {ref}. I live in {source}. Point {target} at {source}.',
+  sumNumber: "A plain number won't seat us. Start with =, then press SUM(.",
+  sumReference: 'One room is not a dinner. Use SUM( to add all three of us.',
+  sumWrongRange: 'That table seats the wrong rooms. Drag from {first} to {last}.',
+  loopZero: 'The loop is broken, but 0 keeps us dark. Try a number above 0.',
+  formulaTyped: "Typing it doesn't count. Ask {cell} to work it out with =.",
+  formulaWrongValue: '{cell} came to {value}, not {target}. Look for other numbers.',
+  unreadable: "I can't read that. Start again with = or a plain number.",
+  other: '{cell} holds {value} now. That is not what I wanted yet.',
+} as const;
+
+/** Stars on the Complete_Card and the End_Card (Mansion Requirement 18). */
+export const STAR_COPY = {
+  count: '{n} of 3 stars',
+  total: '{stars} of {max} stars',
+  usedHint: 'You used a hint.',
+  slow: 'Took {seconds} s. Try under a minute.',
+  groupName: 'Stars',
+} as const;

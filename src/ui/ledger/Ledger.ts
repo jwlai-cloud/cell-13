@@ -31,7 +31,8 @@ import { BUTTONS_CSS, createFormulaButtons } from './buttons';
 import { backspaceAt, dragRange } from '../../guide/draftEdit';
 import { keyAction, slotAction } from './insert';
 import { instructionFor, type Instruction } from '../../guide/instruction';
-import { INSTRUCTION_COPY } from '../../auditor/uiCopy';
+import { tutorialLine, type TutorialAnchor } from '../../guide/tutorial';
+import { INSTRUCTION_COPY, TUTORIAL_LINES } from '../../auditor/uiCopy';
 import { DISPLAY_FONT, LEDGER_THEME, NUMBER_FONT, TILE_HEIGHT_PX, TILE_HEIGHT_SANDBOX_PX } from './theme';
 
 export type LedgerDeps = {
@@ -75,6 +76,8 @@ export type Ledger = {
   slotDragged(from: CellAddress, to: CellAddress): void;
   /** The Instruction_Line showing right now. */
   readonly instruction: Instruction | null;
+  /** Screen rectangle of a Tutorial anchor in page pixels, or null when it is not on show. */
+  anchorRect(name: TutorialAnchor): { x: number; y: number; width: number; height: number } | null;
   /** The Hint_Button and Restart_Button in the footer. */
   readonly hintButton: HTMLButtonElement;
   readonly restartButton: HTMLButtonElement;
@@ -184,6 +187,12 @@ const LEDGER_CSS = `
 .c13-footer button:disabled { opacity: 0.45; cursor: not-allowed; }
 .c13-footer .c13-hint { background-image: ${CANDLE_SVG}; animation: c13-candle 3.2s ease-in-out infinite; }
 .c13-ledger.c13-reduced .c13-footer .c13-hint { animation: none; }
+.c13-footer .c13-hint[data-pulse] { position: relative; box-shadow: 0 0 0 3px ${T.cyan}, 0 0 14px 4px ${T.cyan};
+  animation: c13-hint-pulse 1.1s ease-in-out infinite; }
+.c13-footer .c13-hint[data-pulse]::after { content: ""; position: absolute; right: -4px; top: -4px; width: 16px; height: 16px;
+  background: ${CANDLE_SVG} no-repeat center / contain; }
+.c13-ledger.c13-reduced .c13-footer .c13-hint[data-pulse] { animation: none; }
+@keyframes c13-hint-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 .c13-footer .c13-restart { background-image: ${HOURGLASS_SVG}; }
 .c13-cell[data-target="true"] { border-color: ${T.amber}; animation: c13-target-pulse 1.2s ease-in-out infinite; }
 .c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; box-shadow: 0 0 0 3px ${T.amber}; }
@@ -360,6 +369,14 @@ export function createLedger(deps: LedgerDeps): Ledger {
     deps.setDraft(snapshot.selection, st.editing ? st.draft : null);
   }
 
+  /** The element a Tutorial anchor rings: the selected tile, the Formula_Bar, the digit keys or Enter. */
+  function anchorElement(name: TutorialAnchor): Element | null {
+    if (name === 'cell') return cellEls.get(snapshot?.selection ?? 'B2') ?? null;
+    if (name === 'formulaBar') return bar.element;
+    if (name === 'digits') return keysSlot.querySelector('.c13-keyrow');
+    return keysSlot.querySelector('[data-key="enter"]');
+  }
+
   let instruction: Instruction | null = null;
   function drawInstruction(): void {
     if (!snapshot) return;
@@ -372,7 +389,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
       selection: snapshot.selection,
       draft: st.editing ? st.draft : null,
       committedText: deps.getCellText(snapshot.selection),
-      tutorialLine: null,
+      tutorialLine: tutorialLine(snapshot.guide.tutorialStep, TUTORIAL_LINES),
       alert: snapshot.guide.alert,
       hint: snapshot.guide.hint,
       copy: INSTRUCTION_COPY,
@@ -421,6 +438,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
           // With an `=` Draft open, a tile click writes its address into the formula instead of selecting.
           if (insertReference(address, address)) return;
           model.click(address);
+          // A click on the selected tile still counts as a click (the Tutorial hears it).
+          deps.clickCell(address);
           bar.focus();
           draw();
         });
@@ -564,14 +583,27 @@ export function createLedger(deps: LedgerDeps): Ledger {
       if (next.scene.haunted.active) root.dataset['haunted'] = 'true';
       else delete root.dataset['haunted'];
       hintButton.disabled = next.phase === 'sandbox';
+      // The Hint_Button pulse: a lamp glyph and a ring (shape and motion, not colour alone).
+      if (next.guide.hintPulse && next.phase !== 'sandbox') hintButton.dataset['pulse'] = 'true';
+      else delete hintButton.dataset['pulse'];
       keys.render(next.guide.buttons);
       const prev = lastRendered;
       draw();
       // Announce the Instruction_Line only when a commit, a hint or a new Level changed it, never on a keystroke.
-      const reason = prev === null || prev.result !== next.result || prev.guide.hint !== next.guide.hint || prev.levelStartTick !== next.levelStartTick;
-      if (instruction && reason && instruction.text !== lastAnnounced && next.phase !== 'title') {
-        lastAnnounced = instruction.text;
-        live.announce(instruction.text);
+      const reason =
+        prev === null ||
+        prev.result !== next.result ||
+        prev.guide.hint !== next.guide.hint ||
+        prev.levelStartTick !== next.levelStartTick ||
+        prev.guide.tutorialStep !== next.guide.tutorialStep;
+      // A new Failure_Line is announced with the line that follows it (Mansion 17.1).
+      const said = next.guide.say !== null && next.guide.say.tick !== (prev?.guide.say?.tick ?? 0) && next.guide.say.text !== instruction?.text;
+      if (instruction && (reason || said) && next.phase !== 'title') {
+        const text = said ? `${next.guide.say!.text} ${instruction.text}` : instruction.text;
+        if (text !== lastAnnounced) {
+          lastAnnounced = text;
+          live.announce(text);
+        }
       }
       lastRendered = next;
       applyCycle(cellEls, next.result.cycleMembers, next.scene.haunted.active);
@@ -635,6 +667,12 @@ export function createLedger(deps: LedgerDeps): Ledger {
     },
     get instruction() {
       return instruction;
+    },
+    anchorRect(name) {
+      const el = anchorElement(name);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left, y: r.top, width: r.width, height: r.height };
     },
     hintButton,
     restartButton,

@@ -2,6 +2,7 @@
 // heading, one line of text and one big button. It slides in over 0.4 s, or appears at once under
 // reduced motion. While it shows, the Ledger is `inert` so it takes no input. Copy and the button
 // handler arrive as arguments; this module touches no evaluator or level code.
+import { STARS_CSS } from './stars';
 
 export type ActionCardCopy = {
   readonly title: string;
@@ -15,6 +16,8 @@ export type ActionCard = {
   readonly button: HTMLButtonElement;
   /** Replace the body line (the Complete_Card shows the Level's `solved` note). */
   setBody(text: string): void;
+  /** Put a block (the Stars) between the heading and the body line, or clear it with null. */
+  setExtra(node: HTMLElement | null): void;
   /** Show the card, focus its button and make the Ledger inert. Reduced motion skips the slide. */
   show(reducedMotion: boolean): void;
   hide(): void;
@@ -54,7 +57,7 @@ export function createActionCard(
   inertTarget?: HTMLElement,
 ): ActionCard {
   const style = document.createElement('style');
-  style.textContent = ACTION_CARD_CSS;
+  style.textContent = ACTION_CARD_CSS + STARS_CSS;
   document.head.appendChild(style);
 
   const element = document.createElement('section');
@@ -65,12 +68,14 @@ export function createActionCard(
 
   const title = document.createElement('h2');
   title.textContent = copy.title;
+  const extra = document.createElement('div');
+  extra.className = 'c13-card-extra';
   const body = document.createElement('p');
   body.textContent = copy.body;
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = copy.buttonLabel;
-  element.append(title, body, button);
+  element.append(title, extra, body, button);
   parent.appendChild(element);
 
   let fired = false;
@@ -94,6 +99,9 @@ export function createActionCard(
     button,
     setBody(text) {
       body.textContent = text;
+    },
+    setExtra(node) {
+      extra.replaceChildren(...(node ? [node] : []));
     },
     show(reducedMotion) {
       fired = false;

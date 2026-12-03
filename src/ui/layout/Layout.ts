@@ -32,6 +32,8 @@ export interface Layout {
   readonly ledgerSlot: HTMLElement;
   /** Right 70% column (896x720 logical). The Hotel canvas mounts here. */
   readonly hotelSlot: HTMLElement;
+  /** Full-frame layer above both columns (1280x720 logical). It takes no pointer events itself. */
+  readonly overlaySlot: HTMLElement;
   /** Re-fit to the current window size. Called automatically on window resize. */
   fit(): void;
   dispose(): void;
@@ -44,6 +46,8 @@ const LAYOUT_CSS = `
 .c13-ledger-slot { position: relative; flex: 0 0 ${LEDGER_WIDTH}px; width: ${LEDGER_WIDTH}px; height: 100%; overflow: hidden; }
 .c13-hotel-slot { position: relative; flex: 0 0 ${HOTEL_WIDTH}px; width: ${HOTEL_WIDTH}px; height: 100%; overflow: hidden; }
 .c13-hotel-slot > canvas { display: block; }
+.c13-overlay-slot { position: absolute; left: 0; top: 0; width: ${LOGICAL_WIDTH}px; height: ${LOGICAL_HEIGHT}px;
+  pointer-events: none; z-index: 20; }
 `;
 
 export function createLayout(parent: HTMLElement): Layout {
@@ -60,7 +64,10 @@ export function createLayout(parent: HTMLElement): Layout {
   const hotelSlot = document.createElement('div');
   hotelSlot.className = 'c13-hotel-slot';
 
-  frame.append(ledgerSlot, hotelSlot);
+  const overlaySlot = document.createElement('div');
+  overlaySlot.className = 'c13-overlay-slot';
+
+  frame.append(ledgerSlot, hotelSlot, overlaySlot);
   viewport.appendChild(frame);
   parent.appendChild(viewport);
 
@@ -74,6 +81,7 @@ export function createLayout(parent: HTMLElement): Layout {
   return {
     ledgerSlot,
     hotelSlot,
+    overlaySlot,
     fit,
     dispose(): void {
       window.removeEventListener('resize', fit);

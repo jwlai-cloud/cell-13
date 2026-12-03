@@ -79,6 +79,8 @@ export type GuestPart = {
   setReducedMotion(on: boolean): void;
   /** The Wish on show in the Speech_Bubble, or null while the bubble is hidden. */
   readonly wish: string | null;
+  /** A Failure_Line or Tutorial line shown instead of the Wish (Mansion 17.1); null brings the Wish back. */
+  setSay(text: string | null): void;
   dispose(): void;
 };
 
@@ -365,6 +367,8 @@ export function createGuestPart(
   scene.add(group);
   // The Speech_Bubble hangs on the Guest group, so it follows the Guest and hides with it.
   const speech = createSpeechPart(group);
+  let sayText: string | null = null;
+  let lastWish: string | null = null;
 
   // Trail: a pool of faint sheet silhouettes left behind while walking. Own group in the scene so
   // they stay where they were spawned.
@@ -482,7 +486,8 @@ export function createGuestPart(
       awake = state.lit !== false;
       if (mood !== 'frightened') mood = awake ? 'calm' : 'drowsy';
       showMood();
-      speech.setWish(state.visible ? (state.wish ?? null) : null);
+      lastWish = state.visible ? (state.wish ?? null) : null;
+      speech.setWish(state.visible ? (sayText ?? lastWish) : null);
       const off = state.lookAt
         ? pupilOffset(state.lookAt.x - target.x, state.lookAt.y - target.y)
         : { x: 0, y: 0 };
@@ -511,6 +516,10 @@ export function createGuestPart(
     },
     shrug(): void {
       if (!reducedMotion) shrugAnim = { start: null };
+    },
+    setSay(text: string | null): void {
+      sayText = text;
+      speech.setWish(group.visible ? (sayText ?? lastWish) : null);
     },
     get wish(): string | null {
       return speech.text;

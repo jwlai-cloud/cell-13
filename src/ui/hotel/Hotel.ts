@@ -50,6 +50,34 @@ import { createBranchesPart } from './parts/branches';
 import { ROOM_DEPTH } from './parts/room';
 import { createLoopRingPart, LOOP_RING_Z, type LoopRingPart } from './parts/loopRing';
 
+/** How long a ghost's Failure_Line or Tutorial line stays in its Speech_Bubble (Mansion 17.1). */
+export const SAY_SECONDS = 6;
+
+/** A soft cyan ring sprite (the Coach_Mark in the Hotel). Drawn on a canvas; never tone mapped. */
+function createCoachRing(scene: THREE.Scene): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.strokeStyle = 'rgba(95, 243, 255, 0.9)';
+    ctx.shadowColor = '#5ff3ff';
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.roundRect(20, 20, 216, 216, 40);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, toneMapped: false });
+  const sprite = new THREE.Sprite(material);
+  sprite.name = 'coach-ring';
+  sprite.renderOrder = 10;
+  sprite.visible = false;
+  scene.add(sprite);
+  return sprite;
+}
+
 export type Hotel = {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
@@ -237,6 +265,11 @@ export function createHotel(
   let celebration: CelebrationPart | null = null;
   // The SceneState last answered, so the next one can be diffed into bounces, pops, cheers and shrugs.
   let prevScene: SceneState | null = null;
+  // The ghost's Failure_Line or Tutorial line (scene.guide.say), on show until `until` (clock seconds).
+  let saying: { guestId: string; until: number } | null = null;
+  let lastSayTick = 0;
+  // The Coach_Mark ring in front of a Slot (scene.guide.coachCell), built on first use.
+  let coachRing: THREE.Sprite | null = null;
   let facade: FacadePart | null = null;
   let roofPart: RoofPart | null = null;
   let axes: AxesPart | null = null;
@@ -336,6 +369,8 @@ export function createHotel(
     slotParts.clear();
     highlightedCell = null;
     prevScene = null;
+    saying = null;
+    if (coachRing) coachRing.visible = false;
     eyes?.dispose();
     eyes = null;
     eyeSlots = [];
@@ -466,6 +501,11 @@ export function createHotel(
       else eggScale = easterEggLightScale(eggElapsed);
     }
     celebration?.tick(dt);
+    // A ghost's line lasts SAY_SECONDS, then its Wish returns.
+    if (saying && now >= saying.until) {
+      guestParts.get(saying.guestId)?.setSay(null);
+      saying = null;
+    }
     // The Finale: unfold the room every frame and start each step once, in order.
     if (finaleTimeline !== null) {
       const from = finaleTimeline.last;
@@ -876,6 +916,30 @@ export function createHotel(
           part.setMood(lit.get(g.roomId) === true ? 'calm' : 'drowsy');
           guestLoops.delete(g.guestId);
         }
+      }
+      // The ghost's line (a Failure_Line or a Tutorial step) replaces its Wish for SAY_SECONDS.
+      const say = state.guide.say;
+      if (say && say.tick !== lastSayTick) {
+        lastSayTick = say.tick;
+        if (saying) guestParts.get(saying.guestId)?.setSay(null);
+        guestParts.get(say.guestId)?.setSay(say.text);
+        saying = { guestId: say.guestId, until: clock.elapsedTime + SAY_SECONDS };
+      } else if (!say && saying) {
+        guestParts.get(saying.guestId)?.setSay(null);
+        saying = null;
+      }
+      // The Coach_Mark: a soft cyan ring in front of the Tutorial's Slot.
+      const coachPart = state.guide.coachCell ? slotParts.get(state.guide.coachCell) : undefined;
+      if (coachPart && !coachPart.hidden) {
+        coachRing ??= createCoachRing(scene);
+        coachPart.hit.updateWorldMatrix(true, false);
+        const box = new THREE.Box3().setFromObject(coachPart.hit);
+        const size = box.getSize(new THREE.Vector3());
+        coachRing.position.copy(box.getCenter(new THREE.Vector3())).add(new THREE.Vector3(0, 0, 0.15));
+        coachRing.scale.set(size.x * 1.25, size.y * 1.25, 1);
+        coachRing.visible = true;
+      } else if (coachRing) {
+        coachRing.visible = false;
       }
       // The Finale: starts once when finale.active turns true; a first render that is already solved
       // (debug solved=1) shows the open room at once and plays nothing.

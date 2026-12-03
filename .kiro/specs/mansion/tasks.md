@@ -104,7 +104,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.10, 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8, 15.9, 15.10, 17.10, 17.11, 20.3, 21.1, 21.2, 21.3_
 
-- [ ] 8. Guided first level, gentle failure, the hint ladder and stars
+- [x] 8. Guided first level, gentle failure, the hint ladder and stars
   - Create `src/guide/tutorial.ts` (`stepTutorial`, `tutorialTargets`), `failure.ts` (`failureFor`, `isWrongTry`), `hints.ts` (`hintFor`, `hintPulse`, `autoHint`) and `stars.ts` (`starsFor`, `bestStars`, `totalStars`); add `TUTORIAL_LINES`, `SKIP_TUTORIAL_LABEL`, `FAILURE_LINES` and `STAR_COPY` to `uiCopy.ts`.
   - Create `src/state/guideState.ts` and wire it in `gameState.ts` with an injected `now()`: attempt clock, Wrong_Tries, hint presses, auto-hint after three, the Tutorial once per page load for Level 1, `skipTutorial`, `pulseHint`, best Stars per Level, and `scene.guide.say` and `coachCell`; classify commits with the existing parser.
   - Create `src/ui/guide/coach.ts` in the new `layout.overlaySlot`: dim layer at 45% with holes, glowing rings and the animated Pointing_Hand on the Tutorial targets (read every frame from `hotel.slotScreenRect` and the Ledger anchors), the Skip_Link, no dialog role and no focus trap; the ghost says each step line.

@@ -18,6 +18,9 @@ import { nextPhase, type Phase } from './flow';
 import { previewScene } from '../scene/preview';
 import { visibleButtons, type FormulaButton } from '../guide/draftEdit';
 import type { GuidanceMode } from '../level/schema';
+import { createGuideState, type GuideSay } from './guideState';
+import type { StarResult } from '../guide/stars';
+import type { TutorialStep } from '../guide/tutorial';
 
 export type { Phase } from './flow';
 
@@ -65,6 +68,17 @@ export type SnapshotGuide = {
   alert: string | null;
   /** The open Draft and its Cell, or null while no edit is open. */
   draft: { cell: CellAddress; text: string } | null;
+  /** The Tutorial step, or null when the Level has no Tutorial or it is done (Mansion 16). */
+  tutorialStep: TutorialStep | null;
+  /** The Hint_Button pulses (two Wrong_Tries or the idle timer) while no hint is open. */
+  hintPulse: boolean;
+  wrongTries: number;
+  /** The ghost's latest Failure_Line or Tutorial line; `tick` rises with each new line. */
+  say: GuideSay | null;
+  /** The Stars of the Level just solved, or null. */
+  lastStars: StarResult | null;
+  /** Best Stars over the numbered Levels. */
+  total: { stars: number; max: number };
 };
 
 /** Anything that reacts to a new Snapshot. Ledger, Hotel, Audio and Auditor adapters implement it. */
@@ -97,8 +111,12 @@ export type GameState = {
    * game stays on its solved state, there is no ending) or a failure naming the invalid field.
    */
   advance(): AdvanceResult;
-  /** Write the Level's idle hint as the current note (after 20 s with no edit). */
+  /** The Hint_Button: open the next text of the Hint_Ladder. The attempt counts as hinted. */
   showHint(): void;
+  /** End the Tutorial at once (the Skip_Link). */
+  skipTutorial(): void;
+  /** The idle timer: pulse the Hint_Button. It opens no hint and does not count as one. */
+  pulseHint(): void;
   /** Title -> playing: select B2 and notify. Does nothing in any other phase. */
   startPlaying(): void;
   /** Playing -> complete: the Guests have settled, so the Complete_Card may show. Nothing advances by itself. */
@@ -177,6 +195,8 @@ export function createGameState(
     /** Sandbox Level JSON text, loaded by `startSandbox()`. It is not counted in `levelCount`. */
     sandboxText?: string;
     hooks?: GameHooks;
+    /** Clock in milliseconds for the Level_Clock (Stars). Tests pass a fake. */
+    now?: () => number;
   } = {},
 ): CreateGameResult {
   const requested = options.startLevelIndex ?? 0;
@@ -207,13 +227,15 @@ export function createGameState(
   let forceHaunted = options.forceHaunted === true;
   let hauntedPrev = { active: false, startTick: 0, endTick: 0 };
   const touchedCells = new Set<CellAddress>();
-  let hint: string | null = null;
+  const guide = createGuideState({ now: options.now ?? (() => Date.now()), levelCount: levelTexts.length });
   let alert: string | null = null;
   let draft: { cell: CellAddress; text: string } | null = null;
 
   let snapshot = build();
   // A Level started already solved (debug entry) does not fire the solved hook.
   solvedFired = snapshot.objectives.allMet;
+  guide.startAttempt(level, currentIndex, { solvedAtStart: solvedFired, playing: phase === 'playing' });
+  snapshot = withGuide(snapshot);
 
   /** The Cell to select when the current Cell texts load: the first target Cell, or B2. */
   function computeStartCell(): CellAddress {
@@ -269,14 +291,29 @@ export function createGameState(
   }
 
   function guideBlock(): SnapshotGuide {
-    return { mode: level.guide?.mode ?? 'goal', buttons: visibleButtons(level.guide), hint, alert, draft };
+    const v = guide.view();
+    return {
+      mode: level.guide?.mode ?? 'goal',
+      buttons: visibleButtons(level.guide),
+      hint: v.hint,
+      alert,
+      draft,
+      tutorialStep: v.tutorialStep,
+      hintPulse: v.hintPulse,
+      wrongTries: v.wrongTries,
+      say: v.say,
+      lastStars: v.lastStars,
+      total: v.total,
+    };
   }
 
-  /** The scene with the Draft preview filled in (or cleared). */
-  function withPreview(base: Snapshot): Snapshot {
+  /** The guide block and the scene's guide part (ghost line, coach ring, Draft preview) from the guide state. */
+  function withGuide(base: Snapshot): Snapshot {
+    const v = guide.view();
     const preview = draft ? previewScene(level, cellTexts, base.scene, draft.cell, draft.text) : null;
-    return { ...base, guide: guideBlock(), scene: { ...base.scene, guide: { ...base.scene.guide, preview } } };
+    return { ...base, guide: guideBlock(), scene: { ...base.scene, guide: { say: v.say, coachCell: v.coachCell, preview } } };
   }
+  const withPreview = withGuide;
 
   function notify(): void {
     renderers.ledger.render(snapshot);
@@ -298,11 +335,13 @@ export function createGameState(
     selection = computeStartCell();
     levelStartTick += 1;
     note = level.notes.opening;
-    hint = null;
     alert = null;
     draft = null;
     snapshot = build();
     solvedFired = snapshot.objectives.allMet;
+    // A fresh attempt: clock, hints and Wrong_Tries reset (Mansion 17.5, 18.6).
+    guide.startAttempt(level, currentIndex, { solvedAtStart: solvedFired, playing: phase === 'playing' || phase === 'complete' });
+    snapshot = withGuide(snapshot);
   }
 
   const game: GameState = {
@@ -317,8 +356,8 @@ export function createGameState(
       // The debug haunting lasts until the first commit.
       forceHaunted = false;
       draft = null;
-      hint = null;
       const egg = text.trim() === EASTER_EGG_VALUE;
+      const before = snapshot.objectives;
       snapshot = build(egg, address);
       note = selectNote({
         event: 'edit',
@@ -331,13 +370,25 @@ export function createGameState(
       });
       // The cycle note (while haunted) and the Easter egg note lead the Instruction_Line until the next commit.
       alert = egg || snapshot.scene.haunted.active ? note : null;
-      snapshot = { ...snapshot, note, guide: guideBlock() };
-      notify();
-      // The solved hook waits until the haunting is over.
-      if (snapshot.objectives.allMet && !snapshot.scene.haunted.active && !solvedFired) {
+      guide.onCommit({
+        level,
+        cell: address,
+        text,
+        value: snapshot.result.values.get(address) ?? 0,
+        before,
+        after: snapshot.objectives,
+        haunted: snapshot.scene.haunted.active,
+        easterEgg: egg,
+      });
+      // The solved hook waits until the haunting is over. The Stars are counted before anyone is told.
+      const solvedNow = snapshot.objectives.allMet && !snapshot.scene.haunted.active && !solvedFired;
+      if (solvedNow) {
         solvedFired = true;
-        options.hooks?.onSolved?.(snapshot);
+        guide.onSolved();
       }
+      snapshot = withGuide({ ...snapshot, note });
+      notify();
+      if (solvedNow) options.hooks?.onSolved?.(snapshot);
     },
     advance() {
       const nextIndex = currentIndex + 1;
@@ -384,8 +435,19 @@ export function createGameState(
     },
     showHint() {
       note = selectNote({ event: 'hint', notes: level.notes });
-      hint = level.notes.hint;
-      snapshot = { ...snapshot, note, guide: guideBlock() };
+      guide.onHint(level);
+      snapshot = withGuide({ ...snapshot, note });
+      notify();
+    },
+    skipTutorial() {
+      if (guide.view().tutorialStep === null) return;
+      guide.skipTutorial();
+      snapshot = withGuide(snapshot);
+      notify();
+    },
+    pulseHint() {
+      guide.pulseIdle();
+      snapshot = withGuide(snapshot);
       notify();
     },
     startPlaying() {
@@ -394,13 +456,16 @@ export function createGameState(
       phase = next;
       selection = computeStartCell();
       levelStartTick += 1;
-      snapshot = { ...snapshot, phase, selection, levelStartTick, scene: { ...snapshot.scene, ...selectionState(level, selection) } };
+      // The Level_Clock starts with the Start gesture, and so does the Tutorial.
+      guide.startAttempt(level, currentIndex, { solvedAtStart: solvedFired, playing: true });
+      snapshot = withGuide({ ...snapshot, phase, selection, levelStartTick, scene: { ...snapshot.scene, ...selectionState(level, selection) } });
       notify();
     },
     select(address) {
       if (!inGrid(level, address) || address === selection) return;
       selection = address;
       draft = null;
+      guide.tutorialEvent({ type: 'select', cell: address });
       snapshot = withPreview({ ...snapshot, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } });
       notify();
     },
@@ -408,6 +473,7 @@ export function createGameState(
       if (!inGrid(level, address)) return;
       if (address !== selection) draft = null;
       selection = address;
+      guide.tutorialEvent({ type: 'click', cell: address });
       snapshot = withPreview({ ...snapshot, selection, scene: { ...snapshot.scene, ...selectionState(level, selection) } });
       notify();
     },
@@ -415,6 +481,7 @@ export function createGameState(
       const next = text === null || !inGrid(level, address) ? null : { cell: address, text };
       if (next?.cell === draft?.cell && next?.text === draft?.text) return;
       draft = next;
+      guide.tutorialEvent({ type: 'draft', cell: address, text: next?.text ?? '' });
       snapshot = withPreview(snapshot);
       notify();
     },

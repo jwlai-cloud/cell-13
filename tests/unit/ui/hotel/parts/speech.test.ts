@@ -142,4 +142,17 @@ describe('Guest Speech_Bubble', () => {
     guest.update({ visible: false, trait: 'hat', position: POS, wish: 'Hi' });
     expect(guest.wish).toBeNull();
   });
+
+  it('a Failure_Line or Tutorial line (setSay) replaces the Wish until it is cleared (Mansion 17.1)', () => {
+    const scene = new THREE.Scene();
+    const guest = createGuestPart(scene, 'g');
+    guest.update({ visible: true, trait: 'hat', position: POS, wish: 'Take me to B1.' });
+    guest.setSay('Click my room!');
+    expect(guest.wish).toBe('Click my room!');
+    // A re-render keeps the line on show.
+    guest.update({ visible: true, trait: 'hat', position: POS, wish: 'Take me to B1.' });
+    expect(guest.wish).toBe('Click my room!');
+    guest.setSay(null);
+    expect(guest.wish).toBe('Take me to B1.');
+  });
 });
