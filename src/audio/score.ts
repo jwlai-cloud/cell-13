@@ -24,8 +24,21 @@ export const MAX_MELODY_VOICES = 2;
 /** Layers sit on beats 0, 1 and 2 of the bar in rotation, so this many can share a beat. */
 const LAYER_BEAT_SLOTS = BEATS_PER_BAR;
 
-export const SECONDS_PER_BEAT = 60 / BPM;
-export const SECONDS_PER_BAR = SECONDS_PER_BEAT * BEATS_PER_BAR;
+/** The calm Waltz or its haunted variation: the same 12 bars, one octave lower and slower. */
+export type Variation = 'calm' | 'haunted';
+export const HAUNTED_BPM = 54;
+/** Frequency multiplier for the haunted variation: one octave down. */
+export const HAUNTED_OCTAVE = 0.5;
+
+export function secondsPerBeat(variation: Variation = 'calm'): number {
+  return 60 / (variation === 'haunted' ? HAUNTED_BPM : BPM);
+}
+export function barSeconds(variation: Variation = 'calm'): number {
+  return secondsPerBeat(variation) * BEATS_PER_BAR;
+}
+
+export const SECONDS_PER_BEAT = secondsPerBeat('calm');
+export const SECONDS_PER_BAR = barSeconds('calm');
 export const LOOP_SECONDS = SECONDS_PER_BAR * BAR_COUNT;
 
 const A3 = 220;
@@ -54,11 +67,12 @@ const MELODY_BARS: ReadonlyArray<ReadonlyArray<readonly [number, number, number]
 ];
 
 /** The fixed 12-bar music-box melody. */
-export function melodyNotes(): NoteEvent[] {
+export function melodyNotes(variation: Variation = 'calm'): NoteEvent[] {
+  const scale = variation === 'haunted' ? HAUNTED_OCTAVE : 1;
   const out: NoteEvent[] = [];
   MELODY_BARS.forEach((bar, barIndex) => {
     for (const [beat, hz, beats] of bar) {
-      out.push({ beat: barIndex * BEATS_PER_BAR + beat, hz, beats, peak: NOTE_PEAK, voice: 'melody' });
+      out.push({ beat: barIndex * BEATS_PER_BAR + beat, hz: hz * scale, beats, peak: NOTE_PEAK, voice: 'melody' });
     }
   });
   return out;
@@ -68,7 +82,8 @@ export function melodyNotes(): NoteEvent[] {
  * One soft note per lit Room (at most MAX_LAYERS) for one bar. Layer i alternates bass
  * (an octave below, triangle) and bell (sine), and sits on beat i mod 3. Each lasts one beat.
  */
-export function layerNotesForBar(bar: number, litValues: number[]): NoteEvent[] {
+export function layerNotesForBar(bar: number, litValues: number[], variation: Variation = 'calm'): NoteEvent[] {
+  const scale = variation === 'haunted' ? HAUNTED_OCTAVE : 1;
   const barIndex = ((Math.trunc(bar) % BAR_COUNT) + BAR_COUNT) % BAR_COUNT;
   const count = Math.min(litValues.length, MAX_LAYERS);
   const out: NoteEvent[] = [];
@@ -77,7 +92,7 @@ export function layerNotesForBar(bar: number, litValues: number[]): NoteEvent[] 
     const isBass = i % 2 === 0;
     out.push({
       beat: barIndex * BEATS_PER_BAR + (i % BEATS_PER_BAR),
-      hz: isBass ? base / 2 : base,
+      hz: (isBass ? base / 2 : base) * scale,
       beats: 1,
       peak: NOTE_PEAK * 0.8,
       voice: isBass ? 'bass' : 'bell',
@@ -92,6 +107,6 @@ export function maxVoices(): number {
 }
 
 /** Length of a note in seconds. */
-export function noteSeconds(note: NoteEvent): number {
-  return note.beats * SECONDS_PER_BEAT;
+export function noteSeconds(note: NoteEvent, variation: Variation = 'calm'): number {
+  return Math.min(note.beats * secondsPerBeat(variation), MAX_NOTE_SECONDS);
 }

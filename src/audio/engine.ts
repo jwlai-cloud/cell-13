@@ -22,6 +22,14 @@ export type OscillatorLike = NodeLike & {
   onended?: (() => void) | null;
 };
 export type GainLike = NodeLike & { gain: ParamLike };
+export type AudioBufferLike = { getChannelData(channel: number): Float32Array };
+export type BufferSourceLike = NodeLike & {
+  buffer: AudioBufferLike | null;
+  start(when?: number): void;
+  stop(when?: number): void;
+  onended?: (() => void) | null;
+};
+export type BiquadFilterLike = NodeLike & { type: string; frequency: ParamLike };
 export type AudioContextLike = {
   readonly state: string;
   readonly currentTime: number;
@@ -29,6 +37,10 @@ export type AudioContextLike = {
   resume(): Promise<void>;
   createOscillator(): OscillatorLike;
   createGain(): GainLike;
+  /** Optional so a browser or fake without them still plays everything except Thunder. */
+  createBuffer?(channels: number, length: number, sampleRate: number): AudioBufferLike;
+  createBufferSource?(): BufferSourceLike;
+  createBiquadFilter?(): BiquadFilterLike;
 };
 
 export type EngineInput = {
@@ -41,8 +53,8 @@ export type EngineInput = {
   volume?: number;
 };
 
-export type SfxName = 'pop' | 'whoosh' | 'sparkle' | 'bonk' | 'fanfare' | 'nudge';
-export const SFX_NAMES: readonly SfxName[] = ['pop', 'whoosh', 'sparkle', 'bonk', 'fanfare', 'nudge'];
+export type SfxName = 'pop' | 'whoosh' | 'sparkle' | 'bonk' | 'fanfare' | 'nudge' | 'thunder' | 'uhoh';
+export const SFX_NAMES: readonly SfxName[] = ['pop', 'whoosh', 'sparkle', 'bonk', 'fanfare', 'nudge', 'thunder', 'uhoh'];
 
 export type AudioEngine = {
   /**
@@ -72,6 +84,30 @@ export const CHIME_PEAK = 0.08;
 export const CHIME_LENGTH_S = 1.15;
 /** No event sound may peak above this gain. */
 export const EVENT_PEAK_CAP = 0.12;
+/** Thunder: a short low rumble of noise, never sustained. */
+export const THUNDER_SECONDS = 1.4;
+export const THUNDER_PEAK = 0.1;
+export const THUNDER_LOWPASS_HZ = 320;
+const THUNDER_SAMPLE_RATE = 22050;
+const THUNDER_ATTACK_S = 0.08;
+const THUNDER_DECAY_END_S = 1.3;
+/** The Uh_Oh_Motif: E5 then C5, two soft triangle bells. */
+export const UHOH_PEAK = 0.08;
+export const UHOH_NOTE_SECONDS = 0.45;
+export const UHOH_HZ: readonly [number, number] = [659.25, 523.25];
+export const UHOH_STEP_S = 0.18;
+/** Seconds between Thunder and the motif. */
+export const UHOH_DELAY_S = 0.3;
+
+/** Fill a mono buffer with noise from a fixed linear congruential generator: the same rumble every time. */
+export function fillThunderNoise(data: Float32Array): void {
+  let seed = 13;
+  for (let i = 0; i < data.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    data[i] = (seed / 0x80000000) - 1;
+  }
+}
+
 export const CHORD_HZ: readonly number[] = [220, 261.63, 329.63, 440];
 /** Rising A minor pentatonic arpeggio for the sparkle (A5 to A6). */
 export const SPARKLE_HZ: readonly number[] = [880, 1046.5, 1174.66, 1318.51, 1567.98, 1760];
@@ -93,6 +129,9 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
   let volume = 0.6;
   const chimed = new Map<string, number>();
   let lastInvalidTick = 0;
+  let lastStartTick = 0;
+  let lastEndTick = 0;
+  let hauntedMusic = false;
 
   /** A short enveloped tone: ramps up quickly, decays to silence, then stops and disconnects. */
   function blip(
@@ -124,6 +163,36 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
     osc.stop(at + length + 0.05);
   }
 
+  /** One burst of low-passed noise with a fast swell and a long decay, stopped on a schedule. */
+  function thunder(c: AudioContextLike, out: GainLike, at: number): void {
+    if (!c.createBuffer || !c.createBufferSource || !c.createBiquadFilter) return;
+    const buffer = c.createBuffer(1, Math.round(THUNDER_SAMPLE_RATE * THUNDER_SECONDS), THUNDER_SAMPLE_RATE);
+    fillThunderNoise(buffer.getChannelData(0));
+    const source = c.createBufferSource();
+    const filter = c.createBiquadFilter();
+    const gain = c.createGain();
+    source.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(THUNDER_LOWPASS_HZ, at);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.linearRampToValueAtTime(Math.min(THUNDER_PEAK, EVENT_PEAK_CAP), at + THUNDER_ATTACK_S);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + THUNDER_DECAY_END_S);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    source.onended = () => {
+      source.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+    };
+    source.start(at);
+    source.stop(at + THUNDER_SECONDS);
+  }
+
+  function uhoh(c: AudioContextLike, out: GainLike, at: number): void {
+    UHOH_HZ.forEach((hz, i) => blip(c, out, 'triangle', hz, hz, at + i * UHOH_STEP_S, UHOH_NOTE_SECONDS, UHOH_PEAK));
+  }
+
   function playSfx(name: SfxName): void {
     if (!ctx || !master) return;
     const c = ctx;
@@ -144,6 +213,12 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
         break;
       case 'fanfare':
         CHORD_HZ.forEach((hz, i) => blip(c, out, 'sine', hz, hz, now + i * 0.12, 1.2, 0.05));
+        break;
+      case 'thunder':
+        thunder(c, out, now);
+        break;
+      case 'uhoh':
+        uhoh(c, out, now);
         break;
       case 'nudge':
         blip(c, out, 'sine', 660, 660, now, 0.5, 0.05);
@@ -193,6 +268,7 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
             clearTimer: timers.clearInterval,
           });
           music.setLitValues(litValues);
+          music.setHaunted(hauntedMusic);
           music.setEnabled(musicEnabled);
           music.start();
         }
@@ -224,8 +300,23 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
       }
       const c = ctx;
       const out = master;
-      litValues = scene.rooms.filter((r) => r.lit).map((r) => r.value);
+      // While haunted the layers go quiet, so the music thins with the lamps.
+      litValues = scene.haunted.active ? [] : scene.rooms.filter((r) => r.lit).map((r) => r.value);
       music?.setLitValues(litValues);
+      if (scene.haunted.startTick > lastStartTick) {
+        hauntedMusic = true;
+        music?.setHaunted(true);
+        if (c && out) {
+          thunder(c, out, c.currentTime);
+          uhoh(c, out, c.currentTime + UHOH_DELAY_S);
+        }
+      }
+      if (scene.haunted.endTick > lastEndTick) {
+        hauntedMusic = false;
+        music?.setHaunted(false);
+      }
+      lastStartTick = scene.haunted.startTick;
+      lastEndTick = scene.haunted.endTick;
       if (scene.invalid.tick > lastInvalidTick) playSfx('bonk');
       lastInvalidTick = scene.invalid.tick;
       for (const room of scene.rooms) {

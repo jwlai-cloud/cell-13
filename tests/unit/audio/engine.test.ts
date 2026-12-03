@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { THUNDER_PEAK, THUNDER_SECONDS, UHOH_PEAK, UHOH_HZ } from '../../../src/audio/engine';
 import { createAudioEngine, SFX_NAMES, type AudioContextLike, type GainLike, type OscillatorLike, type ParamLike } from '../../../src/audio/engine';
 import { valueToFrequency } from '../../../src/audio/pitch';
 import type { SceneState } from '../../../src/scene/deriveSceneState';
@@ -24,6 +25,9 @@ function param(initial = 0): ParamLike & { sets: Array<[number, number]>; peaks:
 function makeFake(initialState = 'suspended') {
   const oscillators: Array<OscillatorLike & { started: number; stopped: number; stopAt: number | undefined; disconnected: number }> = [];
   const gains: Array<GainLike & { gain: ReturnType<typeof param> }> = [];
+  const sources: Array<{ buffer: { length: number; data: Float32Array } | null; started: number[]; stopAt: number | undefined; disconnected: number; onended: (() => void) | null }> = [];
+  const filters: Array<{ type: string; frequency: ReturnType<typeof param> }> = [];
+  const buffers: Array<{ length: number; data: Float32Array; getChannelData(c: number): Float32Array }> = [];
   const log = { resumeCalls: 0 };
   let blockResume = false;
   const ctx = {
@@ -59,6 +63,31 @@ function makeFake(initialState = 'suspended') {
       oscillators.push(osc);
       return osc;
     },
+    createBuffer(_channels: number, length: number) {
+      const b = { length, data: new Float32Array(length), getChannelData() { return this.data; } };
+      buffers.push(b);
+      return b;
+    },
+    createBufferSource() {
+      const src = {
+        buffer: null as { length: number; data: Float32Array } | null,
+        started: [] as number[],
+        stopAt: undefined as number | undefined,
+        disconnected: 0,
+        onended: null as (() => void) | null,
+        connect() {},
+        disconnect() { this.disconnected += 1; },
+        start(when?: number) { this.started.push(when ?? 0); },
+        stop(when?: number) { this.stopAt = when; },
+      };
+      sources.push(src);
+      return src;
+    },
+    createBiquadFilter() {
+      const f = { type: 'lowpass', frequency: param(), connect() {}, disconnect() {} };
+      filters.push(f);
+      return f;
+    },
     createGain() {
       const g = { gain: param(1), connect() {}, disconnect() {} };
       gains.push(g);
@@ -69,6 +98,9 @@ function makeFake(initialState = 'suspended') {
     ctx: ctx as unknown as AudioContextLike & { state: string },
     oscillators,
     gains,
+    sources,
+    filters,
+    buffers,
     log,
     block: (on: boolean) => {
       blockResume = on;
@@ -277,7 +309,7 @@ describe('audio engine', () => {
       await engine.start();
       const gainsBefore = fake.gains.length;
       engine.playSfx(name);
-      expect(fake.oscillators.length).toBeGreaterThan(0);
+      expect(fake.oscillators.length + fake.sources.length).toBeGreaterThan(0);
       for (const g of fake.gains.slice(gainsBefore)) {
         expect(g.gain.peaks.length).toBeGreaterThan(0);
         for (const p of g.gain.peaks) expect(p).toBeLessThanOrEqual(0.12);
@@ -287,6 +319,7 @@ describe('audio engine', () => {
         expect(['sine', 'triangle']).toContain(o.type);
       }
       expectNothingRunningAfter2s(fake);
+      for (const src of fake.sources) expect(src.stopAt!).toBeLessThanOrEqual(fake.ctx.currentTime);
     }
   });
 
@@ -370,5 +403,136 @@ describe('audio engine', () => {
     expect(fake.oscillators.length).toBe(before + 1);
     engine.setMusicEnabled(true);
     expect(engine.isMusicEnabled()).toBe(true);
+  });
+
+  const hauntedScene = (active: boolean, startTick: number, endTick: number): SceneState => ({
+    ...scene([]),
+    haunted: { active, loopRoomIds: [], startTick, endTick },
+  });
+
+  it('thunder is 1.4 s of low-passed fixed noise with peak 0.1 and a scheduled stop', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    const before = fake.gains.length;
+    engine.playSfx('thunder');
+    expect(fake.sources).toHaveLength(1);
+    expect(fake.filters[0]!.type).toBe('lowpass');
+    expect(fake.filters[0]!.frequency.sets[0]![0]).toBe(320);
+    expect(fake.buffers[0]!.data.some((v) => v !== 0)).toBe(true);
+    expect(Math.max(...fake.buffers[0]!.data.map(Math.abs))).toBeLessThanOrEqual(1);
+    expect(fake.sources[0]!.stopAt).toBeCloseTo(THUNDER_SECONDS, 10);
+    expect(Math.max(...fake.gains[before]!.gain.peaks)).toBeLessThanOrEqual(THUNDER_PEAK);
+    expect(THUNDER_PEAK).toBeLessThanOrEqual(0.1);
+    fake.sources[0]!.onended?.();
+    expect(fake.sources[0]!.disconnected).toBe(1);
+    // The same rumble every time.
+    const again = makeFake();
+    const e2 = createAudioEngine(() => again.ctx);
+    await e2.start();
+    e2.playSfx('thunder');
+    expect(Array.from(again.buffers[0]!.data.slice(0, 50))).toEqual(Array.from(fake.buffers[0]!.data.slice(0, 50)));
+  });
+
+  it('uhoh is two triangle bells, E5 then C5, peak 0.08, each stopped within 0.7 s', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    engine.playSfx('uhoh');
+    expect(fake.oscillators.map((o) => o.type)).toEqual(['triangle', 'triangle']);
+    expect(fake.oscillators.map((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]![0])).toEqual([...UHOH_HZ]);
+    for (const g of fake.gains.slice(1)) for (const p of g.gain.peaks) expect(p).toBeLessThanOrEqual(UHOH_PEAK);
+    for (const o of fake.oscillators) expect(o.stopAt!).toBeLessThanOrEqual(0.7);
+  });
+
+  it('skips thunder but still plays the motif when the context has no buffer support', async () => {
+    const fake = makeFake();
+    const ctx = fake.ctx as unknown as Record<string, unknown>;
+    delete ctx.createBuffer;
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    engine.playSfx('thunder');
+    expect(fake.sources).toHaveLength(0);
+    engine.playSfx('uhoh');
+    expect(fake.oscillators).toHaveLength(2);
+  });
+
+  it('plays thunder now and the motif 0.3 s later when the haunted start tick rises, and only then', async () => {
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    engine.update({ scene: hauntedScene(false, 0, 0), evaluation: {}, muted: false });
+    expect(fake.sources).toHaveLength(0);
+    engine.update({ scene: hauntedScene(true, 1, 0), evaluation: {}, muted: false });
+    expect(fake.sources).toHaveLength(1);
+    expect(fake.sources[0]!.started).toEqual([0]);
+    expect(fake.oscillators).toHaveLength(2);
+    expect((fake.oscillators[0]!.frequency as unknown as { sets: Array<[number, number]> }).sets[0]![1]).toBeCloseTo(0.3, 10);
+    engine.update({ scene: hauntedScene(true, 1, 0), evaluation: {}, muted: false });
+    engine.update({ scene: hauntedScene(false, 1, 1), evaluation: {}, muted: false });
+    expect(fake.sources).toHaveLength(1);
+    expect(fake.oscillators).toHaveLength(2);
+    for (const o of fake.oscillators) expect(o.stopAt!).toBeLessThanOrEqual(0.3 + 0.18 + 0.45 + 0.05 + 1e-9);
+  });
+
+  it('plays no haunted sound before the first gesture and makes it silent when muted', async () => {
+    const early = makeFake();
+    const e1 = createAudioEngine(() => early.ctx);
+    e1.update({ scene: hauntedScene(true, 1, 0), evaluation: {}, muted: false });
+    expect(early.sources).toHaveLength(0);
+    expect(early.oscillators).toHaveLength(0);
+    const fake = makeFake();
+    const engine = createAudioEngine(() => fake.ctx);
+    await engine.start();
+    engine.update({ scene: hauntedScene(true, 1, 0), evaluation: {}, muted: true });
+    expect(fake.gains[0]!.gain.value).toBe(0);
+  });
+
+  it('passes no layers to the music while haunted and returns them after', async () => {
+    const fake = makeFake();
+    const timers = fakeTimers();
+    const engine = createAudioEngine(() => fake.ctx, timers);
+    await engine.start();
+    const base: SceneState = scene([{ roomId: 'a', lit: true, value: 900 }]);
+    const run = () => {
+      for (let i = 0; i < 400; i += 1) {
+        (fake.ctx as { currentTime: number }).currentTime += 0.05;
+        timers.fire();
+      }
+    };
+    const layerHz = valueToFrequency(900) / 2;
+    const hasLayerSince = (from: number) =>
+      fake.oscillators.slice(from).some((o) => {
+        const hz = (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]![0];
+        return Math.abs(hz - layerHz) < 1e-6 || Math.abs(hz - layerHz / 2) < 1e-6;
+      });
+    engine.update({ scene: { ...base, haunted: { active: true, loopRoomIds: [], startTick: 1, endTick: 0 } }, evaluation: {}, muted: false });
+    const mark = fake.oscillators.length;
+    run();
+    expect(hasLayerSince(mark)).toBe(false);
+    engine.update({ scene: { ...base, haunted: { active: false, loopRoomIds: [], startTick: 1, endTick: 1 } }, evaluation: {}, muted: false });
+    const mark2 = fake.oscillators.length;
+    run();
+    expect(hasLayerSince(mark2)).toBe(true);
+  });
+
+  it('plays the haunted waltz an octave lower once haunted', async () => {
+    const fake = makeFake();
+    const timers = fakeTimers();
+    const engine = createAudioEngine(() => fake.ctx, timers);
+    await engine.start();
+    engine.update({ scene: hauntedScene(true, 1, 0), evaluation: {}, muted: false });
+    const spin = () => {
+      for (let i = 0; i < 100; i += 1) {
+        (fake.ctx as { currentTime: number }).currentTime += 0.05;
+        timers.fire();
+      }
+    };
+    spin(); // the bar already queued when the haunting began may still be calm
+    const mark = fake.oscillators.length;
+    spin();
+    const hz = fake.oscillators.slice(mark).map((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]![0]);
+    expect(hz.length).toBeGreaterThan(0);
+    expect(hz.every((h) => h < 440)).toBe(true);
   });
 });

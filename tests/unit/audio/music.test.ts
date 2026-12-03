@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACK_S, FADE_S, LOOKAHEAD_S, START_DELAY_S, TIMER_MS } from '../../../src/audio/music';
-import { MUSIC_BUS_GAIN, NOTE_PEAK, SECONDS_PER_BAR, MAX_NOTE_SECONDS } from '../../../src/audio/score';
+import { MUSIC_BUS_GAIN, NOTE_PEAK, SECONDS_PER_BAR, MAX_NOTE_SECONDS, barSeconds, melodyNotes } from '../../../src/audio/score';
 import { makeMusicRig } from './musicRig';
 
 describe('Music_Scheduler', () => {
@@ -124,5 +124,53 @@ describe('Music_Scheduler', () => {
     for (const g of rig.gains) for (const c of g.gain.calls) expect(c.value).toBeLessThanOrEqual(NOTE_PEAK);
     expect(MUSIC_BUS_GAIN).toBeLessThanOrEqual(0.35);
     expect(MAX_NOTE_SECONDS).toBe(2);
+  });
+
+  it('setHaunted switches the waltz at the next bar line with no gap or overlap', () => {
+    const rig = makeMusicRig();
+    rig.scheduler.start();
+    rig.advance(0.5);
+    rig.scheduler.setHaunted(true);
+    rig.advance(14);
+    const calmBar = barSeconds('calm');
+    const hauntedBar = barSeconds('haunted');
+    const starts = (t: number) => rig.oscs.filter((o) => Math.abs(o.startAt! - t) < 1e-9);
+    const bar1 = START_DELAY_S + calmBar; // the bar after the switch call, already prepared as haunted
+    const bar2 = bar1 + hauntedBar;
+    const bar3 = bar2 + hauntedBar;
+    const hzAt = (t: number) => starts(t).map((o) => o.frequency.calls[0]!.value);
+    const haunted = melodyNotes('haunted');
+    const calm = melodyNotes('calm');
+    // Bar 0 was queued before the call, so it stays calm; bars 1 to 3 are haunted and abut exactly.
+    expect(hzAt(START_DELAY_S)).toContain(calm[0]!.hz);
+    expect(hzAt(bar1)).toContain(haunted.find((n) => n.beat === 3)!.hz);
+    expect(hzAt(bar2)).toContain(haunted.find((n) => n.beat === 6)!.hz);
+    expect(hzAt(bar3)).toContain(haunted.find((n) => n.beat === 9)!.hz);
+  });
+
+  it('setHaunted(false) returns to the calm waltz at a bar line, and stop() leaves no node', () => {
+    const rig = makeMusicRig();
+    rig.scheduler.setHaunted(true);
+    rig.scheduler.start();
+    rig.advance(1);
+    expect(rig.oscs[0]!.frequency.calls[0]!.value).toBeCloseTo(melodyNotes('haunted')[0]!.hz, 9);
+    rig.scheduler.setHaunted(false);
+    const mark = rig.oscs.length;
+    rig.advance(barSeconds('haunted') * 2);
+    const late = rig.oscs.slice(mark).map((o) => o.frequency.calls[0]!.value);
+    expect(late.some((hz) => hz >= 400)).toBe(true);
+    rig.scheduler.stop();
+    expect(rig.scheduler.liveNodeCount()).toBe(0);
+  });
+
+  it('never lets a haunted note outlast MAX_NOTE_SECONDS', () => {
+    const rig = makeMusicRig();
+    rig.scheduler.setHaunted(true);
+    rig.scheduler.start();
+    rig.advance(barSeconds('haunted') * 12);
+    rig.oscs.forEach((_, i) => {
+      const calls = rig.gains[i]!.gain.calls;
+      expect(calls[calls.length - 1]!.time - calls[0]!.time).toBeLessThanOrEqual(MAX_NOTE_SECONDS + 1e-9);
+    });
   });
 });

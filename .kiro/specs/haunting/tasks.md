@@ -88,7 +88,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 3.5, 3.6, 3.9, 3.10, 3.12, 6.1, 6.3, 6.4, 8.4, 15.1_
 
-- [ ] 8. Haunting sound
+- [x] 8. Haunting sound
   - In `src/audio/score.ts` add the `haunted` variation (same 12 bars, one octave lower, 54 BPM, notes capped at 2 s) with `calm` as the default argument, so Spec 2 tests still pass. In `src/audio/music.ts` add `setHaunted(on)`, applied only at the next bar line with no gap or overlap.
   - In `src/audio/engine.ts` extend `AudioContextLike` with a buffer, a buffer source and a biquad filter; add `thunder` (1.4 s of noise from a fixed generator, low-pass, peak 0.1) and `uhoh` (E5 then C5, triangle, peak 0.08) to `SfxName` and `SFX_NAMES`. On a rise of `scene.haunted.startTick` play thunder, then the motif 0.3 s later, and call `setHaunted(true)`; on `endTick` call `setHaunted(false)`; pass no lit values to the music while haunted.
   - Tests: score and music tests for the variation, Property 30 (haunted sound stays within its caps), engine tests (new names exist, caps, scheduled stops, no `square` or `sawtooth`, silent when muted, no layers while haunted), static test that only `engine.ts` creates an `AudioContext`.
