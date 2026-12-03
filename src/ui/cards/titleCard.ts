@@ -1,7 +1,9 @@
 // Title card: an inline card (never a modal dialog) with the game name, one line, three small
 // pictures drawn in code and a Start button. It takes copy and a Start handler as arguments and
 // touches no evaluator or level code. While it shows, the Ledger is `inert` so it takes no input.
-// The Hotel keeps animating behind it: the card only covers part of the Hotel slot.
+// It mounts in the full-frame overlay, centred on the frame, over the Title_Backdrop; if the backdrop
+// fails to load, main.ts moves it back over the live Hotel.
+import { CARD_THEME, parchmentCardCss } from './cardTheme';
 
 export type TitleCardCopy = {
   readonly name: string;
@@ -46,26 +48,22 @@ export const START_BUTTON_MIN_PX = 44;
 /** Smallest text size on the card in pixels (Requirement 2.10: at least 16). */
 export const TITLE_CARD_MIN_FONT_PX = 16;
 
+// Parchment in a Gold_Frame (Mansion 19.3); colours and the frame come from cardTheme.ts.
 export const TITLE_CARD_CSS = `
 .c13-titlecard { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
-  box-sizing: border-box; width: 640px; padding: 28px 32px 30px; text-align: center;
-  background: #fff4dc; border: 6px solid #f2b84b; border-radius: 28px; color: #3b2a4a;
-  box-shadow: 0 10px 0 #b9812c, 0 18px 36px rgba(40, 10, 70, 0.45); }
+  box-sizing: border-box; width: 640px; padding: 26px 32px 28px; text-align: center; }
+${parchmentCardCss('.c13-titlecard')}
 .c13-titlecard[hidden] { display: none; }
-.c13-titlecard h2 { margin: 0; font: 400 72px "Caveat", cursive; line-height: 1; color: #e0559b; letter-spacing: 0.02em; }
-.c13-titlecard .c13-title-line { margin: 8px 0 20px; font: 700 20px "JetBrains Mono", monospace; }
+.c13-titlecard h2 { margin: 0; font: 400 76px "Caveat", cursive; line-height: 1; letter-spacing: 0.02em; }
+.c13-titlecard .c13-title-line { margin: 6px 0 20px; font: 400 24px "IM Fell English", Georgia, serif; }
 .c13-titlecard .c13-steps { display: flex; gap: 14px; margin: 0 0 24px; padding: 0; list-style: none; }
 .c13-titlecard .c13-steps li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  padding: 10px 8px; background: #fffaf0; border: 3px solid #f2b84b; border-radius: 16px;
+  padding: 10px 8px; background: ${CARD_THEME.parchmentLight}; border: 2px solid ${CARD_THEME.goldDark}; border-radius: 12px;
   font: 400 ${TITLE_CARD_MIN_FONT_PX}px "JetBrains Mono", monospace; line-height: 1.3; }
 .c13-titlecard .c13-steps svg { width: 128px; height: 96px; }
 .c13-titlecard button { min-width: 180px; min-height: 56px; padding: 8px 32px; cursor: pointer;
-  font: 700 28px "JetBrains Mono", monospace; color: #fff; background: #e0559b; border: 4px solid #8f2a66;
-  border-radius: 999px; box-shadow: 0 6px 0 #8f2a66; }
-.c13-titlecard button:hover { background: #ee6aac; }
-.c13-titlecard button:active { transform: translateY(4px); box-shadow: 0 2px 0 #8f2a66; }
+  font: 400 30px "IM Fell English", Georgia, serif; }
 .c13-titlecard button:disabled { cursor: progress; opacity: 0.6; transform: none; }
-.c13-titlecard button:focus-visible { outline: 4px dotted #3b2a4a; outline-offset: 4px; }
 .c13-titlecard .c13-title-loading { margin: 12px 0 0; font: 400 16px "JetBrains Mono", monospace; }
 .c13-titlecard .c13-title-loading[hidden] { display: none; }
 `;
@@ -120,7 +118,7 @@ export function clickPicture(): Element {
   }
   const cursor = svgEl('path', {
     d: 'M70 52 L70 80 L77 73 L82 84 L87 82 L82 71 L91 71 Z',
-    fill: '#e0559b',
+    fill: '#8c1c13',
     stroke: '#3b2a4a',
     'stroke-width': 2,
     'stroke-linejoin': 'round',
@@ -147,7 +145,7 @@ export function typePicture(): Element {
   ];
   for (const [x, y, w, label] of labels) {
     keys.push(svgEl('rect', { x, y, width: w, height: 24, rx: 6, fill: '#fff', stroke: '#3b2a4a', 'stroke-width': 2 }));
-    keys.push(svgText(x + w / 2, y + 17, 15, '#e0559b', label));
+    keys.push(svgText(x + w / 2, y + 17, 15, '#8c1c13', label));
   }
   const bar = svgEl('rect', { x: 28, y: 62, width: 72, height: 14, rx: 6, fill: '#fff', stroke: '#3b2a4a', 'stroke-width': 2 });
   return picture(board, ...keys, bar);
@@ -172,7 +170,7 @@ export function hotelPicture(): Element {
     svgEl('circle', { cx: 52, cy: 52, r: 3.5, fill: '#ff9ec7' }),
     svgEl('circle', { cx: 76, cy: 52, r: 3.5, fill: '#ff9ec7' }),
   ];
-  const spark = svgEl('path', { d: 'M108 14 L111 22 L119 25 L111 28 L108 36 L105 28 L97 25 L105 22 Z', fill: '#fff', stroke: '#e0559b', 'stroke-width': 2 });
+  const spark = svgEl('path', { d: 'M108 14 L111 22 L119 25 L111 28 L108 36 L105 28 L97 25 L105 22 Z', fill: '#fff', stroke: '#8c1c13', 'stroke-width': 2 });
   return picture(frame, ghost, ...eyes, smile, ...blush, spark);
 }
 

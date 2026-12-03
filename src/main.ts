@@ -21,7 +21,8 @@ import { createCoach, type CoachRect } from './ui/guide/coach';
 import { tutorialTargets } from './guide/tutorial';
 import { createCompleteCard } from './ui/cards/completeCard';
 import { createEndCard } from './ui/cards/endCard';
-import { createTitleCard } from './ui/cards/titleCard';
+import { createTitleCard, type TitleCard } from './ui/cards/titleCard';
+import { createTitleBackdrop } from './ui/cards/titleBackdrop';
 import { createHotel } from './ui/hotel/Hotel';
 import { createGltfLoad } from './ui/hotel/models/gltf';
 import { loadModelLibrary } from './ui/hotel/models/library';
@@ -248,6 +249,13 @@ if (app) {
     render: (s: Snapshot) => coach.setActive(s.phase === 'playing' && s.guide.tutorialStep !== null, s.reducedMotion),
   };
 
+  // The Title_Backdrop: the concept art over the whole frame while the Phase is `title` (Mansion 19.2).
+  // If the image fails, it hides and the Title_Card moves back over the live Hotel (Mansion 19.5).
+  let mountedTitleCard: TitleCard | null = null;
+  const backdrop = createTitleBackdrop(layout.overlaySlot, `${import.meta.env.BASE_URL}concept-art.jpg`, () => {
+    if (mountedTitleCard) layout.hotelSlot.appendChild(mountedTitleCard.element);
+  });
+
   const created = createGameState(
     [level1Text, level2Text, level3Text, level4Text, level5Text],
     {
@@ -256,6 +264,7 @@ if (app) {
           ledgerView.render(s);
           cards.render(s);
           coachRenderer.render(s);
+          backdrop.update(s.phase);
         },
       },
       hotel: hotelRenderer,
@@ -292,8 +301,10 @@ if (app) {
     ledgerView.render(game.getSnapshot());
     if (game.getSnapshot().phase === 'title') {
       // The Start gesture hides the card, selects B2, focuses the Formula_Bar and starts the sound.
+      // The card sits centred on the whole frame over the Title_Backdrop, or over the live Hotel if the
+      // backdrop image has already failed.
       const titleCard = createTitleCard(
-        layout.hotelSlot,
+        backdrop.failed ? layout.hotelSlot : layout.overlaySlot,
         TITLE_CARD,
         {
           onStart: () => {
@@ -306,6 +317,7 @@ if (app) {
         },
         ledgerPanel,
       );
+      mountedTitleCard = titleCard;
       // Start stays disabled with the loading line until every model role has loaded or failed.
       titleCard.setLoading(modelProgress.done, modelProgress.total);
       onModelProgress = (done, total) => titleCard.setLoading(done, total);

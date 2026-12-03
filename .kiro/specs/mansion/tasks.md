@@ -114,7 +114,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.10, 16.11, 16.12, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 18.8, 20.1, 20.2, 20.3, 20.4, 21.1, 21.2_
 
-- [ ] 9. Title backdrop and parchment cards
+- [x] 9. Title backdrop and parchment cards
   - Make `public/concept-art.jpg` from `docs/reference/cell-13.png` with `sips` (at most 1600 px wide, under 600 KB; retry at a lower quality if needed); never commit the source file.
   - Create `src/ui/cards/titleBackdrop.ts`: the full-frame image with `object-fit: cover` and the navy scrim in `layout.overlaySlot` while the Phase is `title`, the Ledger inert behind it, and a fallback to the live Hotel if the image fails; mount the Title_Card centred on the frame.
   - Restyle the Title_Card, Complete_Card and End_Card as Parchment in a Gold_Frame with at least 4.5:1 text contrast, keeping their copy, inline `role="region"`, slide and reduced-motion rules and the loading line.

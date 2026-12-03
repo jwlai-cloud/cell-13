@@ -337,6 +337,10 @@ describe('End_Card', () => {
     expect(END_CARD.title).toBe('Cell 13 is open. You built the hotel.');
     expect(button.textContent).toBe('Play in the sandbox');
     expect(root.getAttribute('role')).toBe('region');
+    for (const el of [root, ...root.descendants()]) {
+      expect(el.getAttribute('role')).not.toBe('dialog');
+      expect(el.getAttribute('aria-modal')).toBeNull();
+    }
   });
 
   it('focuses its button, makes the Ledger inert and fires the sandbox handler', () => {
