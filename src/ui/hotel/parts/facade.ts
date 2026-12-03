@@ -191,10 +191,10 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
   const stairSteps = stairs ? stairs.steps : [];
   const lanternSpots: LanternSpot[] = [
     { at: lanternAt.clone(), kind: 'hanging' },
-    { at: new THREE.Vector3(layout.gridLeft - 0.2, (floors - 1) * PITCH_Y + 1.5, bayFrontAt(layout, floors - 1, layout.gridLeft) + 0.3), kind: 'hanging' },
-    { at: new THREE.Vector3(layout.gridRight + 0.2, (floors - 1) * PITCH_Y + 1.5, bayFrontAt(layout, floors - 1, layout.gridRight) + 0.3), kind: 'hanging' },
-    { at: new THREE.Vector3(stepX - 1.05, ground, stepZ + 1.0), kind: 'standing' },
-    { at: new THREE.Vector3(stepX + 1.05, ground, stepZ + 1.0), kind: 'standing' },
+    { at: new THREE.Vector3(layout.gridLeft - 0.2, (floors - 1) * PITCH_Y + 2.3, bayFrontAt(layout, floors - 1, layout.gridLeft) + 0.3), kind: 'hanging' },
+    { at: new THREE.Vector3(layout.gridRight + 0.2, (floors - 1) * PITCH_Y + 2.3, bayFrontAt(layout, floors - 1, layout.gridRight) + 0.3), kind: 'hanging' },
+    { at: new THREE.Vector3(stepX - 0.75, ground, stepZ + 0.3), kind: 'standing' },
+    { at: new THREE.Vector3(stepX + 0.55, ground, stepZ + 0.3), kind: 'standing' },
   ];
 
   // Frame box: the room grid with its column letters and floor numbers, the Mansard and the central

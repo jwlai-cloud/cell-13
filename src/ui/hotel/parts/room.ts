@@ -15,6 +15,10 @@ import { drawPlateBackground, makeDamaskTexture, makeGlowTexture } from '../text
 import { createProp, type PropHandle, type PropKind } from './props';
 import { easeOutBack, easeOutCubic, springBounce } from '../tween';
 import { archFrameGeometry, archRingGeometry } from './shell/arch';
+import { fallbackProps, roomSetForSlot, roomSetItems, type RoomSetItem, type RoomSetKind } from './roomSet';
+import type { ModelLibrary } from '../models/library';
+import type { ModelRole } from '../models/manifest';
+import { placeModel, type PlacedModel } from '../models/place';
 
 export type RoomPart = {
   /** Apply the evaluated state: lit flag and Cell value. */
@@ -64,6 +68,15 @@ export type RoomPart = {
   readonly hit: THREE.Mesh;
   /** Width of the hole of the Arch_Opening right now (it follows a widening Room). */
   readonly archWidth: number;
+  /**
+   * Place the Room_Set again from `library` (models where the role loaded, Spec 2 primitive props for a
+   * missing furniture role, nothing for a role with no prop). Null places primitive props only.
+   */
+  furnish(library: ModelLibrary | null): void;
+  /** The furniture placed right now, in Room_Set order. */
+  readonly furniture: readonly FurnitureItem[];
+  /** The Room_Set this Room shows. */
+  readonly roomSet: RoomSetKind;
   dispose(): void;
 };
 
@@ -121,19 +134,11 @@ export const ROOM_LIGHT_DECAY = 2;
 export const CURTAIN_WIDTH = 0.3;
 export const CURTAIN_INSET = 0.22;
 
-/** Fixed Prop sets (two or three Props each). Every set has a lamp or a table with candles to glow. */
-export const PROP_SETS: readonly (readonly PropKind[])[] = [
-  ['bed', 'lamp'],
-  ['armchair', 'lamp', 'bookshelf'],
-  ['piano', 'candleTable'],
-  ['bathtub', 'lamp'],
-  ['bookshelf', 'armchair', 'candleTable'],
-  ['bed', 'bookshelf', 'lamp'],
-  ['armchair', 'piano', 'lamp'],
-  ['candleTable', 'bathtub'],
-];
-
-export type RoomVariant = { wallpaper: number; props: readonly PropKind[] };
+/**
+ * A Room's look: its Wallpaper, its Room_Set and the Spec 2 primitive props that stand in for the set's
+ * furniture while no Model_Library is placed (or for a missing role).
+ */
+export type RoomVariant = { wallpaper: number; set: RoomSetKind; props: readonly PropKind[] };
 
 /** Columns per row used to number Slots, so the index does not depend on the Grid size. */
 export const SLOTS_PER_FLOOR = 6;
@@ -143,13 +148,25 @@ export function slotIndex(col: number, floor: number): number {
   return floor * SLOTS_PER_FLOOR + col;
 }
 
-/** Wallpaper and Props from a slot index. Deterministic (no randomness), so the same Slot always matches. */
-export function variantForSlot(index: number): RoomVariant {
+/**
+ * Wallpaper and Room_Set from a slot index (and the Room's span: a widening Room is always the dining
+ * room). Deterministic (no randomness), so the same Slot always matches.
+ */
+export function variantForSlot(index: number, span = 1): RoomVariant {
   const i = Math.abs(Math.trunc(index));
   const wallpaper = WALLPAPERS[(i + Math.floor(i / SLOTS_PER_FLOOR)) % WALLPAPERS.length]!;
-  const props = PROP_SETS[(i * 3) % PROP_SETS.length]!;
-  return { wallpaper, props };
+  const set = roomSetForSlot(i, span);
+  return { wallpaper, set, props: fallbackProps(set) };
 }
+
+/** One placed piece of a Room_Set: a model clone, or the primitive prop that stands in for it. */
+export type FurnitureItem = {
+  readonly role: ModelRole;
+  /** True for a model from the Model_Library, false for a Spec 2 primitive prop. */
+  readonly model: boolean;
+  readonly object: THREE.Object3D;
+  readonly item: RoomSetItem;
+};
 
 /** The dusky colour a surface takes while unlit: its own colour pulled well toward `unlitTeal`. */
 export function duskColor(color: number): THREE.Color {
@@ -220,6 +237,8 @@ export type RoomPartOptions = {
    * most nine Slots; the light is created here once and afterwards only its intensity changes.
    */
   pointLight?: boolean;
+  /** The Model_Library to furnish from at once (the Hotel calls `furnish` again when it arrives later). */
+  library?: ModelLibrary | null;
 };
 
 export function createRoomPart(
@@ -376,13 +395,16 @@ export function createRoomPart(
     group.add(roomLight);
   }
 
-  // Round rug under the Props.
+  // Round rug under the furniture (hidden when the Room_Set places a rug model).
+  let rugMesh: THREE.Mesh | null = null;
   {
     const g = new THREE.CylinderGeometry(0.85, 0.85, 0.02, 28);
     geometries.push(g);
     const rug = new THREE.Mesh(g, rugMat);
+    rug.name = 'rug';
     rug.position.set(0, FY + 0.01, 0.15);
     shell.add(rug);
+    rugMesh = rug;
   }
 
   // Window on the back wall. Its emissive colour drives the bloom pass when the Room is lit.
@@ -400,25 +422,137 @@ export function createRoomPart(
   addBox(0.78, 0.05, 0.03, 0, 0.55, -hd + t + 0.03, frameMat);
   addBox(0.05, 0.62, 0.03, 0, 0.55, -hd + t + 0.03, frameMat);
 
-  // ---- Props: two or three from the fixed table for this slot. ----
-  const props: PropHandle[] = [];
-  const count = variant.props.length;
-  const layout =
-    count === 3
-      ? ([[-0.85, -0.05], [0, -0.55], [0.85, -0.05]] as const)
-      : ([[-0.62, -0.1], [0.62, -0.1]] as const);
-  const scale = count === 3 ? 0.75 : 0.9;
-  const propBaseX: number[] = [];
-  variant.props.forEach((kind, i) => {
-    const prop = createProp(kind);
-    const [x, z] = layout[i]!;
-    prop.object.position.set(x, FY, z);
-    prop.object.scale.setScalar(scale);
-    group.add(prop.object);
-    props.push(prop);
-    propBaseX.push(x);
-  });
-  const glowMats = props.flatMap((p) => p.glow);
+  // ---- Furniture: the Room_Set of this Slot, placed from the Model_Library (or primitive props). ----
+  // Each piece keeps its x as a share of the Room width, so a widening Room spreads it without stretching.
+  type Placed = FurnitureItem & { unitX: number; prop: PropHandle | null; placed: PlacedModel | null; glow: THREE.MeshToonMaterial[] };
+  let furniture: Placed[] = [];
+  let canopyGeos: THREE.BufferGeometry[] = [];
+  const canopyGroup = new THREE.Group();
+  canopyGroup.name = 'canopy';
+  const canopyPostMat = track(toonMaterial(PALETTE.woodDark));
+  let glowMats: THREE.MeshToonMaterial[] = [];
+  let furnishedWith: ModelLibrary | null = options.library ?? null;
+  const roomWidthNow = (): number => roomWidthForSlots(slotsNow);
+  // Scale from the bounding box: to the item height, then smaller if it is wider or deeper than allowed.
+  const fit = (object: THREE.Object3D, it: RoomSetItem): void => {
+    object.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(object);
+    const size = box.getSize(new THREE.Vector3());
+    if (size.y < 1e-6) return;
+    const c = Math.abs(Math.cos(it.rotY));
+    const s = Math.abs(Math.sin(it.rotY));
+    // Size along the Room's x and z after the turn (the box is measured before it).
+    const across = size.x * c + size.z * s;
+    const deep = size.x * s + size.z * c;
+    const k = Math.min(1, it.maxWidth / Math.max(1e-6, across), it.maxDepth / Math.max(1e-6, deep));
+    object.scale.multiplyScalar(k);
+  };
+  const buildCanopy = (object: THREE.Object3D): void => {
+    // Four posts, a top frame and two red velvet drapes over the bed, all in code (Requirement 7.2).
+    object.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(object);
+    const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    box.applyMatrix4(inv);
+    const top = FY + 1.45;
+    const postH = top - FY;
+    const post = new THREE.CylinderGeometry(0.035, 0.04, postH, 10);
+    const rail = new THREE.CylinderGeometry(0.03, 0.03, 1, 8);
+    canopyGeos.push(post, rail);
+    for (const x of [box.min.x, box.max.x]) {
+      for (const z of [box.min.z, box.max.z]) {
+        const m = new THREE.Mesh(post, canopyPostMat);
+        m.position.set(x, FY + postH / 2, z);
+        canopyGroup.add(m);
+      }
+    }
+    const w = box.max.x - box.min.x;
+    const d = box.max.z - box.min.z;
+    for (const [len, x, z, rotZ, rotX] of [
+      [w, (box.min.x + box.max.x) / 2, box.min.z, Math.PI / 2, 0],
+      [w, (box.min.x + box.max.x) / 2, box.max.z, Math.PI / 2, 0],
+      [d, box.min.x, (box.min.z + box.max.z) / 2, 0, Math.PI / 2],
+      [d, box.max.x, (box.min.z + box.max.z) / 2, 0, Math.PI / 2],
+    ] as const) {
+      const m = new THREE.Mesh(rail, canopyPostMat);
+      m.scale.y = len;
+      m.rotation.set(rotX, 0, rotZ);
+      m.position.set(x, top, z);
+      canopyGroup.add(m);
+    }
+    // Drapes: softly folded velvet panels tied back at the two front posts.
+    const drapeH = postH - 0.1;
+    const drape = new THREE.PlaneGeometry(Math.min(0.4, d * 0.5), drapeH, 4, 3);
+    const pos = drape.attributes['position'] as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.03 * Math.sin((pos.getX(i) / 0.4 + 0.5) * Math.PI * 3));
+    drape.computeVertexNormals();
+    canopyGeos.push(drape);
+    for (const x of [box.min.x + 0.02, box.max.x - 0.02]) {
+      const m = new THREE.Mesh(drape, curtainMat);
+      m.name = 'canopy-drape';
+      m.rotation.y = Math.PI / 2;
+      m.position.set(x, top - drapeH / 2, (box.min.z + box.max.z) / 2);
+      canopyGroup.add(m);
+    }
+  };
+  const clearFurniture = (): void => {
+    for (const f of furniture) {
+      f.prop?.dispose();
+      f.placed?.dispose();
+    }
+    furniture = [];
+    glowMats = [];
+    for (const c of [...canopyGroup.children]) canopyGroup.remove(c);
+    for (const g of canopyGeos) g.dispose();
+    canopyGeos = [];
+  };
+  const furnish = (library: ModelLibrary | null): void => {
+    clearFurniture();
+    furnishedWith = library;
+    const W = roomWidthForSlots(slotsTarget);
+    for (const it of roomSetItems(variant.set, slotsTarget)) {
+      const at = new THREE.Vector3(it.x, FY + it.y, it.z);
+      const placed = library ? placeModel(library, it.role, { at, height: it.height, rotY: it.rotY }) : null;
+      let prop: PropHandle | null = null;
+      let object: THREE.Object3D;
+      const glow: THREE.MeshToonMaterial[] = [];
+      if (placed) {
+        object = placed.object;
+        if (it.glow) {
+          for (const m of placed.materials) {
+            m.emissive.set(PALETTE.amber);
+            m.emissiveIntensity = 0;
+            glow.push(m);
+          }
+        }
+      } else if (it.fallback) {
+        prop = createProp(it.fallback);
+        object = prop.object;
+        object.position.copy(at);
+        object.rotation.y = it.rotY;
+        // The prop stands 1 unit tall at most; scale it to the item height like a model.
+        const box = new THREE.Box3().setFromObject(object);
+        const h = box.max.y - box.min.y;
+        if (h > 1e-6) object.scale.setScalar(it.height / h);
+        glow.push(...prop.glow);
+      } else {
+        continue;
+      }
+      group.add(object);
+      fit(object, it);
+      if (it.canopy) buildCanopy(object);
+      furniture.push({ role: it.role, model: placed !== null, object, item: it, unitX: it.x / W, prop, placed, glow });
+      glowMats.push(...glow);
+    }
+    if (rugMesh) rugMesh.visible = !furniture.some((f) => f.role === 'rug' && f.model);
+    spreadFurniture();
+    propsLit = -1;
+    apply(lastFactor);
+  };
+  const spreadFurniture = (): void => {
+    const W = roomWidthNow();
+    for (const f of furniture) f.object.position.x = f.unitX * W;
+  };
+  group.add(canopyGroup);
 
   // Brass door plate on the front edge: the Cell name, like a room number.
   const canvas = document.createElement('canvas');
@@ -541,8 +675,8 @@ export function createRoomPart(
     wideGroup.scale.x = f;
     for (const w of sideWalls) w.mesh.position.x = w.sign * (W / 2 - w.inset);
     for (const c of curtains) c.mesh.position.x = c.sign * (W / 2 - CURTAIN_INSET);
-    // Spread the Props over the wider floor (their own size is kept).
-    props.forEach((p, i) => p.object.position.setX(propBaseX[i]! * f));
+    // Spread the furniture over the wider floor (its own size is kept).
+    spreadFurniture();
     const fw = W + 0.34;
     for (const m of hBars) m.scale.x = fw / (ROOM_WIDTH + 0.34);
     for (const v of vBars) v.mesh.position.x = v.sign * (fw / 2 - v.bar / 2);
@@ -598,10 +732,13 @@ export function createRoomPart(
     const amount = baseIntensity > 0 ? lampOn : 0;
     if (amount !== propsLit) {
       propsLit = amount;
-      for (const p of props) p.setLit(amount);
+      for (const f of furniture) {
+        f.prop?.setLit(amount);
+        f.placed?.setLit(amount);
+      }
     }
   };
-  apply(1);
+  furnish(furnishedWith);
 
   return {
     position: position.clone(),
@@ -636,10 +773,19 @@ export function createRoomPart(
     get archWidth(): number {
       return archHole(archBuiltWidth).width;
     },
+    furnish(library: ModelLibrary | null): void {
+      furnish(library);
+    },
+    get furniture(): readonly FurnitureItem[] {
+      return furniture.map((f) => ({ role: f.role, model: f.model, object: f.object, item: f.item }));
+    },
+    roomSet: variant.set,
     setWidthSlots(slots: number): void {
       const next = Math.max(1, slots);
       if (next === slotsTarget) return;
       slotsTarget = next;
+      // The dining set gets one table and chair per Seat of the new width.
+      if (variant.set === 'dining') furnish(furnishedWith);
       if (reducedMotion) {
         widen = null;
         applyWidth(next);
@@ -741,7 +887,7 @@ export function createRoomPart(
     dispose(): void {
       disposed = true;
       scene.remove(group);
-      for (const p of props) p.dispose();
+      clearFurniture();
       for (const m of archMeshes) m.geometry.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();

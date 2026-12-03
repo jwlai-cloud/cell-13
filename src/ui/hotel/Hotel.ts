@@ -14,8 +14,6 @@ import {
   HEMI_GROUND,
   HEMI_INTENSITY,
   HEMI_SKY,
-  LANTERN_LIGHT_DISTANCE,
-  LANTERN_LIGHT_INTENSITY,
   MOON_LIGHT_COLOR,
   MOON_LIGHT_INTENSITY,
   RIM_LIGHT_INTENSITY,
@@ -46,6 +44,10 @@ import { createShadowPart, type ShadowPart } from './parts/shadow';
 import { createThirteenthPart, type ThirteenthPart } from './parts/thirteenth';
 import { FLY_SECONDS, finaleStepsDue, type FinaleStep } from './finale';
 import type { ModelLibrary } from './models/library';
+import { createLanternsPart, type LanternsPart } from './parts/lanterns';
+import { FENCE_OFFSET, createYardPart, yardLayout, type YardPart } from './parts/yard';
+import { createBranchesPart } from './parts/branches';
+import { ROOM_DEPTH } from './parts/room';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -66,8 +68,8 @@ export type Hotel = {
   /** Report the Slot under the pointer as a Cell address, or null when none. Replaces any earlier callback. */
   onSlotHover(cb: (address: string | null) => void): void;
   /**
-   * Receive the loaded Model_Library. For now (Mansion task 1) the Hotel only stores it; placing the
-   * furniture, Lanterns and Yard comes in task 4.
+   * Receive the loaded Model_Library and place the furniture, Lanterns and Yard from it at once (models
+   * that arrive after the first render appear when ready). Every later `loadLevel` places them again.
    */
   setModels(library: ModelLibrary): void;
   /** The stored Model_Library, or null before `setModels`. */
@@ -88,6 +90,8 @@ export { cameraPositionFor, fitCameraDistance, slotPixelWidth, FILL_HEIGHT, FILL
 export const BLOOM_STRENGTH = 0.4;
 export const BLOOM_THRESHOLD = 0.98;
 export const BLOOM_RADIUS = 0.5;
+/** The front fog layer lies a little in front of the Yard fence (Mansion 8.5). */
+export const FOG_FRONT_OFFSET = FENCE_OFFSET + 1.6;
 /** Where the moon sits on screen, in normalised device coordinates: the upper right, clear of the roof. */
 export const MOON_SCREEN = { x: 0.78, y: 0.8 } as const;
 
@@ -162,6 +166,9 @@ export function createHotel(
   scene.add(rim);
 
   const backdrop = createBackdropPart(scene);
+  // The Branch_Frame hangs off the camera, so the camera joins the scene graph.
+  scene.add(camera);
+  const branches = createBranchesPart(camera);
 
   // The building: everything that belongs to the Hotel hangs off `building`, which leans a few degrees
   // about its own centre. `pivot` sits at the building centre; `building` is offset back by the same amount.
@@ -182,7 +189,7 @@ export function createHotel(
   composer.addPass(new OutputPass());
 
   let reducedMotion = false;
-  // The Model_Library, stored by setModels. Placing models comes in Mansion task 4.
+  // The Model_Library from setModels: furniture, Lanterns and the Yard are placed from it.
   let models: ModelLibrary | null = null;
   // Seconds since the Easter egg fired, or null when idle. `lastEggTick` detects a new egg in SceneState.
   let eggElapsed: number | null = null;
@@ -257,11 +264,20 @@ export function createHotel(
   let finaleGuestIds: string[] = [];
   let finaleDone: (() => void) | null = null;
   let slotHover: SlotHover | null = null;
-  // The two entrance Lantern lights (the third Lantern light belongs to the Side_Tower lantern of the facade).
-  let entranceLights: THREE.PointLight[] = [];
+  // Lanterns (they own the two entrance Lantern lights; the third belongs to the Side_Tower lantern of the
+  // facade) and the Yard, placed from the Model_Library on every loadLevel and again on setModels.
+  let lanterns: LanternsPart | null = null;
+  let yard: YardPart | null = null;
+  let placeDressing: (() => void) | null = null;
+  const disposeDressing = (): void => {
+    lanterns?.dispose();
+    lanterns = null;
+    yard?.dispose();
+    yard = null;
+  };
   const disposeParts = (): void => {
-    for (const l of entranceLights) l.removeFromParent();
-    entranceLights = [];
+    disposeDressing();
+    placeDressing = null;
     for (const p of roomParts.values()) p.dispose();
     for (const p of emptyParts) p.dispose();
     for (const p of guestParts.values()) p.dispose();
@@ -324,9 +340,8 @@ export function createHotel(
     signPart?.setHaunt(k);
     roofPart?.setHaunt(k);
     rim.intensity = RIM_LIGHT_INTENSITY * (1 - 0.6 * k);
-    for (const l of entranceLights) l.intensity = LANTERN_LIGHT_INTENSITY * (1 - k);
-    rim.intensity = RIM_LIGHT_INTENSITY * (1 - 0.6 * k);
-    for (const l of entranceLights) l.intensity = LANTERN_LIGHT_INTENSITY * (1 - k);
+    lanterns?.setHaunt(k);
+    yard?.setHaunt(hauntActive ? 1 : 0, [...loopIndex.keys()]);
     fog?.setHaunt(k);
     ambient.color.copy(calmAmbient).lerp(hauntAmbient, k);
     (scene.background as THREE.Color).copy(calmBackground).lerp(hauntBackground, k);
@@ -466,6 +481,7 @@ export function createHotel(
       eyes.tick(dt);
     }
     fog?.tick(dt);
+    lanterns?.tick(now, eggScale);
     const lightScale = eggScale * (celebration?.lightScale ?? 1);
     for (const p of roomParts.values()) p.tick(now, lightScale);
     // An Empty_Slot disappears once the widening Room reaches it, and comes back when the Room narrows.
@@ -522,13 +538,15 @@ export function createHotel(
         const room = byCell.get(slot.cell);
         const pos = slotWorldCenter(slot);
         slotPositions.set(slot.cell, pos);
-        const variant = variantForSlot(slotIndex(slot.col, slot.floor));
+        // The Room_Set comes from the Slot index; a widening Room is always the dining room.
+        const variant = variantForSlot(slotIndex(slot.col, slot.floor), room?.span ?? 1);
         if (room) {
           roomPositions.set(room.id, pos);
           const part = createRoomPart(building, room.id, pos, {
             cellName: room.cell,
             variant,
             pointLight: lightPlan.roomLights,
+            library: models,
           });
           part.setReducedMotion(reducedMotion);
           roomParts.set(room.id, part);
@@ -538,6 +556,7 @@ export function createHotel(
             cellName: slot.cell,
             variant,
             empty: true,
+            library: models,
           });
           part.setReducedMotion(reducedMotion);
           emptyParts.push(part);
@@ -588,15 +607,32 @@ export function createHotel(
       buildingCentreX = (facade.frameBox.min.x + facade.frameBox.max.x) / 2;
       buildingFloors = floors;
       backdrop.setCentre(buildingCentreX);
-      // The two entrance Lantern lights stand by the front steps (the standing Lantern spots).
-      for (const spot of facade.lanternSpots.filter((s) => s.kind === 'standing')) {
-        const l = new THREE.PointLight(PALETTE.amber, LANTERN_LIGHT_INTENSITY * (1 - hauntK), LANTERN_LIGHT_DISTANCE, 2);
-        l.name = 'lantern-light';
-        l.position.set(spot.at.x, spot.at.y + 1.2, spot.at.z);
-        l.castShadow = false;
-        building.add(l);
-        entranceLights.push(l);
-      }
+      // Lanterns and the Yard: fixed spots from the Mansion layout, placed from the Model_Library (a missing
+      // role is left out). The first facade spot is the Side_Tower lantern the facade builds itself.
+      const yardSpots = yardLayout({
+        columnXs: Array.from({ length: columns }, (_, c) => slotWorldCenter({ col: c, floor: 0 }).x),
+        gridLeft: mansion.layout.gridLeft,
+        gridRight: mansion.layout.gridRight,
+        groundY: -PLINTH_HEIGHT,
+        bayFront: (x) => mansion.bayFront(0, x),
+        stepX: mansion.layout.gridLeft + SLOT_PITCH_X,
+        stairSteps: mansion.stairSteps,
+        leftX: mansion.bounds.min.x,
+        rightX: mansion.bounds.max.x,
+        rooms: level.rooms.map((r) => {
+          const p = roomPositions.get(r.id)!;
+          return { id: r.id, centre: p, halfWidth: SLOT_PITCH_X / 2 - 0.2, frontZ: p.z + ROOM_DEPTH / 2 };
+        }),
+      });
+      placeDressing = (): void => {
+        disposeDressing();
+        lanterns = createLanternsPart(building, mansion.lanternSpots.slice(1), models);
+        lanterns.setReducedMotion(reducedMotion);
+        lanterns.setHaunt(hauntK);
+        yard = createYardPart(building, yardSpots, models);
+        yard.setHaunt(hauntActive ? 1 : 0, [...loopIndex.keys()]);
+      };
+      placeDressing();
       pivot.position.set(buildingCentreX, 0, 0);
       pivot.rotation.z = buildingTilt(floors);
       building.position.set(-buildingCentreX, PLINTH_HEIGHT, 0);
@@ -631,7 +667,13 @@ export function createHotel(
       });
       // Ground_Fog drifts behind the building on the ground (the foot of the plinth), so it never covers a
       // Room, label or the Sign.
-      fog = createFogPart(building, { minX: sky.min.x, maxX: sky.max.x, groundY: -PLINTH_HEIGHT, z: -2.6 });
+      fog = createFogPart(building, {
+        minX: sky.min.x,
+        maxX: sky.max.x,
+        groundY: -PLINTH_HEIGHT,
+        z: -2.6,
+        front: { z: mansion.bayFront(0, mansion.layout.centreX) + FOG_FRONT_OFFSET, minX: sky.min.x - 2, maxX: sky.max.x + 2 },
+      });
       fog.setHaunt(hauntK);
       fog.setReducedMotion(reducedMotion);
       for (const guest of level.guests) {
@@ -661,6 +703,7 @@ export function createHotel(
         lightning.storm();
       }
       loopIndex = new Map(state.haunted.active ? state.haunted.loopRoomIds.map((id, i) => [id, i]) : []);
+      yard?.setHaunt(state.haunted.active ? 1 : 0, [...loopIndex.keys()]);
       if (state.easterEggFlickerTick > lastEggTick) {
         lastEggTick = state.easterEggFlickerTick;
         if (!reducedMotion) eggElapsed = 0;
@@ -797,6 +840,7 @@ export function createHotel(
       }
       eyes?.setReducedMotion(on);
       fog?.setReducedMotion(on);
+      lanterns?.setReducedMotion(on);
       shadow?.setReducedMotion(on);
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
@@ -853,6 +897,9 @@ export function createHotel(
     },
     setModels(library: ModelLibrary): void {
       models = library;
+      // Place everything again from the library: furniture in every Slot, then the Lanterns and the Yard.
+      for (const part of slotParts.values()) part.furnish(library);
+      placeDressing?.();
     },
     get models(): ModelLibrary | null {
       return models;
@@ -862,6 +909,7 @@ export function createHotel(
       composer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      branches.setAspect(camera.aspect);
       fitCamera();
     },
     dispose(): void {
@@ -870,6 +918,7 @@ export function createHotel(
       slotHover?.dispose();
       slotHover = null;
       disposeParts();
+      branches.dispose();
       lightning.dispose();
       particles.dispose();
       composer.dispose();

@@ -6,9 +6,11 @@ import gltfSource from '../../../../../src/ui/hotel/models/gltf.ts?raw';
 // The Hotel and main.ts need WebGL and the DOM, so the Model_Library wiring is checked through their
 // source, as other Hotel tests do. The loader and placing logic have behaviour tests beside this file.
 describe('Model_Library wiring (Mansion 6.1 to 6.3)', () => {
-  it('the Hotel has setModels, which only stores the library for now', () => {
+  it('the Hotel has setModels, which stores the library and places everything from it (Mansion 6.3)', () => {
     expect(hotelSource).toContain('setModels(library: ModelLibrary): void');
-    expect(hotelSource).toMatch(/setModels\(library: ModelLibrary\): void \{\s*models = library;\s*\}/);
+    expect(hotelSource).toMatch(/setModels\(library: ModelLibrary\): void \{\s*models = library;/);
+    expect(hotelSource).toContain('for (const part of slotParts.values()) part.furnish(library);');
+    expect(hotelSource).toContain('placeDressing?.();');
     expect(hotelSource).toContain('get models(): ModelLibrary | null');
   });
 

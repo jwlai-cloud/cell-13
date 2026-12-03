@@ -61,7 +61,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 4.1, 4.2, 4.3, 4.4, 20.1, 21.1_
 
-- [ ] 4. Furnished rooms, the yard, lanterns and branches
+- [x] 4. Furnished rooms, the yard, lanterns and branches
   - Place the Room_Sets (bedroom, library, dining, parlour) from the Model_Library by a fixed function of the Slot index, scaled from their bounding boxes and kept clear of the Guest's place and the door plate; fall back to the Spec 2 primitive props for a missing role; tint toward wine, dark wood and brass; dim with `setLit`; keep the Level 3 dining Room with one chair per Seat; build the canopy drapes and curtains in code.
   - Create `parts/lanterns.ts` (hanging Lanterns on wrought-iron brackets, standing Lanterns by the gate, three owning the Lantern lights), `parts/yard.ts` (broken fence and gate, dead trees, graves, crypt, jack-o'-lanterns on the Staircase, skull candles while haunted) and `parts/branches.ts` (bare `TubeGeometry` branches as camera children in the top corners); move `parts/fog.ts` to grey-blue, at most 0.3 opacity, in front of the Yard and around the plinth.
   - Make `hotel.setModels(library)` place everything, and place again on every `loadLevel`; models that arrive after the first render (debug `title=0`) appear when ready.
@@ -83,6 +83,8 @@ Rules that apply to every task below (not repeated in each one):
 ### Section 3: The ledger and guided play
 
 - [ ] 6. Parchment ledger on red velvet
+  - **Owner update (read first):** `handovers/15-Reception-Desk-Brief.md` replaces the spreadsheet look with a reception desk (key rack, guest book line with chips, brass keys). Where it differs from this task or the design, the brief wins.
+
   - Create `src/ui/ledger/theme.ts` with the Ledger colours and contrast pairs from the design, and restyle `Ledger.ts`, `cell.ts`, `formulaBar.ts`, `goalBar.ts` and `controls.ts`: Velvet background, Parchment sheet and ornate Gold_Frame in CSS only, plain numbers in Caveat 28 px, formulas in JetBrains Mono, headers in IM Fell English, the cyan selected Cell glow with the thick outline and corner square, the red cycle glow, brass controls in one row.
   - Remove the "The Ledger" heading and reserve the space for the Instruction_Line and the Formula_Buttons that task 7 adds; set the grid sizes of the design for 3 by 3 Levels and the Sandbox.
   - Keep every accessibility feature: keyboard navigation, the real input, the Live_Region, distinct selection, focus and hover indicators, 44 px controls, reduced motion.
@@ -91,6 +93,8 @@ Rules that apply to every task below (not repeated in each one):
   - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8, 20.2, 20.3, 21.1_
 
 - [ ] 7. Click rooms to build formulas, formula buttons, one instruction line and the live preview
+  - **Owner update (read first):** `handovers/15-Reception-Desk-Brief.md` replaces the spreadsheet look with a reception desk (key rack, guest book line with chips, brass keys). Where it differs from this task or the design, the brief wins.
+
   - Add the optional `guide` field to `src/level/schema.ts` and `validate.ts` with exact field paths, add the `guide` of the design table to `levels/level-1.json` to `level-5.json` (nothing else in a Level file changes), and update the Level data test to the Requirement 17.11 rule.
   - Create `src/guide/draftEdit.ts` (`insertAt`, `backspaceAt`, `isFormulaDraft`, `dragRange`, `visibleButtons`) and `src/guide/instruction.ts` (`instructionFor` with the priority and the `steps`, `nudge` and `goal` rules); add `INSTRUCTION_COPY` and the button labels to `uiCopy.ts`; add `src/guide/` to the import-boundary test.
   - Replace `hover.ts` with the pointer helper (hover, click, drag; `preventDefault` on canvas `mousedown`) and add `onSlotClick`, `onSlotDrag` and `slotScreenRect` to the Hotel; wire them in `main.ts` to `Ledger.slotClicked` and `Ledger.slotDragged`, which insert into an `=` Draft or else call `game.clickCell`; insert on a grid click with an `=` Draft; shrug when an insert would pass 64 characters.

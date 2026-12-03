@@ -9,7 +9,6 @@ import {
   duskColor,
   litColor,
   plateText,
-  PROP_SETS,
   WALLPAPERS,
   ROOM_DEPTH,
   ROOM_SPACING_X,
@@ -131,7 +130,7 @@ describe('createRoomPart', () => {
       'ConeGeometry',
       'ExtrudeGeometry',
     ]);
-    for (let index = 0; index < PROP_SETS.length; index++) {
+    for (let index = 0; index < 8; index++) {
       const scene = new THREE.Scene();
       createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(index) });
       scene.traverse((o) => {
@@ -176,7 +175,7 @@ describe('createRoomPart', () => {
 
   it('shows different props in different variants', () => {
     const counts = new Set<number>();
-    for (let index = 0; index < PROP_SETS.length; index++) {
+    for (let index = 0; index < 8; index++) {
       const scene = new THREE.Scene();
       createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: variantForSlot(index) });
       let n = 0;
@@ -382,11 +381,11 @@ describe('createRoomPart', () => {
     expect(toonMaterials(scene).every((m) => m.emissiveIntensity === 0)).toBe(true);
   });
 
-  it('gives each slot a Wallpaper from the Palette and 2 or 3 Props, deterministically (Charm 10.1, 10.2, 10.8)', () => {
+  it('gives each slot a Wallpaper from the Palette and 1 to 3 fallback Props from its Room_Set, deterministically (Charm 10.1, 10.2, 10.8; Mansion 7.7)', () => {
     for (let index = 0; index < 36; index++) {
       const v = variantForSlot(index);
       expect(WALLPAPERS).toContain(v.wallpaper);
-      expect(v.props.length).toBeGreaterThanOrEqual(2);
+      expect(v.props.length).toBeGreaterThanOrEqual(1);
       expect(v.props.length).toBeLessThanOrEqual(3);
       expect(variantForSlot(index)).toEqual(v);
     }
@@ -395,7 +394,7 @@ describe('createRoomPart', () => {
   });
 
   it('puts one prop group per Prop in the room', () => {
-    for (let index = 0; index < PROP_SETS.length; index++) {
+    for (let index = 0; index < 8; index++) {
       const scene = new THREE.Scene();
       const v = variantForSlot(index);
       createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1', variant: v });

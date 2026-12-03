@@ -5,6 +5,7 @@ import { BASE_ANGLES } from '../../../../src/ui/hotel/camera';
 import { MAX_VIGNETTE, VignetteShader } from '../../../../src/ui/hotel/vignette';
 import { BLOOM_RADIUS, BLOOM_STRENGTH, BLOOM_THRESHOLD, MOON_SCREEN, moonWorldPosition } from '../../../../src/ui/hotel/Hotel';
 import source from '../../../../src/ui/layout/Layout.ts?raw';
+import lanternsSource from '../../../../src/ui/hotel/parts/lanterns.ts?raw';
 import hotelSource from '../../../../src/ui/hotel/Hotel.ts?raw';
 import { allSlots } from '../../../../src/ui/hotel/slots';
 import level1Text from '../../../../levels/level-1.json?raw';
@@ -309,11 +310,16 @@ describe('Hotel lights (Mansion 4.1, 4.2, 4.3)', () => {
     const update = hotelSource.slice(hotelSource.indexOf('    update(state: SceneState): void {'));
     const beforeUpdate = hotelSource.slice(0, hotelSource.indexOf('    update(state: SceneState): void {'));
     expect(update).not.toContain('new THREE.PointLight');
-    expect(beforeUpdate.slice(beforeUpdate.indexOf('loadLevel(level: LevelSchema)'))).toContain('new THREE.PointLight');
+    // Mansion task 4: the entrance Lantern lights moved into the Lanterns part, which the Hotel builds only
+    // in loadLevel (and again on setModels, which disposes the old part first, so the count stays the same).
+    const load = beforeUpdate.slice(beforeUpdate.indexOf('loadLevel(level: LevelSchema)'));
+    expect(load).toContain('createLanternsPart(building, mansion.lanternSpots.slice(1), models)');
+    expect(lanternsSource).toContain('new THREE.PointLight(PALETTE.amber, LANTERN_LIGHT_INTENSITY');
     expect(hotelSource).toContain('pointLight: lightPlan.roomLights');
     // The haunt only scales intensities.
     const haunt = hotelSource.slice(hotelSource.indexOf('function applyHaunt'), hotelSource.indexOf('const setHauntTarget'));
-    expect(haunt).toContain('l.intensity = LANTERN_LIGHT_INTENSITY * (1 - k)');
+    expect(haunt).toContain('lanterns?.setHaunt(k)');
+    expect(lanternsSource).toContain('l.intensity = LANTERN_LIGHT_INTENSITY * on * factor');
     expect(haunt).not.toContain('new THREE');
   });
 
