@@ -4,6 +4,7 @@
 // through the Live_Region as "<label>, done". An undone row loses its tick at once, no animation.
 import type { GoalList } from '../../level/goals';
 import { FREE_PLAY_LABEL } from '../../auditor/uiCopy';
+import { DISPLAY_FONT, LEDGER_THEME, NUMBER_FONT } from './theme';
 
 /** Length of the tick animation in seconds (Requirement 3.5: at most 0.5 s). */
 export const TICK_SECONDS = 0.4;
@@ -33,16 +34,25 @@ export function newlyDone(prev: ReadonlyMap<string, boolean>, goals: GoalList): 
   return goals.items.filter((item) => item.done && prev.get(item.id) === false).map((item) => item.id);
 }
 
+// The luggage tag (handovers/15): a parchment tag on a string, slightly tilted, with a red wax stamp on each
+// goal that is done. The tick glyph stays, so done is never shown by colour alone.
 export const GOAL_BAR_CSS = `
-.c13-goalbar { box-sizing: border-box; min-height: 44px; padding: 6px 10px; background: #fbf5e2;
-  border: 3px solid #b58a51; border-radius: 12px; color: #2a2118; font: 400 16px "JetBrains Mono", monospace; }
-.c13-goalbar .c13-goal-title { margin: 0; font: 700 16px "JetBrains Mono", monospace; line-height: 1.3; }
-.c13-goalbar ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.c13-goalbar li { display: flex; gap: 8px; align-items: flex-start; font-size: 16px; line-height: 1.3; }
-.c13-goalbar .c13-tick { flex: none; display: inline-block; font-size: 20px; line-height: 1; }
-.c13-goalbar li.c13-done .c13-goal-text { text-decoration: underline wavy #3a8f5a; }
+.c13-goalbar { position: relative; box-sizing: border-box; min-height: 44px; margin: 6px 10px 0 18px; padding: 7px 12px 7px 26px;
+  background: linear-gradient(160deg, #f7ecd0, ${LEDGER_THEME.parchment} 60%, #e6d2a2); color: ${LEDGER_THEME.ink};
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  transform: rotate(-1.2deg); box-shadow: 0 3px 8px rgba(0,0,0,0.4); font: 400 16px ${NUMBER_FONT}; }
+.c13-goalbar::before { content: ""; position: absolute; left: 8px; top: 50%; width: 9px; height: 9px; margin-top: -5px;
+  border-radius: 50%; background: ${LEDGER_THEME.velvetBg}; box-shadow: inset 0 0 0 2px ${LEDGER_THEME.brass}; }
+.c13-goalbar .c13-goal-title { margin: 0; font: 400 18px/1.25 ${DISPLAY_FONT}; }
+.c13-goalbar ul { list-style: none; margin: 3px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.c13-goalbar li { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; line-height: 1.3; }
+.c13-goalbar .c13-tick { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  font-size: 18px; line-height: 1; border-radius: 50%; }
+.c13-goalbar li.c13-done .c13-tick { color: ${LEDGER_THEME.parchment}; font-size: 14px;
+  background: radial-gradient(circle at 40% 35%, #c0322a, ${LEDGER_THEME.inkRed} 70%); box-shadow: 0 0 0 2px #6e140e; }
+.c13-goalbar li.c13-done .c13-goal-text { text-decoration: line-through 2px ${LEDGER_THEME.inkRed}; }
 .c13-goalbar li.c13-tick-anim .c13-tick { animation: c13-tick-pop ${TICK_SECONDS}s ease-out both; }
-@keyframes c13-tick-pop { 0% { transform: scale(0.4) rotate(-20deg); } 60% { transform: scale(1.4) rotate(6deg); }
+@keyframes c13-tick-pop { 0% { transform: scale(2) rotate(-20deg); opacity: 0; } 60% { transform: scale(0.9) rotate(6deg); opacity: 1; }
   100% { transform: scale(1) rotate(0); } }
 `;
 

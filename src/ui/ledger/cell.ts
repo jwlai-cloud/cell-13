@@ -57,12 +57,26 @@ export type LedgerModel = {
   handleKey(info: KeyInfo): boolean;
 };
 
+// The key rack is a mini-map of the building: row 1 is the ground floor at the bottom, so ArrowUp goes one
+// floor up (the next row number) and ArrowDown one floor down (handovers/15).
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
 };
+
+/** Row numbers of the key rack from top to bottom: the top floor first, row 1 (the ground floor) last. */
+export function rackRows(grid: LedgerGrid): number[] {
+  const rows: number[] = [];
+  for (let row = grid.rows; row >= 1; row -= 1) rows.push(row);
+  return rows;
+}
+
+/** True for a plain integer of one to three digits, the text that shows as a big number (`.c13-num`). */
+export function isPlainNumber(raw: string): boolean {
+  return /^[0-9]{1,3}$/.test(raw);
+}
 
 export function createLedgerModel(deps: LedgerModelDeps): LedgerModel {
   let editing = false;

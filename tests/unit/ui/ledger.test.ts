@@ -3,6 +3,7 @@ import { evaluate } from '../../../src/evaluator/evaluate';
 import type { CellAddress } from '../../../src/evaluator/types';
 import ledgerSource from '../../../src/ui/ledger/Ledger.ts?raw';
 import { createLiveRegion } from '../../../src/ui/ledger/liveRegion';
+import { TILE_HEIGHT_PX, TILE_HEIGHT_SANDBOX_PX } from '../../../src/ui/ledger/theme';
 import {
   cellAriaLabel,
   changedCells,
@@ -94,23 +95,24 @@ describe('Ledger editing', () => {
 });
 
 describe('Ledger arrows and clicks', () => {
-  it('arrows move the selection by one Cell', () => {
+  // Mansion task 6 (handovers/15): the key rack shows row 1 at the bottom, so ArrowUp goes one floor up.
+  it('arrows move the selection by one Cell, ArrowUp one floor up', () => {
     const t = setup();
     t.press('ArrowRight');
     expect(t.selection()).toBe('C2');
     t.press('ArrowUp');
-    expect(t.selection()).toBe('C1');
+    expect(t.selection()).toBe('C3');
     t.press('ArrowLeft');
-    expect(t.selection()).toBe('B1');
+    expect(t.selection()).toBe('B3');
     t.press('ArrowDown');
     expect(t.selection()).toBe('B2');
   });
 
   it('arrows stop at the Grid edge', () => {
     const t = setup();
-    t.press('ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowUp', 'ArrowUp', 'ArrowUp');
+    t.press('ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowDown', 'ArrowDown');
     expect(t.selection()).toBe('A1');
-    t.press('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown');
+    t.press('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp', 'ArrowUp');
     expect(t.selection()).toBe('C3');
   });
 
@@ -181,7 +183,7 @@ describe('Ledger with the Formula_Bar', () => {
     t.press('ArrowLeft');
     expect(t.selection()).toBe('C2');
     t.model.click('A1');
-    t.press('ArrowDown');
+    t.press('ArrowUp');
     expect(t.selection()).toBe('A2');
   });
 
@@ -350,16 +352,18 @@ describe('Ledger shake (Charm 13.4, 13.6, 13.7)', () => {
 });
 
 describe('Ledger size at 1280 by 720 (Charm visual review)', () => {
-  it('uses Cells at least 40 px high with a cell font of at least 16 px', () => {
-    const height = /export const CELL_HEIGHT_PX = (\d+);/.exec(ledgerSource);
-    expect(Number(height?.[1])).toBeGreaterThanOrEqual(40);
-    const font = /\.c13-grid \{[^}]*font: 400 (\d+)px/.exec(ledgerSource);
-    expect(Number(font?.[1])).toBeGreaterThanOrEqual(16);
+  // Mansion task 6: the key rack tiles replace the grid; numbers are Caveat 28 px in `.c13-num`.
+  it('uses tiles at least 40 px high with a number font of at least 16 px', () => {
+    expect(TILE_HEIGHT_PX).toBeGreaterThanOrEqual(84);
+    expect(TILE_HEIGHT_SANDBOX_PX).toBeGreaterThanOrEqual(40);
+    expect(ledgerSource).toContain('export const CELL_HEIGHT_PX = TILE_HEIGHT_PX;');
+    const font = /\.c13-cell \.c13-num \{ font: 700 (\d+)px\/1\.1 "Caveat"/.exec(ledgerSource);
+    expect(Number(font?.[1])).toBe(28);
   });
 
   it('never clips the Auditor note: the write animation fades in instead of cropping', () => {
     const keyframes = /@keyframes c13-write \{[^\n]*\n/.exec(ledgerSource)?.[0] ?? '';
     expect(keyframes).not.toContain('clip-path');
-    expect(ledgerSource).toContain('.c13-margin { flex: none; width: 100%;');
+    expect(ledgerSource).toContain('white-space: normal; overflow-wrap: break-word; }');
   });
 });

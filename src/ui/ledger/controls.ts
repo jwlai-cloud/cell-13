@@ -1,5 +1,7 @@
 // Ledger controls: the Mute button and the Reduced motion switch. Both are real buttons, reachable
-// with Tab, with accessible names. They hold no game rules: they report a choice through callbacks.
+// with Tab, with accessible names. They sit in the desk's icon row with an icon above a short caption. They hold no game rules: they report a choice through callbacks.
+
+import { LEDGER_THEME } from './theme';
 
 /** Minimal slice of `window.matchMedia` so tests can pass a fake. */
 export type MatchMediaLike = (query: string) => { matches: boolean };
@@ -32,14 +34,32 @@ export type Controls = {
   readonly reducedMotionSwitch: HTMLButtonElement;
 };
 
+/** Inline SVG as a CSS url, so the icons need no image file. */
+function svgUrl(svg: string): string {
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const G = LEDGER_THEME.gold;
+/** Icons for the icon row (handovers/15): drawn above each caption, so the state is shape and text, not colour. */
+export const CONTROL_ICONS = {
+  sound: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${G}" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z" fill="${G}"/><path d="M16 8c2 2 2 6 0 8M19 5c4 4 4 10 0 14"/></svg>`),
+  muted: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${G}" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z" fill="${G}"/><path d="M16 9l6 6M22 9l-6 6"/></svg>`),
+  music: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${G}"><path d="M9 4l11-2v13" fill="none" stroke="${G}" stroke-width="2"/><path d="M9 4v14" stroke="${G}" stroke-width="2"/><circle cx="6.5" cy="18" r="3"/><circle cx="17.5" cy="15" r="3"/></svg>`),
+  musicOff: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${G}"><path d="M9 4l11-2v13" fill="none" stroke="${G}" stroke-width="2"/><path d="M9 4v14" stroke="${G}" stroke-width="2"/><circle cx="6.5" cy="18" r="3"/><circle cx="17.5" cy="15" r="3"/><path d="M2 2l20 20" stroke="${G}" stroke-width="2.5"/></svg>`),
+  motion: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${G}" stroke-width="2"><path d="M2 12c3-6 5-6 8 0s5 6 8 0 3-3 4-2"/></svg>`),
+  still: svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${G}" stroke-width="2"><path d="M2 12h20"/><path d="M8 6v12M16 6v12"/></svg>`),
+} as const;
+
+/** One icon button of the icon row: transparent, gold caption, the icon above it, at least 48 by 44 px. */
 const BUTTON_CSS =
-  'font:14px "JetBrains Mono", monospace;padding:4px 10px;background:#f1e8d0;color:#2a2118;' +
-  'border:2px solid #2a2118;cursor:pointer;';
+  `min-width:48px;max-width:66px;min-height:44px;padding:26px 2px 2px;box-sizing:border-box;border:0;border-radius:10px;` +
+  `background:transparent no-repeat center 2px / 22px 22px;color:${G};font:400 11px/1.1 "IM Fell English", Georgia, serif;` +
+  `white-space:normal;cursor:pointer;`;
 
 export function createControls(deps: ControlsDeps): Controls {
   const element = document.createElement('div');
   element.className = 'c13-controls';
-  element.style.cssText = 'display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;';
+  element.style.cssText = 'display:flex;gap:4px;align-items:flex-start;';
 
   const muteButton = document.createElement('button');
   muteButton.type = 'button';
@@ -49,6 +69,7 @@ export function createControls(deps: ControlsDeps): Controls {
     muteButton.textContent = muted ? 'Unmute' : 'Mute';
     muteButton.setAttribute('aria-pressed', String(muted));
     muteButton.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    muteButton.style.backgroundImage = muted ? CONTROL_ICONS.muted : CONTROL_ICONS.sound;
   };
   muteButton.addEventListener('click', () => {
     muted = !muted;
@@ -66,6 +87,7 @@ export function createControls(deps: ControlsDeps): Controls {
   const drawSwitch = (): void => {
     reducedMotionSwitch.textContent = reduced ? 'Reduced motion: on' : 'Reduced motion: off';
     reducedMotionSwitch.setAttribute('aria-checked', String(reduced));
+    reducedMotionSwitch.style.backgroundImage = reduced ? CONTROL_ICONS.still : CONTROL_ICONS.motion;
   };
   reducedMotionSwitch.addEventListener('click', () => {
     reduced = !reduced;
@@ -79,9 +101,10 @@ export function createControls(deps: ControlsDeps): Controls {
   musicButton.style.cssText = BUTTON_CSS;
   let musicOn = deps.initialMusicOn;
   const drawMusic = (): void => {
-    musicButton.textContent = musicOn ? '♪ Music: on' : '♪ Music: off';
+    musicButton.textContent = musicOn ? 'Music: on' : 'Music: off';
     musicButton.setAttribute('aria-pressed', String(musicOn));
     musicButton.setAttribute('aria-label', 'Music');
+    musicButton.style.backgroundImage = musicOn ? CONTROL_ICONS.music : CONTROL_ICONS.musicOff;
   };
   musicButton.addEventListener('click', () => {
     musicOn = !musicOn;
@@ -97,7 +120,7 @@ export function createControls(deps: ControlsDeps): Controls {
   volumeSlider.step = '1';
   volumeSlider.value = String(deps.initialVolume);
   volumeSlider.setAttribute('aria-label', 'Volume');
-  volumeSlider.style.cssText = 'width:90px;accent-color:#7b4fd6;cursor:pointer;';
+  volumeSlider.style.cssText = `width:64px;min-height:44px;margin:0;accent-color:${LEDGER_THEME.brass};cursor:pointer;`;
   volumeSlider.addEventListener('input', () => {
     deps.onVolumeChange(Number(volumeSlider.value));
   });

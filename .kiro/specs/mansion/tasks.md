@@ -82,7 +82,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 3: The ledger and guided play
 
-- [ ] 6. Parchment ledger on red velvet
+- [x] 6. Parchment ledger on red velvet
   - **Owner update (read first):** `handovers/15-Reception-Desk-Brief.md` replaces the spreadsheet look with a reception desk (key rack, guest book line with chips, brass keys). Where it differs from this task or the design, the brief wins.
 
   - Create `src/ui/ledger/theme.ts` with the Ledger colours and contrast pairs from the design, and restyle `Ledger.ts`, `cell.ts`, `formulaBar.ts`, `goalBar.ts` and `controls.ts`: Velvet background, Parchment sheet and ornate Gold_Frame in CSS only, plain numbers in Caveat 28 px, formulas in JetBrains Mono, headers in IM Fell English, the cyan selected Cell glow with the thick outline and corner square, the red cycle glow, brass controls in one row.

@@ -34,8 +34,10 @@ describe('Ledger hover (Charm 16.3, 16.4, 16.7)', () => {
     expect(ledgerSource).toContain('.c13-cell[data-hover="true"] { outline: 3px dashed #ff4fa3');
     expect(ledgerSource).toContain('.c13-cell[data-hover="true"]::before');
     expect(ledgerSource).toContain('setHoverCell');
-    // Selection is a solid dark outline with a corner square; focus is a dotted grid outline.
-    expect(ledgerSource).toContain('.c13-cell[aria-selected="true"] { outline: 3px solid #2a2118');
+    // Selection is a solid cyan ring with a corner square (Mansion task 6); focus is a dotted rack outline.
+    expect(ledgerSource).toContain('.c13-cell[aria-selected="true"] { outline: 3px solid ${T.cyan}');
+    expect(ledgerSource).toContain('.c13-cell[aria-selected="true"]::after');
+    expect(ledgerSource).toContain('.c13-grid:focus-visible { outline: 3px dotted');
   });
 
   it('main.ts wires the Hotel hover to the Ledger with an address only', () => {

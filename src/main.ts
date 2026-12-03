@@ -139,8 +139,8 @@ if (app) {
     onMuteChange: (muted) => game?.setMuted(muted),
     onReducedMotionChange: (on) => game?.setReducedMotion(on),
   });
-  controls.element.style.alignSelf = 'flex-start';
-  ledgerPanel.appendChild(controls.element);
+  // The sound and motion controls join Hint and Restart in the desk's icon row.
+  ledgerView.toolbar.appendChild(controls.element);
   // Night Auditor: write each new note in the margin and announce its full text.
   let lastNote: string | null = null;
   const auditor: Renderer = {

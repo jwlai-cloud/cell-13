@@ -1,4 +1,6 @@
-// HTML Ledger: a paper grid with a visible selection, edit mode, flashes and red-ink stamps.
+// HTML Ledger, drawn as the hotel's reception desk (handovers/15): a luggage tag of goals, the ghost line,
+// a key rack of room tiles laid out like the building, the guest book line and an icon row.
+// It keeps a visible selection, edit mode, flashes and red-ink stamps.
 // It reads evaluated state from the Snapshot it is handed and raw text only through `getCellText`.
 // It never parses or evaluates anything. Errors show as stamps in the page, never as pop-ups.
 import type { CellAddress } from '../../evaluator/types';
@@ -13,6 +15,8 @@ import {
   FLASH_STEP_MS,
   flashOrder,
   gridAddresses,
+  isPlainNumber,
+  rackRows,
   SHAKE_MS,
   shakeTargets,
   stampFor,
@@ -23,6 +27,7 @@ import { createGoalBar, GOAL_BAR_CSS } from './goalBar';
 import { createLiveRegion } from './liveRegion';
 import { BUTTON_LABELS, HAUNT_ENDED_ANNOUNCEMENT, HAUNT_INK } from '../../auditor/uiCopy';
 import { hauntEndAnnouncement, shouldFocusOnLevelStart } from './levelStart';
+import { DISPLAY_FONT, LEDGER_THEME, NUMBER_FONT, TILE_HEIGHT_PX, TILE_HEIGHT_SANDBOX_PX } from './theme';
 
 export type LedgerDeps = {
   getCellText: (address: CellAddress) => string;
@@ -49,67 +54,150 @@ export type Ledger = {
   focus(): void;
   /** Highlight the Cell under the pointer in the Hotel (dashed pink outline and a pin), or clear it with null. */
   setHoverCell(address: CellAddress | null): void;
+  /** The icon row at the bottom of the desk; main.ts mounts the sound and motion controls here. */
+  readonly toolbar: HTMLElement;
+  /** Empty slot between the guest book line and the icon row, kept for the Formula_Buttons (task 7). */
+  readonly keysSlot: HTMLElement;
   /** The Hint_Button and Restart_Button in the footer. */
   readonly hintButton: HTMLButtonElement;
   readonly restartButton: HTMLButtonElement;
   dispose(): void;
 };
 
-/** Cell height in pixels: at least 40 at 1280 by 720 (Charm visual review), shorter in the 6 by 6 sandbox. */
-export const CELL_HEIGHT_PX = 48;
-export const CELL_HEIGHT_SANDBOX_PX = 36;
+/** Tile height in pixels: the 3 by 3 key rack has big tiles, the 6 by 6 sandbox shrinks them (handovers/15). */
+export const CELL_HEIGHT_PX = TILE_HEIGHT_PX;
+export const CELL_HEIGHT_SANDBOX_PX = TILE_HEIGHT_SANDBOX_PX;
+
+const T = LEDGER_THEME;
+
+/** Inline SVG as a CSS url, so icons need no image file. */
+function svgUrl(svg: string): string {
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+const KEY_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 40"><path d="M12 0v6" stroke="${T.brass}" stroke-width="1.5"/><circle cx="12" cy="11" r="5" fill="none" stroke="${T.brass}" stroke-width="2.5"/><path d="M12 16v18h5M12 28h4" fill="none" stroke="${T.brass}" stroke-width="2.5"/></svg>`);
+const SKULL_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a9 9 0 0 0-9 9c0 3 1.5 5 3 6v3h12v-3c1.5-1 3-3 3-6a9 9 0 0 0-9-9z" fill="#f2e4c0"/><circle cx="8.5" cy="11" r="2.3" fill="#3a0a0e"/><circle cx="15.5" cy="11" r="2.3" fill="#3a0a0e"/><path d="M10 20v-2M12 20v-2M14 20v-2" stroke="#3a0a0e" stroke-width="1.2"/></svg>`);
+const QUILL_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 2C12 4 7 10 5 19l2 1c1-3 2-5 4-7 5-1 8-5 10-11z" fill="${T.ink}"/><path d="M3 22l3-4" stroke="${T.ink}" stroke-width="1.6"/></svg>`);
+const GHOST_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 36"><path d="M16 2C9 2 4 7 4 14v20l4-3 4 3 4-3 4 3 4-3 4 3V14C28 7 23 2 16 2z" fill="#f8f4ff" stroke="${T.ink}" stroke-width="1.5"/><circle cx="12" cy="15" r="2.4" fill="${T.ink}"/><circle cx="20" cy="15" r="2.4" fill="${T.ink}"/><ellipse cx="16" cy="22" rx="2.5" ry="2" fill="${T.ink}"/></svg>`);
+const COBWEB_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60" fill="none" stroke="rgba(242,228,192,0.45)" stroke-width="0.8"><path d="M0 0L60 60M0 0L60 25M0 0L25 60M0 0L60 0M0 0L0 60"/><path d="M0 14Q8 8 14 0M0 28Q16 18 28 0M0 42Q24 26 42 0M0 56Q32 34 56 0"/></svg>`);
+const CANDLE_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2c-2 3-2 5 0 6 2-1 2-3 0-6z" fill="#ffc15e"/><rect x="9" y="9" width="6" height="11" rx="1" fill="${T.parchment}"/><path d="M6 21h12" stroke="${T.gold}" stroke-width="2"/></svg>`);
+const HOURGLASS_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${T.gold}" stroke-width="2"><path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10"/></svg>`);
 
 const LEDGER_CSS = `
-.c13-ledger { position: absolute; inset: 0; box-sizing: border-box; padding: 20px 18px; background: #e8dcc0;
-  border-right: 4px solid #b58a51; color: #2a2118; display: flex; flex-direction: column; gap: 10px; }
-.c13-ledger h1 { margin: 0; font: 400 26px "IM Fell English", serif; letter-spacing: 0.04em; }
-.c13-ledger .c13-level { font: italic 400 14px "IM Fell English", serif; opacity: 0.8; }
-.c13-grid { display: grid; gap: 0; outline: none; font: 400 18px "JetBrains Mono", monospace; }
-.c13-grid:focus-visible { outline: 3px dotted #2a2118; outline-offset: 5px; }
-.c13-grid:focus-visible .c13-cell[aria-selected="true"] { box-shadow: inset 0 0 0 6px #fbf5e2, inset 0 0 0 7px #2a2118; }
+.c13-ledger { position: absolute; inset: 0; box-sizing: border-box; padding: 14px 16px 10px; color: ${T.parchment};
+  background: radial-gradient(ellipse at 50% 40%, ${T.velvetFold} 0%, ${T.velvetBg} 55%, #26060d 100%),
+    repeating-linear-gradient(90deg, rgba(0,0,0,0.12) 0 3px, rgba(255,255,255,0.02) 3px 9px);
+  background-blend-mode: normal; box-shadow: inset 0 0 70px 20px rgba(0,0,0,0.55), inset -3px 0 0 ${T.brass};
+  display: flex; flex-direction: column; gap: 8px; font-family: ${DISPLAY_FONT}; --c13-quill: ${QUILL_SVG}; }
+.c13-ledger::before { content: ""; position: absolute; left: 0; top: 0; width: 64px; height: 64px; pointer-events: none;
+  background: ${COBWEB_SVG} no-repeat; }
+.c13-ledger[data-haunted]::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(200, 20, 30, 0.10), rgba(160, 0, 10, 0.28)); }
 .c13-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.c13-head { text-align: center; padding: 3px 0; background: #d3c4a1; border: 1px solid #a89468; font-size: 15px;
-  font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.c13-cell { position: relative; box-sizing: border-box; min-width: 0; height: var(--c13-cell-h, ${CELL_HEIGHT_PX}px); padding: 4px 6px; overflow: hidden;
-  background: #f1e8d0; border: 1px solid #a89468; cursor: cell; white-space: nowrap; display: flex; align-items: center; }
-.c13-cell .c13-value { margin-left: auto; padding-left: 4px; font-size: 14px; opacity: 0.75; }
-.c13-cell[aria-selected="true"] { outline: 3px solid #2a2118; outline-offset: -3px; background: #fbf5e2; }
-.c13-cell[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; width: 8px; height: 8px;
-  background: #2a2118; }
-.c13-cell.c13-editing { background: #fff; }
-.c13-cell.c13-editing .c13-draft::after { content: "\\258C"; animation: c13-caret 1s steps(1) infinite; }
+.c13-rack { position: relative; padding: 12px; border-radius: 14px;
+  background: linear-gradient(180deg, #2a1a10, ${T.walnut} 60%, #150c07); border: 3px solid ${T.walnutEdge};
+  box-shadow: inset 0 0 0 1px ${T.brass}, 0 6px 14px rgba(0,0,0,0.5); }
+.c13-grid { display: grid; gap: 8px; outline: none; }
+.c13-grid:focus-visible { outline: 3px dotted ${T.gold}; outline-offset: 6px; }
+.c13-cell { position: relative; box-sizing: border-box; min-width: 0; height: var(--c13-cell-h, ${TILE_HEIGHT_PX}px);
+  padding: 4px 6px 4px; overflow: hidden; border-radius: 12px; cursor: pointer; white-space: nowrap;
+  background: linear-gradient(180deg, #2c1b11, ${T.walnut}); border: 2px solid ${T.walnutEdge};
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px;
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out; }
+.c13-cell:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.55); }
+.c13-ledger.c13-reduced .c13-cell { transition: none; }
+.c13-ledger.c13-reduced .c13-cell:hover { transform: none; }
+.c13-cell .c13-plate { flex: none; padding: 0 8px; border-radius: 6px; font: 400 15px/1.25 ${DISPLAY_FONT};
+  color: ${T.ink}; background: linear-gradient(180deg, ${T.brassLight}, ${T.brass}); box-shadow: 0 1px 0 rgba(0,0,0,0.6); }
+.c13-cell .c13-val { font: 700 28px/1.1 ${NUMBER_FONT}; color: ${T.dimText}; }
+.c13-cell .c13-num { font: 700 28px/1.1 "Caveat", cursive; color: ${T.dimText}; }
+.c13-cell[data-lit="true"] { border-color: #7a5320; background: radial-gradient(ellipse at 50% 60%, #4a2d12, ${T.walnut} 75%);
+  box-shadow: 0 0 14px 2px rgba(255, 170, 60, 0.35); }
+.c13-cell[data-lit="true"] .c13-num, .c13-cell[data-lit="true"] .c13-val { color: ${T.amber};
+  text-shadow: 0 0 8px rgba(255, 170, 60, 0.8); }
+.c13-cell .c13-formula { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: 400 13px ${NUMBER_FONT};
+  color: ${T.formulaText}; }
+.c13-cell .c13-key, .c13-cell .c13-skull { position: absolute; right: 8px; top: 22px; width: 14px; height: 24px;
+  background: ${KEY_SVG} no-repeat center / contain; transform-origin: 50% 0; pointer-events: none; }
+.c13-cell .c13-skull { display: none; background-image: ${SKULL_SVG}; width: 20px; height: 20px; }
+.c13-cell[data-lit="true"] .c13-key { display: none; }
+.c13-cell .c13-eyes { position: absolute; left: 10px; bottom: 8px; width: 18px; height: 5px; pointer-events: none;
+  background: radial-gradient(circle at 3px 50%, #ffe27a 2px, transparent 2.6px),
+    radial-gradient(circle at 15px 50%, #ffe27a 2px, transparent 2.6px); opacity: 0;
+  animation: c13-eyes 29s linear infinite; animation-delay: var(--c13-eyes-delay, 0s); }
+.c13-cell[data-lit="true"] .c13-eyes, .c13-ledger.c13-reduced .c13-cell .c13-eyes { display: none; }
+.c13-cell[aria-selected="true"] { outline: 3px solid ${T.cyan}; outline-offset: 1px; border-color: ${T.cyan};
+  box-shadow: 0 0 0 4px rgba(95, 243, 255, 0.25), 0 0 18px 4px rgba(95, 243, 255, 0.55);
+  animation: c13-sel-pulse 1.8s ease-in-out infinite; }
+.c13-cell[aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: 0; width: 9px; height: 9px;
+  background: ${T.cyan}; border-top-left-radius: 3px; }
+.c13-cell[aria-selected="true"] .c13-key { animation: c13-key-swing 0.9s ease-out 1; }
+.c13-ledger.c13-reduced .c13-cell[aria-selected="true"], .c13-ledger.c13-reduced .c13-cell[aria-selected="true"] .c13-key { animation: none; }
+.c13-grid:focus-visible .c13-cell[aria-selected="true"] { outline-style: double; outline-width: 5px; }
+.c13-cell.c13-editing .c13-draft::after { content: "\\258C"; color: ${T.cyan}; animation: c13-caret 1s steps(1) infinite; }
 .c13-cell.c13-flash { animation: c13-flash 0.7s ease-out both; animation-delay: var(--c13-delay, 0ms); }
 .c13-cell.c13-shake { animation: c13-shake 0.4s ease-in-out both; }
 .c13-ledger.c13-reduced .c13-cell.c13-shake { animation: none; }
-.c13-stamp { position: absolute; right: 2px; top: 2px; transform: rotate(-8deg); padding: 0 3px; pointer-events: none;
-  font: 700 8px "JetBrains Mono", monospace; letter-spacing: 0.08em; color: #8c1c13; border: 2px double #8c1c13;
-  background: rgba(241, 232, 208, 0.9); }
-.c13-stamp-note { margin: 0; font: 400 20px "Caveat", cursive; color: #8c1c13; }
+.c13-stamp { position: absolute; left: 4px; top: 26px; transform: rotate(-8deg); padding: 0 3px; pointer-events: none;
+  font: 700 9px ${NUMBER_FONT}; letter-spacing: 0.08em; color: ${T.inkRed}; border: 2px double ${T.inkRed};
+  background: ${T.parchment}; }
+.c13-stamp-note { margin: 0; padding: 2px 10px; font: 400 18px "Caveat", cursive; color: ${T.parchment}; }
 .c13-stamp-note:empty { display: none; }
-.c13-stamp-note b { font: 700 11px "JetBrains Mono", monospace; letter-spacing: 0.08em; border: 2px double #8c1c13;
-  padding: 0 4px; margin-right: 6px; }
-.c13-margin { flex: none; width: 100%; box-sizing: border-box; margin-top: 6px; font: 400 22px/1.25 "Caveat", cursive;
-  color: #8c1c13; white-space: normal; overflow-wrap: break-word; overflow: visible; }
+.c13-stamp-note b { font: 700 11px ${NUMBER_FONT}; letter-spacing: 0.08em; color: ${T.inkRed}; background: ${T.parchment};
+  border: 2px double ${T.inkRed}; padding: 0 4px; margin-right: 6px; }
+.c13-margin { position: relative; flex: none; box-sizing: border-box; min-height: 52px; margin: 0 0 0 46px;
+  padding: 6px 12px; border-radius: 16px; background: ${T.parchment}; color: ${T.ink};
+  box-shadow: 0 3px 8px rgba(0,0,0,0.45); font: 400 22px/1.2 "Caveat", cursive; white-space: normal; overflow-wrap: break-word; }
+.c13-margin::before { content: ""; position: absolute; left: -46px; top: 4px; width: 38px; height: 42px;
+  background: ${GHOST_SVG} no-repeat center / contain; }
+.c13-margin::after { content: ""; position: absolute; left: -9px; top: 18px; border: 6px solid transparent;
+  border-right: 9px solid ${T.parchment}; border-left: 0; }
+.c13-margin:empty { visibility: hidden; }
 .c13-margin .c13-ink { display: block; }
 .c13-ledger[data-haunted] .c13-margin { color: ${HAUNT_INK}; font-weight: 700; }
 .c13-margin .c13-ink.c13-write { animation: c13-write 0.9s ease-out both; }
-.c13-footer { display: flex; gap: 10px; flex-wrap: wrap; }
-.c13-footer button { min-width: 44px; min-height: 44px; padding: 6px 16px; font: 700 16px "JetBrains Mono", monospace;
-  background: #ffd966; color: #2a2118; border: 3px solid #2a2118; border-radius: 12px; cursor: pointer; }
-.c13-footer button:disabled { opacity: 0.5; cursor: not-allowed; background: #e8dcc0; }
-.c13-cell[data-target="true"] { outline: 4px solid #ff8a3d; outline-offset: -4px; background: #ffe9a8;
-  animation: c13-target-pulse 1.2s ease-in-out infinite; }
-.c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; }
-.c13-cell[data-hover="true"] { outline: 3px dashed #ff4fa3; outline-offset: -3px; background: #ffe3f1; }
-.c13-cell[data-cycle="true"] { box-shadow: 0 0 0 2px #d0213a, 0 0 12px 3px rgba(224, 33, 58, 0.75); }
-.c13-cell[data-hover="true"]::before { content: ""; position: absolute; left: 3px; top: 2px; width: 9px; height: 9px;
-  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #ff4fa3; border: 2px solid #2a2118;
+.c13-keys:empty { display: none; }
+.c13-footer { margin-top: auto; display: flex; gap: 4px; align-items: flex-start; justify-content: space-between; }
+.c13-footer button, .c13-icon { box-sizing: border-box; min-width: 48px; min-height: 44px; padding: 26px 2px 2px;
+  background: transparent no-repeat center 2px / 22px 22px; border: 0; border-radius: 10px; cursor: pointer;
+  color: ${T.gold}; font: 400 11px/1.1 ${DISPLAY_FONT}; white-space: normal; max-width: 64px; }
+.c13-footer button:hover, .c13-footer button:focus-visible { background-color: rgba(232, 194, 106, 0.14); }
+.c13-footer button:focus-visible { outline: 2px solid ${T.gold}; outline-offset: 1px; }
+.c13-footer button:disabled { opacity: 0.45; cursor: not-allowed; }
+.c13-footer .c13-hint { background-image: ${CANDLE_SVG}; animation: c13-candle 3.2s ease-in-out infinite; }
+.c13-ledger.c13-reduced .c13-footer .c13-hint { animation: none; }
+.c13-footer .c13-restart { background-image: ${HOURGLASS_SVG}; }
+.c13-cell[data-target="true"] { border-color: ${T.amber}; animation: c13-target-pulse 1.2s ease-in-out infinite; }
+.c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; box-shadow: 0 0 0 3px ${T.amber}; }
+.c13-cell[data-hover="true"] { outline: 3px dashed #ff4fa3; outline-offset: 1px; }
+.c13-cell[data-cycle="true"] { box-shadow: 0 0 0 2px #d0213a, 0 0 14px 4px rgba(224, 33, 58, 0.75);
+  background: ${T.cycleTile}; border-color: #d0213a; animation: c13-rattle 0.5s ease-in-out infinite; }
+.c13-ledger.c13-reduced .c13-cell[data-cycle="true"] { animation: none; }
+.c13-cell[data-cycle="true"] .c13-num, .c13-cell[data-cycle="true"] .c13-val, .c13-cell[data-cycle="true"] .c13-formula { color: ${T.cycleText}; text-shadow: none; }
+.c13-cell[data-cycle="true"] .c13-key, .c13-cell[data-cycle="true"] .c13-eyes { display: none; }
+.c13-cell[data-cycle="true"] .c13-skull { display: block; }
+.c13-rack-small { padding: 8px; }
+.c13-rack-small .c13-grid { gap: 5px; }
+.c13-rack-small .c13-cell { padding: 2px; border-radius: 8px; gap: 0; }
+.c13-rack-small .c13-cell .c13-plate { font-size: 10px; padding: 0 3px; }
+.c13-rack-small .c13-cell .c13-num, .c13-rack-small .c13-cell .c13-val { font-size: 16px; }
+.c13-rack-small .c13-cell .c13-formula, .c13-rack-small .c13-cell .c13-key, .c13-rack-small .c13-cell .c13-eyes,
+.c13-rack-small .c13-cell .c13-stamp { display: none; }
+.c13-rack-small .c13-cell .c13-skull { top: 2px; right: 2px; width: 12px; height: 12px; }
+.c13-cell[data-hover="true"]::before { content: ""; position: absolute; left: 4px; top: 4px; width: 9px; height: 9px;
+  border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #ff4fa3; border: 2px solid ${T.ink};
   box-sizing: border-box; }
-@keyframes c13-target-pulse { 0%, 100% { background: #ffe9a8; outline-color: #ff8a3d; } 50% { background: #fff6d6; outline-color: #ffc14d; } }
+@keyframes c13-target-pulse { 0%, 100% { box-shadow: 0 0 0 2px ${T.amber}; } 50% { box-shadow: 0 0 0 4px ${T.amber}, 0 0 16px 4px rgba(255,193,94,0.6); } }
+@keyframes c13-sel-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(95,243,255,0.25), 0 0 14px 3px rgba(95,243,255,0.45); }
+  50% { box-shadow: 0 0 0 4px rgba(95,243,255,0.35), 0 0 22px 6px rgba(95,243,255,0.7); } }
+@keyframes c13-key-swing { 0% { transform: rotate(0); } 30% { transform: rotate(18deg); } 60% { transform: rotate(-10deg); } 100% { transform: rotate(0); } }
+@keyframes c13-rattle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1.5deg); } 75% { transform: rotate(1.5deg); } }
+@keyframes c13-eyes { 0%, 93% { opacity: 0; } 94%, 97.5% { opacity: 1; } 96% { transform: scaleY(0.1); } 96.5%, 100% { transform: none; } 98.5% { opacity: 0; } }
+@keyframes c13-candle { 0%, 100% { filter: brightness(1); } 40% { filter: brightness(1.25); } 70% { filter: brightness(0.9); } }
 @keyframes c13-write { from { opacity: 0; filter: blur(2px); transform: translateX(-4px); } to { opacity: 1; filter: none; transform: none; } }
 @keyframes c13-shake { 0%, 100% { transform: translateX(0); } 15% { transform: translateX(-6px); } 35% { transform: translateX(6px); } 55% { transform: translateX(-4px); } 75% { transform: translateX(3px); } }
-@keyframes c13-flash { 0% { background: #e9b949; } 100% { background: #f1e8d0; } }
+@keyframes c13-flash { 0% { box-shadow: 0 0 0 3px ${T.amber}, 0 0 24px 8px rgba(255,193,94,0.9); } 100% { box-shadow: none; } }
 @keyframes c13-caret { 50% { opacity: 0; } }
 ${GOAL_BAR_CSS}
 ${FORMULA_BAR_CSS}`;
@@ -121,10 +209,9 @@ export function createLedger(deps: LedgerDeps): Ledger {
 
   const root = document.createElement('section');
   root.className = 'c13-ledger';
-  const heading = document.createElement('h1');
-  heading.textContent = 'The Ledger';
-  const levelName = document.createElement('div');
-  levelName.className = 'c13-level';
+  root.setAttribute('aria-label', 'Reception desk');
+  const rack = document.createElement('div');
+  rack.className = 'c13-rack';
   const gridEl = document.createElement('div');
   gridEl.className = 'c13-grid';
   gridEl.tabIndex = 0;
@@ -163,18 +250,26 @@ export function createLedger(deps: LedgerDeps): Ledger {
   });
   const footer = document.createElement('div');
   footer.className = 'c13-footer';
+  const keysSlot = document.createElement('div');
+  keysSlot.className = 'c13-keys';
   const hintButton = document.createElement('button');
   hintButton.type = 'button';
+  hintButton.className = 'c13-hint';
+  hintButton.title = BUTTON_LABELS.hint;
   hintButton.textContent = BUTTON_LABELS.hint;
   hintButton.setAttribute('aria-label', 'Hint');
   hintButton.addEventListener('click', () => deps.onHint());
   const restartButton = document.createElement('button');
   restartButton.type = 'button';
+  restartButton.className = 'c13-restart';
+  restartButton.title = BUTTON_LABELS.restart;
   restartButton.textContent = BUTTON_LABELS.restart;
   restartButton.setAttribute('aria-label', 'Restart level');
   restartButton.addEventListener('click', () => deps.onRestart());
   footer.append(hintButton, restartButton);
-  root.append(heading, goalBar.element, bar.element, gridEl, stampNote, margin, footer, liveEl);
+  rack.appendChild(gridEl);
+  // Top to bottom: luggage tag, ghost line, key rack, stamp line, guest book line, the keys slot, icon row.
+  root.append(goalBar.element, margin, rack, stampNote, bar.element, keysSlot, footer, liveEl);
 
   let snapshot: Snapshot | null = null;
   let builtFor = '';
@@ -200,23 +295,14 @@ export function createLedger(deps: LedgerDeps): Ledger {
   function build(grid: LedgerGrid): void {
     gridEl.replaceChildren();
     cellEls.clear();
-    gridEl.style.gridTemplateColumns = `32px repeat(${grid.columns}, 1fr)`;
-    // Big Cells for the 3 by 3 Levels; the 6 by 6 sandbox uses a shorter row so the grid still fits.
-    gridEl.style.setProperty('--c13-cell-h', `${grid.rows > 3 ? CELL_HEIGHT_SANDBOX_PX : CELL_HEIGHT_PX}px`);
-    const corner = document.createElement('div');
-    corner.className = 'c13-head';
-    gridEl.appendChild(corner);
-    for (let c = 0; c < grid.columns; c += 1) {
-      const head = document.createElement('div');
-      head.className = 'c13-head';
-      head.textContent = String.fromCharCode(65 + c);
-      gridEl.appendChild(head);
-    }
-    for (let r = 1; r <= grid.rows; r += 1) {
-      const head = document.createElement('div');
-      head.className = 'c13-head';
-      head.textContent = String(r);
-      gridEl.appendChild(head);
+    // No row or column headers and no grid lines: the brass room plate is the only label (handovers/15).
+    gridEl.style.gridTemplateColumns = `repeat(${grid.columns}, minmax(0, 1fr))`;
+    // Big tiles for the 3 by 3 Levels; the 6 by 6 sandbox shrinks them so the rack still fits.
+    const small = grid.rows > 3 || grid.columns > 3;
+    gridEl.style.setProperty('--c13-cell-h', `${small ? CELL_HEIGHT_SANDBOX_PX : CELL_HEIGHT_PX}px`);
+    rack.classList.toggle('c13-rack-small', small);
+    let empties = 0;
+    for (const r of rackRows(grid)) {
       for (let c = 0; c < grid.columns; c += 1) {
         const address = addressOf(c, r);
         const cell = document.createElement('div');
@@ -224,6 +310,9 @@ export function createLedger(deps: LedgerDeps): Ledger {
         cell.setAttribute('role', 'gridcell');
         cell.dataset['address'] = address;
         cell.id = `c13-cell-${address}`;
+        // Spread the blinking eyes over the tiles so they never all blink at once (cosmetic only).
+        cell.style.setProperty('--c13-eyes-delay', `${-((empties * 11) % 29)}s`);
+        empties += 1;
         cell.addEventListener('mousedown', (event) => {
           event.preventDefault();
           model.click(address);
@@ -238,7 +327,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
 
   function draw(): void {
     if (!snapshot) return;
-    const { level, result, selection } = snapshot;
+    const { result, selection } = snapshot;
     const edit = model.getState();
     bar.show(selection, edit.editing ? edit.draft : deps.getCellText(selection));
     for (const [address, el] of cellEls) {
@@ -253,15 +342,40 @@ export function createLedger(deps: LedgerDeps): Ledger {
       const label = cellAriaLabel(address, raw, result.values.get(address) ?? 0, result.diagnostics);
       el.setAttribute('aria-label', isEditing ? `${address}, editing, draft ${edit.draft || 'empty'}` : label);
       if (selected) gridEl.setAttribute('aria-activedescendant', el.id);
-      const text = document.createElement('span');
-      if (isEditing) text.className = 'c13-draft';
-      text.textContent = isEditing ? edit.draft : raw;
-      el.appendChild(text);
-      if (!isEditing && raw.startsWith('=')) {
-        const value = document.createElement('span');
-        value.className = 'c13-value';
-        value.textContent = `${result.values.get(address) ?? 0}`;
-        el.appendChild(value);
+      const value = result.values.get(address) ?? 0;
+      if (value > 0) el.dataset['lit'] = 'true';
+      else delete el.dataset['lit'];
+      const plate = document.createElement('span');
+      plate.className = 'c13-plate';
+      plate.textContent = address;
+      el.appendChild(plate);
+      if (isEditing) {
+        const text = document.createElement('span');
+        text.className = 'c13-formula c13-draft';
+        text.textContent = edit.draft;
+        el.appendChild(text);
+      } else if (isPlainNumber(raw)) {
+        const num = document.createElement('span');
+        num.className = 'c13-num';
+        num.textContent = raw;
+        el.appendChild(num);
+      } else {
+        const shown = document.createElement('span');
+        shown.className = 'c13-val';
+        shown.textContent = raw === '' ? '' : `${value}`;
+        el.appendChild(shown);
+        if (raw !== '') {
+          const formula = document.createElement('span');
+          formula.className = 'c13-formula';
+          formula.textContent = raw;
+          el.appendChild(formula);
+        }
+      }
+      for (const name of ['c13-key', 'c13-skull', 'c13-eyes']) {
+        const mark = document.createElement('span');
+        mark.className = name;
+        mark.setAttribute('aria-hidden', 'true');
+        el.appendChild(mark);
       }
       const stamp = stampFor(address, result.diagnostics);
       if (stamp && !isEditing) {
@@ -278,7 +392,6 @@ export function createLedger(deps: LedgerDeps): Ledger {
       label.textContent = selectedStamp.label;
       stampNote.append(label, `${selectedStamp.reason}.`);
     }
-    levelName.textContent = level.name;
   }
 
   function flash(order: Array<{ address: CellAddress; step: number }>, reduced: boolean): void {
@@ -386,6 +499,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
     setHoverCell(address) {
       hoverCell = applyHover(cellEls, address);
     },
+    toolbar: footer,
+    keysSlot,
     hintButton,
     restartButton,
     dispose() {

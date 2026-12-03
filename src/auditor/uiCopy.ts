@@ -46,3 +46,7 @@ export const HAUNT_INK = '#c4161c';
 
 /** Announced through the Live_Region when the haunting ends. */
 export const HAUNT_ENDED_ANNOUNCEMENT = 'The hotel is calm again';
+
+
+/** Joins the two ends of a range chip in the guest book line, as in "A1 to C1". */
+export const CHIP_RANGE_JOIN = 'to';
