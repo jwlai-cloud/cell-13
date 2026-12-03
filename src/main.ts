@@ -8,6 +8,8 @@ import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';
 import level3Text from '../levels/level-3.json?raw';
+import level4Text from '../levels/level-4.json?raw';
+import level5Text from '../levels/level-5.json?raw';
 import sandboxText from '../levels/sandbox.json?raw';
 import { parseDebugQuery } from './state/debugQuery';
 import { createIdleTimer } from './auditor/idleTimer';
@@ -192,7 +194,7 @@ if (app) {
   };
 
   const created = createGameState(
-    [level1Text, level2Text, level3Text],
+    [level1Text, level2Text, level3Text, level4Text, level5Text],
     { ledger: { render: (s: Snapshot) => { ledgerView.render(s); cards.render(s); } }, hotel: hotelRenderer, audio, auditor },
     {
       sandboxText,

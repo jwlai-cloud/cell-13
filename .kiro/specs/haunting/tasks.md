@@ -55,7 +55,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 2.6, 2.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 12.1, 12.2, 12.4, 12.5, 12.7, 15.1_
 
-- [ ] 4. Levels 4 and 5, five-level wiring and no free answers
+- [x] 4. Levels 4 and 5, five-level wiring and no free answers
   - Create `levels/level-4.json` and `levels/level-5.json` exactly as in the design (the loop in A2, B2 and C2; the numbers 4, 7, 9, 2, 6, 4; `finale`; labels, wishes and notes; Stored_Solutions `C2 = 5` and `C3 = =SUM(B1:B2)`).
   - Rewrite the Level 2 and Level 3 opening notes and Wishes as in the design; keep their hints.
   - Load the new Levels in `src/main.ts` after Level 3 so `levelCount` is 5 and the Goal_Bar reads "Level N of 5"; make `?level=4` and `?level=5` work, with `solved=1` applying the Stored_Solution.

@@ -3,12 +3,16 @@ import { loadLevelFromJson } from '../../../src/level/validate';
 import level1Text from '../../../levels/level-1.json?raw';
 import level2Text from '../../../levels/level-2.json?raw';
 import level3Text from '../../../levels/level-3.json?raw';
+import level4Text from '../../../levels/level-4.json?raw';
+import level5Text from '../../../levels/level-5.json?raw';
 import sandboxText from '../../../levels/sandbox.json?raw';
 
 const files: Record<string, string> = {
   'level-1.json': level1Text,
   'level-2.json': level2Text,
   'level-3.json': level3Text,
+  'level-4.json': level4Text,
+  'level-5.json': level5Text,
   'sandbox.json': sandboxText,
 };
 
@@ -50,8 +54,46 @@ describe('shipped levels', () => {
     expect(level.notes.hint).toContain('=SUM(A1:C1)');
   });
 
+  it('loads and validates Level 4 \"The Loop\" and Level 5 \"Cell 13\"', () => {
+    const l4 = load('level-4.json');
+    expect(l4.name).toBe('The Loop');
+    expect(l4.initialCells).toEqual({ A2: '=C2', B2: '=A2', C2: '=B2' });
+    expect(l4.objectives.map((o) => o.kind)).toEqual(['noCycle', 'roomsLit']);
+    expect(l4.storedSolution).toEqual([{ cell: 'C2', text: '5' }]);
+    const l5 = load('level-5.json');
+    expect(l5.name).toBe('Cell 13');
+    expect(l5.finale).toBe('thirteenthRoom');
+    expect(l5.objectives.map((o) => o.kind)).toEqual(['cellEqualsViaFormula']);
+    expect(l5.storedSolution).toEqual([{ cell: 'C3', text: '=SUM(B1:B2)' }]);
+  });
+
+  it('ships five Levels, so the Goal_Bar can read \"of 5\"', () => {
+    const levels = ['level-1.json', 'level-2.json', 'level-3.json', 'level-4.json', 'level-5.json'];
+    expect(levels.map((f) => load(f).id)).toEqual(['level-1', 'level-2', 'level-3', 'level-4', 'level-5']);
+  });
+
+  it('keeps formulas out of every Wish, opening note and label, and out of the Level 4 and 5 hints', () => {
+    const formula = /=\s*[A-Za-z]/;
+    for (const file of ['level-1.json', 'level-2.json', 'level-3.json', 'level-4.json', 'level-5.json']) {
+      const level = load(file);
+      for (const g of level.guests) expect(g.wish ?? '', `${file} wish`).not.toMatch(formula);
+      expect(level.notes.opening, `${file} opening`).not.toMatch(formula);
+      for (const o of level.objectives) expect(o.label ?? '', `${file} label`).not.toMatch(formula);
+    }
+    for (const file of ['level-4.json', 'level-5.json']) {
+      expect(load(file).notes.hint, `${file} hint`).not.toMatch(formula);
+    }
+  });
+
+  it('keeps the exact answer in the hints of Levels 1 to 3', () => {
+    expect(load('level-2.json').notes.hint).toContain('=A1');
+    expect(load('level-3.json').notes.hint).toContain('=SUM(A1:C1)');
+    const l1 = load('level-1.json');
+    expect(l1.notes.hint.length).toBeGreaterThan(0);
+  });
+
   it('keeps every Level note at most 120 characters', () => {
-    for (const file of ['level-1.json', 'level-2.json', 'level-3.json']) {
+    for (const file of ['level-1.json', 'level-2.json', 'level-3.json', 'level-4.json', 'level-5.json']) {
       const { notes } = load(file);
       for (const text of [notes.opening, notes.hint, notes.solved]) expect(text.length).toBeLessThanOrEqual(120);
     }

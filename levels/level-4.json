@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "level-4",
+  "name": "The Loop",
+  "grid": { "columns": 3, "rows": 3 },
+  "initialCells": { "A2": "=C2", "B2": "=A2", "C2": "=B2" },
+  "rooms": [
+    { "id": "room-a2", "cell": "A2", "position": { "col": 0, "floor": 1 } },
+    { "id": "room-b2", "cell": "B2", "position": { "col": 1, "floor": 1 } },
+    { "id": "room-c2", "cell": "C2", "position": { "col": 2, "floor": 1 } }
+  ],
+  "guests": [
+    { "id": "ghost-a", "roomId": "room-a2", "trait": "hat", "wish": "I am waiting for C2 to go first!" },
+    { "id": "ghost-b", "roomId": "room-b2", "trait": "monocle", "wish": "I am waiting for A2. Is nobody moving?" },
+    { "id": "ghost-c", "roomId": "room-c2", "trait": "suitcase", "wish": "B2 never starts, so neither do I." }
+  ],
+  "objectives": [
+    { "kind": "noCycle", "label": "Break the loop" },
+    { "kind": "roomsLit", "roomIds": ["room-a2", "room-b2", "room-c2"], "label": "Light all three rooms on floor 2" }
+  ],
+  "storedSolution": [{ "cell": "C2", "text": "5" }],
+  "notes": {
+    "opening": "Three rooms wait on each other and nobody goes first. Work out who should, then press Enter.",
+    "hint": "A loop has no first step. Give one cell something that points nowhere, then press Enter.",
+    "solved": "The loop is broken and the lamps are back. The ghosts are sighing. Click Next room."
+  }
+}

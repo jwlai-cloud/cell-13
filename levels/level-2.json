@@ -9,7 +9,7 @@
     { "id": "annex", "cell": "B1", "position": { "col": 1, "floor": 0 } }
   ],
   "guests": [
-    { "id": "porter", "roomId": "lobby", "trait": "suitcase", "wish": "Take me to B1! Try =A1 there." }
+    { "id": "porter", "roomId": "lobby", "trait": "suitcase", "wish": "I want to visit B1, not just light it." }
   ],
   "objectives": [
     { "kind": "roomLit", "roomId": "lobby", "label": "Keep the lobby in A1 lit" },
@@ -25,7 +25,7 @@
     { "cell": "B1", "text": "=A1" }
   ],
   "notes": {
-    "opening": "A1 is lit. B1 is waiting for a reason. Write =A1 in B1.",
+    "opening": "A1 is lit and B1 is dark. The porter wants to visit B1. Make B1 follow A1, then press Enter.",
     "hint": "A number in B1 lights a lamp, not a corridor. Type =A1 into B1 and press Enter.",
     "solved": "The porter has arrived with his suitcase. Nobody tipped him. Dinner is next. Click Next room."
   }

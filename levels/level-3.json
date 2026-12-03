@@ -11,9 +11,9 @@
     { "id": "dining", "cell": "B2", "position": { "col": 1, "floor": 1 }, "span": 3 }
   ],
   "guests": [
-    { "id": "ghost-a", "roomId": "room-a", "trait": "hat", "wish": "Add us all up in B2! Try =SUM(A1:C1)." },
-    { "id": "ghost-b", "roomId": "room-b", "trait": "suitcase", "wish": "I want a seat at the long table!" },
-    { "id": "ghost-c", "roomId": "room-c", "trait": "monocle", "wish": "Dinner is served when B2 adds A1 to C1." }
+    { "id": "ghost-a", "roomId": "room-a", "trait": "hat", "wish": "Dinner for all three of us, in B2!" },
+    { "id": "ghost-b", "roomId": "room-b", "trait": "suitcase", "wish": "A table long enough for A1, B1 and C1." },
+    { "id": "ghost-c", "roomId": "room-c", "trait": "monocle", "wish": "I will sit when B2 counts us all." }
   ],
   "objectives": [
     { "kind": "roomLit", "roomId": "dining", "label": "Light the dining room in B2" },
@@ -28,7 +28,7 @@
     { "cell": "B2", "text": "=SUM(A1:C1)" }
   ],
   "notes": {
-    "opening": "Three ghosts, one long table. B2 should add up A1 to C1.",
+    "opening": "Three ghosts, one long table in B2. Make B2 count all three rooms, then press Enter.",
     "hint": "A plain number will not seat anyone. Type =SUM(A1:C1) into B2 and press Enter.",
     "solved": "Twenty covers, three seats, no tip. Click Next room."
   }
