@@ -147,7 +147,7 @@ export function createFormulaBar(deps: FormulaBarDeps): FormulaBar {
       if (input.value !== text) input.value = text;
       drawChips(text);
     },
-    focus: () => input.focus(),
+    focus: () => input.focus({ preventScroll: true }),
     hasFocus: () => document.activeElement === input,
     selection: () => ({ start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length }),
     write(text, cursor) {

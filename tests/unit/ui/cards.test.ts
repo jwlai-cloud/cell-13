@@ -42,6 +42,7 @@ class FakeElement {
   }
   appendChild(node: FakeElement): void {
     this.children.push(node);
+    node.parentElement = this;
   }
   addEventListener(type: string, fn: (e: never) => void): void {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
@@ -49,9 +50,14 @@ class FakeElement {
   fire(type: string, event: object = {}): void {
     for (const fn of this.listeners.get(type) ?? []) fn(event as never);
   }
-  focus(): void {
+  focus(options?: FocusOptions): void {
     this.focused += 1;
+    this.focusOptions.push(options);
   }
+  focusOptions: Array<FocusOptions | undefined> = [];
+  scrollTop = 0;
+  scrollLeft = 0;
+  parentElement: FakeElement | null = null;
   remove(): void {
     this.removed = true;
   }
@@ -253,8 +259,34 @@ function makeActionCard(kind: 'complete' | 'end') {
   const make = kind === 'complete' ? createCompleteCard : createEndCard;
   const copy = (kind === 'complete' ? COMPLETE_CARD : END_CARD) as never;
   const card = make(parent as unknown as HTMLElement, copy, () => actions.push(1), ledger as unknown as HTMLElement);
-  return { card, ledger, actions, root: card.element as unknown as FakeElement, button: card.button as unknown as FakeElement };
+  return { card, ledger, actions, parent, root: card.element as unknown as FakeElement, button: card.button as unknown as FakeElement };
 }
+
+// Play-test 16, item 1: focusing a card button that starts below the pane for its slide-in scrolled the
+// Hotel slot (overflow: hidden still scrolls programmatically) and pushed the canvas out of view.
+describe('Cards never scroll the pane they open in', () => {
+  it.each(['complete', 'end'] as const)('the %s card focuses with preventScroll and resets its parent scroll', (kind) => {
+    const { card, parent, button } = makeActionCard(kind);
+    parent.scrollTop = 480;
+    parent.scrollLeft = 12;
+    card.show(false);
+    expect(button.focusOptions).toEqual([{ preventScroll: true }]);
+    expect(parent.scrollTop).toBe(0);
+    expect(parent.scrollLeft).toBe(0);
+  });
+
+  it('the title card focuses with preventScroll and resets its parent scroll, also when loading ends', () => {
+    const { card, parent, button } = makeCard();
+    card.setLoading(0, 3);
+    parent.scrollTop = 300;
+    card.show();
+    expect(parent.scrollTop).toBe(0);
+    parent.scrollTop = 300;
+    card.setLoading(3, 3);
+    expect(button.focusOptions).toEqual([{ preventScroll: true }]);
+    expect(parent.scrollTop).toBe(0);
+  });
+});
 
 describe('Complete_Card', () => {
   it('shows "Level complete", the Next room button and the solved note', () => {

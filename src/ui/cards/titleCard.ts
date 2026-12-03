@@ -4,6 +4,7 @@
 // It mounts in the full-frame overlay, centred on the frame, over the Title_Backdrop; if the backdrop
 // fails to load, main.ts moves it back over the live Hotel.
 import { CARD_THEME, parchmentCardCss } from './cardTheme';
+import { resetScroll } from '../layout/Layout';
 
 export type TitleCardCopy = {
   readonly name: string;
@@ -244,7 +245,8 @@ export function createTitleCard(
       fired = false;
       element.hidden = false;
       if (inertTarget) inertTarget.inert = true;
-      if (!button.disabled) button.focus();
+      if (!button.disabled) button.focus({ preventScroll: true });
+      resetScroll(parent);
     },
     hide() {
       element.hidden = true;
@@ -258,7 +260,10 @@ export function createTitleCard(
       loading.textContent = busy ? loadingText(copy.loadingLine, done, total) : '';
       if (busy) button.setAttribute('aria-describedby', loading.id);
       else button.removeAttribute('aria-describedby');
-      if (wasBusy && !busy && !element.hidden) button.focus();
+      if (wasBusy && !busy && !element.hidden) {
+        button.focus({ preventScroll: true });
+        resetScroll(element.parentElement);
+      }
     },
     dispose() {
       if (inertTarget) inertTarget.inert = false;

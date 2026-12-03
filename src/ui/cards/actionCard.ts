@@ -4,6 +4,7 @@
 // handler arrive as arguments; this module touches no evaluator or level code.
 import { parchmentCardCss } from './cardTheme';
 import { STARS_CSS } from './stars';
+import { resetScroll } from '../layout/Layout';
 
 export type ActionCardCopy = {
   readonly title: string;
@@ -105,7 +106,10 @@ export function createActionCard(
       element.className = reducedMotion ? 'c13-actioncard' : 'c13-actioncard c13-slide';
       element.hidden = false;
       if (inertTarget) inertTarget.inert = true;
-      button.focus();
+      // The card starts below the pane for its slide-in. A plain focus() would scroll the parent to
+      // bring it into view and push the Hotel canvas up (play-test 16, item 1).
+      button.focus({ preventScroll: true });
+      resetScroll(parent);
     },
     hide() {
       element.hidden = true;

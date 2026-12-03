@@ -39,16 +39,35 @@ export interface Layout {
   dispose(): void;
 }
 
-const LAYOUT_CSS = `
-.c13-viewport { position: fixed; inset: 0; background: ${cssHex(PALETTE.nightHorizon)}; overflow: hidden; }
+// `overflow: clip` (after an `overflow: hidden` fallback) makes the boxes impossible to scroll. With
+// `hidden` alone, focusing a card button that starts below the pane for its slide-in scrolled the Hotel
+// slot and pushed the canvas up out of view (play-test 16, item 1).
+export const LAYOUT_CSS = `
+.c13-viewport { position: fixed; inset: 0; background: ${cssHex(PALETTE.nightHorizon)}; overflow: hidden; overflow: clip; }
 .c13-frame { position: absolute; left: 0; top: 0; width: ${LOGICAL_WIDTH}px; height: ${LOGICAL_HEIGHT}px;
-  transform-origin: 0 0; display: flex; background: ${cssHex(PALETTE.nightHorizon)}; overflow: hidden; }
-.c13-ledger-slot { position: relative; flex: 0 0 ${LEDGER_WIDTH}px; width: ${LEDGER_WIDTH}px; height: 100%; overflow: hidden; }
-.c13-hotel-slot { position: relative; flex: 0 0 ${HOTEL_WIDTH}px; width: ${HOTEL_WIDTH}px; height: 100%; overflow: hidden; }
+  transform-origin: 0 0; display: flex; background: ${cssHex(PALETTE.nightHorizon)}; overflow: hidden; overflow: clip; }
+.c13-ledger-slot { position: relative; flex: 0 0 ${LEDGER_WIDTH}px; width: ${LEDGER_WIDTH}px; height: 100%; overflow: hidden; overflow: clip; }
+.c13-hotel-slot { position: relative; flex: 0 0 ${HOTEL_WIDTH}px; width: ${HOTEL_WIDTH}px; height: 100%; overflow: hidden; overflow: clip; }
 .c13-hotel-slot > canvas { display: block; }
 .c13-overlay-slot { position: absolute; left: 0; top: 0; width: ${LOGICAL_WIDTH}px; height: ${LOGICAL_HEIGHT}px;
   pointer-events: none; z-index: 20; }
 `;
+
+type Scrollable = Pick<HTMLElement, 'scrollTop' | 'scrollLeft'>;
+
+/** Put a box back at scroll position 0, 0. Cards call it on their parent when they open. */
+export function resetScroll(el: Scrollable | null | undefined): void {
+  if (!el) return;
+  if (el.scrollTop !== 0) el.scrollTop = 0;
+  if (el.scrollLeft !== 0) el.scrollLeft = 0;
+}
+
+/** Keep a box pinned at 0, 0 even if something scrolls it programmatically. Returns the unpin call. */
+export function pinScroll(el: Scrollable & Pick<HTMLElement, 'addEventListener' | 'removeEventListener'>): () => void {
+  const reset = (): void => resetScroll(el);
+  el.addEventListener('scroll', reset);
+  return () => el.removeEventListener('scroll', reset);
+}
 
 export function createLayout(parent: HTMLElement): Layout {
   const style = document.createElement('style');
@@ -77,6 +96,7 @@ export function createLayout(parent: HTMLElement): Layout {
   };
   window.addEventListener('resize', fit);
   fit();
+  const unpins = [viewport, frame, ledgerSlot, hotelSlot, overlaySlot].map(pinScroll);
 
   return {
     ledgerSlot,
@@ -85,6 +105,7 @@ export function createLayout(parent: HTMLElement): Layout {
     fit,
     dispose(): void {
       window.removeEventListener('resize', fit);
+      for (const unpin of unpins) unpin();
       viewport.remove();
       style.remove();
     },

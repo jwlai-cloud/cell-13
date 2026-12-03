@@ -3,9 +3,44 @@ import {
   computeFit,
   HOTEL_WIDTH,
   LEDGER_WIDTH,
+  LAYOUT_CSS,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
+  pinScroll,
+  resetScroll,
 } from '../../../src/ui/layout/Layout';
+
+describe('Layout slots cannot scroll (play-test 16, item 1)', () => {
+  it('clips every box with overflow: clip after an overflow: hidden fallback', () => {
+    for (const cls of ['c13-viewport', 'c13-frame', 'c13-ledger-slot', 'c13-hotel-slot']) {
+      const rule = new RegExp(`\\.${cls} \\{[^}]*overflow: hidden; overflow: clip;`);
+      expect(LAYOUT_CSS).toMatch(rule);
+    }
+  });
+
+  it('resetScroll puts a scrolled box back at 0, 0', () => {
+    const box = { scrollTop: 420, scrollLeft: 9 };
+    resetScroll(box);
+    expect(box).toEqual({ scrollTop: 0, scrollLeft: 0 });
+    resetScroll(null);
+  });
+
+  it('pinScroll undoes any scroll event until it is released', () => {
+    const listeners: Array<() => void> = [];
+    const box = {
+      scrollTop: 0,
+      scrollLeft: 0,
+      addEventListener: (_type: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: (_type: string, fn: () => void) => listeners.splice(listeners.indexOf(fn), 1),
+    };
+    const unpin = pinScroll(box as never);
+    box.scrollTop = 512;
+    for (const fn of listeners) fn();
+    expect(box.scrollTop).toBe(0);
+    unpin();
+    expect(listeners).toHaveLength(0);
+  });
+});
 
 describe('computeFit', () => {
   it('splits the frame 30/70', () => {
