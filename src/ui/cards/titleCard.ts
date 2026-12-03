@@ -98,58 +98,52 @@ function picture(...children: Element[]): Element {
   return svgEl('svg', { viewBox: '0 0 128 96', 'aria-hidden': 'true', focusable: 'false' }, ...children);
 }
 
-/** Picture 1: a small grid with one highlighted cell and an arrow cursor on it. */
+/** Picture 1 (play-test 16, item 6): a little hotel of four arched rooms, one lit, with an arrow cursor on it. */
 export function clickPicture(): Element {
-  const cells: Element[] = [];
-  for (let r = 0; r < 3; r += 1) {
-    for (let c = 0; c < 3; c += 1) {
-      const chosen = r === 1 && c === 1;
-      cells.push(
-        svgEl('rect', {
-          x: 24 + c * 26,
-          y: 10 + r * 24,
-          width: 26,
-          height: 24,
-          fill: chosen ? '#ffd24a' : '#fff4dc',
-          stroke: '#b58a51',
-          'stroke-width': 2,
+  const parts: Element[] = [
+    // Roof and walls.
+    svgEl('path', { d: 'M14 30 L64 6 L114 30 Z', fill: '#5a3d7a', stroke: '#3b2a4a', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }),
+    svgEl('rect', { x: 18, y: 30, width: 92, height: 60, rx: 4, fill: '#7a2e3a', stroke: '#3b2a4a', 'stroke-width': 2.5 }),
+  ];
+  for (let r = 0; r < 2; r += 1) {
+    for (let c = 0; c < 2; c += 1) {
+      const lit = r === 1 && c === 0;
+      const x = 26 + c * 42;
+      const y = 36 + r * 27;
+      parts.push(
+        svgEl('path', {
+          d: `M${x} ${y + 22} L${x} ${y + 9} Q${x} ${y} ${x + 17} ${y} Q${x + 34} ${y} ${x + 34} ${y + 9} L${x + 34} ${y + 22} Z`,
+          fill: lit ? '#ffd24a' : '#3a2f5c',
+          stroke: lit ? '#5ff0e6' : '#b58a51',
+          'stroke-width': lit ? 3 : 2,
         }),
       );
     }
   }
   const cursor = svgEl('path', {
-    d: 'M70 52 L70 80 L77 73 L82 84 L87 82 L82 71 L91 71 Z',
-    fill: '#8c1c13',
+    d: 'M44 70 L44 92 L50 86 L54 95 L58 93 L54 84 L62 84 Z',
+    fill: '#fff',
     stroke: '#3b2a4a',
     'stroke-width': 2,
     'stroke-linejoin': 'round',
   });
-  return picture(...cells, cursor);
+  return picture(...parts, cursor);
 }
 
-/** Picture 2: a keyboard with a number and a formula on its keys. */
+/** Picture 2 (play-test 16, item 6): round brass Formula_Buttons, a 7, an = and the green Enter. */
 export function typePicture(): Element {
-  const board = svgEl('rect', {
-    x: 8,
-    y: 20,
-    width: 112,
-    height: 64,
-    rx: 10,
-    fill: '#9fe3d0',
-    stroke: '#3b2a4a',
-    'stroke-width': 3,
-  });
   const keys: Element[] = [];
-  const labels: Array<[number, number, number, string]> = [
-    [16, 30, 28, '7'],
-    [50, 30, 62, '=A1'],
+  const brass: Array<[number, number, string]> = [
+    [26, 32, '7'],
+    [58, 32, '='],
+    [90, 32, '3'],
   ];
-  for (const [x, y, w, label] of labels) {
-    keys.push(svgEl('rect', { x, y, width: w, height: 24, rx: 6, fill: '#fff', stroke: '#3b2a4a', 'stroke-width': 2 }));
-    keys.push(svgText(x + w / 2, y + 17, 15, '#8c1c13', label));
+  for (const [cx, cy, label] of brass) {
+    keys.push(svgEl('circle', { cx, cy, r: 14, fill: '#e2b04a', stroke: '#8f5a1c', 'stroke-width': 3 }));
+    keys.push(svgText(cx, cy + 6, 16, '#3b2a4a', label));
   }
-  const bar = svgEl('rect', { x: 28, y: 62, width: 72, height: 14, rx: 6, fill: '#fff', stroke: '#3b2a4a', 'stroke-width': 2 });
-  return picture(board, ...keys, bar);
+  const enter = svgEl('rect', { x: 30, y: 60, width: 68, height: 26, rx: 13, fill: '#2f9e5a', stroke: '#1d5e37', 'stroke-width': 3 });
+  return picture(...keys, enter, svgText(64, 78, 14, '#fff', 'Enter'));
 }
 
 /** Picture 3: a lit window with a friendly ghost inside. */

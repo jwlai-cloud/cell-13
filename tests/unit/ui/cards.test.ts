@@ -92,9 +92,9 @@ describe('Title_Card copy and markup', () => {
     const texts = root.descendants().map((d) => d.textContent);
     expect(texts).toContain('Cell 13');
     expect(texts).toContain('Write formulas. Build a haunted hotel.');
-    expect(texts).toContain('1. Click a cell.');
-    expect(texts).toContain('2. Type a number or a formula.');
-    expect(texts).toContain('3. Press Enter and watch the hotel.');
+    expect(texts).toContain('1. Click a room.');
+    expect(texts).toContain('2. Press the brass keys.');
+    expect(texts).toContain('3. Watch the hotel.');
   });
 
   it('is an inline region with an accessible name, never a dialog', () => {
