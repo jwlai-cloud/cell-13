@@ -50,6 +50,8 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
       objectiveSeeds: fc.array(
         fc.record({
           lit: fc.boolean(),
+          kindPick: fc.nat({ max: 5 }),
+          value: fc.integer({ min: 0, max: 999 }),
           a: fc.nat(),
           b: fc.nat(),
           c: fc.nat(),
@@ -57,6 +59,7 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
         }),
         { maxLength: 4 },
       ),
+      finale: fc.boolean(),
       storedSolution: fc.array(fc.record({ cell: addressArb, text: cellTextArb }, { noNullPrototype: true }), { maxLength: 6 }),
       notes: fc.record({ opening: wordArb, hint: wordArb, solved: wordArb }, { noNullPrototype: true }),
     })
@@ -80,7 +83,13 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
       if (rooms.length > 0) {
         for (const o of seed.objectiveSeeds) {
           const label = o.label === undefined ? {} : { label: o.label };
-          if (o.lit || guests.length === 0) {
+          if (o.kindPick === 0) {
+            objectives.push({ kind: 'noCycle', ...label });
+          } else if (o.kindPick === 1) {
+            objectives.push({ kind: 'roomsLit', roomIds: rooms.slice(0, 1 + (o.a % rooms.length)).map((r) => r.id), ...label });
+          } else if (o.kindPick === 2) {
+            objectives.push({ kind: 'cellEqualsViaFormula', cell: rooms[o.b % rooms.length]!.cell, value: o.value, ...label });
+          } else if (o.lit || guests.length === 0) {
             objectives.push({ kind: 'roomLit', roomId: rooms[o.a % rooms.length]!.id, ...label });
           } else {
             objectives.push({
@@ -102,6 +111,7 @@ const levelArb: fc.Arbitrary<LevelSchema> = gridArb.chain((grid) => {
         rooms,
         guests,
         objectives,
+        ...(seed.finale ? { finale: 'thirteenthRoom' as const } : {}),
         // The validator allows empty objectives only with an empty storedSolution (free play).
         storedSolution: objectives.length === 0 ? [] : seed.storedSolution,
         notes: seed.notes,

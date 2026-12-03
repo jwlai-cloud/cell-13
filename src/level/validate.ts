@@ -153,7 +153,7 @@ function checkGuests(data: Obj, roomIds: Set<string>): LevelFailure | Set<string
   return ids;
 }
 
-function checkObjectives(data: Obj, roomIds: Set<string>, guestIds: Set<string>): LevelFailure | null {
+function checkObjectives(data: Obj, grid: GridShape, roomIds: Set<string>, guestIds: Set<string>): LevelFailure | null {
   const objectives = data.objectives;
   if (!Array.isArray(objectives)) return fail('objectives', 'objectives must be an array');
   const needs = (value: unknown, ids: Set<string>) => typeof value === 'string' && ids.has(value);
@@ -184,8 +184,27 @@ function checkObjectives(data: Obj, roomIds: Set<string>, guestIds: Set<string>)
           return fail(`${at}.sourceRoomIds[${s}]`, 'sourceRoomIds must name rooms in rooms');
         }
       }
+    } else if (objective.kind === 'noCycle') {
+      // No fields beyond the optional label.
+    } else if (objective.kind === 'roomsLit') {
+      const ids = objective.roomIds;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return fail(`${at}.roomIds`, 'roomIds must be a non-empty array of room ids');
+      }
+      for (let r = 0; r < ids.length; r++) {
+        if (!needs(ids[r], roomIds)) return fail(`${at}.roomIds[${r}]`, 'roomIds must name rooms in rooms');
+      }
+    } else if (objective.kind === 'cellEqualsViaFormula') {
+      if (!inGrid(objective.cell, grid)) return fail(`${at}.cell`, 'cell must be an address inside the grid');
+      const value = objective.value;
+      if (!isInt(value) || value < 0 || value > 999) {
+        return fail(`${at}.value`, 'value must be a whole number from 0 to 999');
+      }
     } else {
-      return fail(`${at}.kind`, 'kind must be roomLit, guestReachesRoom or roomSumsRooms');
+      return fail(
+        `${at}.kind`,
+        'kind must be roomLit, guestReachesRoom, roomSumsRooms, noCycle, roomsLit or cellEqualsViaFormula',
+      );
     }
   }
   return null;
@@ -233,8 +252,11 @@ export function validateLevel(data: unknown): LevelValidation {
   if (!(roomIds instanceof Set)) return roomIds;
   const guestIds = checkGuests(data, roomIds);
   if (!(guestIds instanceof Set)) return guestIds;
-  const objectivesFailure = checkObjectives(data, roomIds, guestIds);
+  const objectivesFailure = checkObjectives(data, grid, roomIds, guestIds);
   if (objectivesFailure) return objectivesFailure;
+  if ('finale' in data && data.finale !== undefined && data.finale !== 'thirteenthRoom') {
+    return fail('finale', 'finale must be "thirteenthRoom"');
+  }
   const solutionFailure = checkStoredSolution(data, grid);
   if (solutionFailure) return solutionFailure;
   // Empty objectives are allowed only for a free-play Level, which has nothing to solve.

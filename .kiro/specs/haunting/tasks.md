@@ -38,7 +38,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.8, 2.9, 14.1, 14.2, 14.3, 14.6_
 
-- [ ] 2. New objective kinds, schema, goals and start cell
+- [x] 2. New objective kinds, schema, goals and start cell
   - Add `noCycle`, `roomsLit` and `cellEqualsViaFormula` to `src/level/schema.ts` and the optional `finale` field; validate them in `src/level/validate.ts` with the exact field paths from the design.
   - Add the three checks to `src/level/objectives.ts` (`cellEqualsViaFormula` needs the value, no cycle and at least one dependency).
   - In `src/level/goals.ts` handle the new kinds in `nextTargetCell` and `guestWishes`, and add the pure `startCell`; add the default Goal_Item sentences to `src/auditor/uiCopy.ts` and fill `{value}` in `buildGoalList`.

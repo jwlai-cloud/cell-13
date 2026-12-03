@@ -18,7 +18,13 @@ export type Guest = { id: string; roomId: string; trait: GuestTrait; wish?: stri
 export type Objective =
   | { kind: 'roomLit'; roomId: string; label?: string }
   | { kind: 'guestReachesRoom'; guestId: string; sourceRoomId: string; targetRoomId: string; label?: string }
-  | { kind: 'roomSumsRooms'; roomId: string; sourceRoomIds: string[]; label?: string };
+  | { kind: 'roomSumsRooms'; roomId: string; sourceRoomIds: string[]; label?: string }
+  | { kind: 'noCycle'; label?: string }
+  | { kind: 'roomsLit'; roomIds: string[]; label?: string }
+  | { kind: 'cellEqualsViaFormula'; cell: CellAddress; value: number; label?: string };
+
+/** The finale a Level plays when solved. Only the hidden thirteenth room exists. */
+export type LevelFinale = 'thirteenthRoom';
 
 export type LevelSchema = {
   schemaVersion: 1;
@@ -29,6 +35,8 @@ export type LevelSchema = {
   rooms: Room[];
   guests: Guest[];
   objectives: Objective[];
+  /** Optional finale played when the Level is solved. */
+  finale?: LevelFinale;
   storedSolution: Array<{ cell: CellAddress; text: string }>;
   notes: { opening: string; hint: string; solved: string };
 };

@@ -90,7 +90,7 @@ export function deriveSceneState(
   } else {
     loopRoomIds = hauntedActive ? level.rooms.map((r) => r.id) : [];
   }
-  const finaleKind = (level as { finale?: 'thirteenthRoom' }).finale ?? null;
+  const finaleKind = level.finale ?? null;
 
   const roomByCell = new Map<string, string>();
   for (const room of level.rooms) roomByCell.set(room.cell, room.id);

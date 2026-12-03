@@ -34,6 +34,9 @@ describe('Property 18: The target Cell is an unmet objective Room Cell', () => {
           return;
         }
         const objective = unmet.objective;
+        if (objective.kind !== 'guestReachesRoom' && objective.kind !== 'roomLit' && objective.kind !== 'roomSumsRooms') {
+          throw new Error(`unexpected objective kind ${objective.kind}`);
+        }
         const roomId = objective.kind === 'guestReachesRoom' ? objective.targetRoomId : objective.roomId;
         const expected = level.rooms.find((r) => r.id === roomId)!.cell;
         if (touched.has(expected)) {

@@ -29,6 +29,20 @@ export function checkObjectives(level: LevelSchema, result: Evaluation_Result): 
         });
       return { objective, met };
     }
+    if (objective.kind === 'noCycle') {
+      return { objective, met: result.cycleMembers.length === 0 };
+    }
+    if (objective.kind === 'roomsLit') {
+      return { objective, met: objective.roomIds.every((id) => isLit(id)) };
+    }
+    if (objective.kind === 'cellEqualsViaFormula') {
+      // A plain number has no dependencies, so it never counts, even when it equals the value.
+      const met =
+        result.values.get(objective.cell) === objective.value &&
+        !result.diagnostics.some((d) => d.kind === 'cycle' && d.address === objective.cell) &&
+        (result.dependencies.get(objective.cell) ?? []).length >= 1;
+      return { objective, met };
+    }
     // guestReachesRoom: the source is lit, the target depends directly on the source,
     // and the target value is above 0. A plain number in the target does not count.
     const sourceCell = roomCell(objective.sourceRoomId);

@@ -6,6 +6,9 @@ export const GOAL_DEFAULTS = {
   roomLit: 'Light up room {cell}',
   guestReachesRoom: 'Send the guest from {source} to {target}',
   roomSumsRooms: 'Add up the rooms into {cell}',
+  noCycle: 'Break the loop',
+  roomsLit: 'Light up the rooms',
+  cellEqualsViaFormula: 'Make {cell} equal {value} with a formula',
 } as const;
 
 export const TITLE_CARD = {

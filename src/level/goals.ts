@@ -14,7 +14,7 @@ export type GoalList = {
   allDone: boolean;
 };
 
-/** Default sentence per objective kind. `{cell}`, `{source}` and `{target}` are replaced by Cell addresses. */
+/** Default sentence per objective kind. `{cell}`, `{source}` and `{target}` are replaced by Cell addresses and `{value}` by a number. */
 export type GoalDefaults = Record<Objective['kind'], string>;
 
 function roomCell(level: LevelSchema, roomId: string): CellAddress | undefined {
@@ -26,6 +26,11 @@ function fill(template: string, values: Record<string, string>): string {
 }
 
 function defaultText(level: LevelSchema, objective: Objective, defaults: GoalDefaults): string {
+  if (objective.kind === 'noCycle') return defaults.noCycle;
+  if (objective.kind === 'roomsLit') return defaults.roomsLit;
+  if (objective.kind === 'cellEqualsViaFormula') {
+    return fill(defaults.cellEqualsViaFormula, { cell: objective.cell, value: String(objective.value) });
+  }
   if (objective.kind === 'roomLit') {
     return fill(defaults.roomLit, { cell: roomCell(level, objective.roomId) ?? objective.roomId });
   }
@@ -62,17 +67,33 @@ export function buildGoalList(
   };
 }
 
-/** The Cell the Player should type in next: the Room Cell of the first unmet objective, or null. */
+/**
+ * The Cell the Player should type in next: the Room Cell of the first unmet objective, or null.
+ * `roomsLit` points at its first dark Room (needs `values`); `noCycle` has no target.
+ */
 export function nextTargetCell(
   level: LevelSchema,
   report: ObjectiveReport,
   touched: ReadonlySet<CellAddress>,
+  values?: ReadonlyMap<CellAddress, number>,
 ): CellAddress | null {
   const unmet = report.statuses.find((status) => !status.met);
   if (!unmet) return null;
   const objective = unmet.objective;
-  const roomId = objective.kind === 'guestReachesRoom' ? objective.targetRoomId : objective.roomId;
-  const cell = roomCell(level, roomId);
+  let cell: CellAddress | undefined;
+  if (objective.kind === 'noCycle') return null;
+  if (objective.kind === 'cellEqualsViaFormula') cell = objective.cell;
+  else if (objective.kind === 'roomsLit') {
+    // Without values every room counts as dark, so the first named Room is the target.
+    const firstDark = objective.roomIds.find((id) => {
+      const roomAddress = roomCell(level, id);
+      return roomAddress === undefined || values === undefined || (values.get(roomAddress) ?? 0) <= 0;
+    });
+    cell = firstDark === undefined ? undefined : roomCell(level, firstDark);
+  } else {
+    const roomId = objective.kind === 'guestReachesRoom' ? objective.targetRoomId : objective.roomId;
+    cell = roomCell(level, roomId);
+  }
   if (cell === undefined || touched.has(cell)) return null;
   return cell;
 }
@@ -97,11 +118,28 @@ export function guestWishes(level: LevelSchema, report: ObjectiveReport): Array<
       for (const guest of level.guests) {
         if (objective.sourceRoomIds.includes(guest.roomId)) add(guest.id);
       }
-    } else {
+    } else if (objective.kind === 'roomsLit') {
+      for (const guest of level.guests) {
+        if (objective.roomIds.includes(guest.roomId)) add(guest.id);
+      }
+    } else if (objective.kind === 'roomLit') {
       for (const guest of level.guests) {
         if (guest.roomId === objective.roomId) add(guest.id);
       }
     }
+    // noCycle and cellEqualsViaFormula give no wishes.
   }
   return wishes;
+}
+
+
+/** The Cell selected when a Level starts: the first target Cell, or B2 (A1 when B2 is outside the Grid). */
+export function startCell(
+  level: LevelSchema,
+  report: ObjectiveReport,
+  values?: ReadonlyMap<CellAddress, number>,
+): CellAddress {
+  const target = nextTargetCell(level, report, new Set(), values);
+  if (target !== null) return target;
+  return level.grid.columns >= 2 && level.grid.rows >= 2 ? 'B2' : 'A1';
 }
