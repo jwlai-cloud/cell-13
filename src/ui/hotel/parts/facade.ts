@@ -1,13 +1,29 @@
-// Facade part. The body of the Hotel around the Rooms: outer walls, floor slabs, a crooked mansard roof
-// with chimneys and dormer windows, a small lit lantern by the side, and a closed, dark window in every
-// grid slot that has no Room. It is static geometry from the Level's grid bounds: it reads no Cell text
-// and no SceneState. Only boxes and cylinders, canvas textures, and one small lantern light.
+// Mansion root (Mansion design, Component G; was the Spec 2 facade). The body of the Hotel around the
+// Rooms, built in code from `shell/layout.ts`: a stone plinth with front steps, one rounded Bay_Tier per
+// floor with a brass Balcony_Rail, a fish-scale slate Mansard with five Dormers, three Turrets, the round
+// Side_Tower, the curved Staircase and two crooked Chimneys. It also closes every grid slot that has no
+// Room with a dark window, and keeps a small lit lantern on the Side_Tower. It is static geometry from the
+// Level's grid bounds: it reads no Cell text and no SceneState. The Shell casts no shadows.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PALETTE } from '../palette';
-import { createOutline, toonMaterial } from '../toon';
-import { makeClapboardTexture, makeShingleTexture } from '../textures';
+import { toonMaterial } from '../toon';
+import { makeClapboardTexture, makeFishScaleTexture } from '../textures';
 import { ROOM_DEPTH, ROOM_HEIGHT, ROOM_SPACING_X, ROOM_SPACING_Y, ROOM_WIDTH } from './room';
+import {
+  BAY_BACK_Z,
+  PITCH_Y,
+  RAIL_HEIGHT,
+  arcFrontZ,
+  mansionLayout,
+  signCentre,
+  type MansionLayout,
+} from './shell/layout';
+import { baySlabGeometry, createKit, type ShellMaterials } from './shell/arch';
+import { bayFrontAt, createTiersPart, type TiersPart } from './shell/tiers';
+import { createMansardPart, type MansardPart } from './shell/mansard';
+import { createTowersPart, type TowersPart } from './shell/towers';
+import { createStaircasePart, type StaircasePart } from './shell/staircase';
+import { createChimneysPart, type ChimneysPart } from './shell/chimneys';
 
 export type FacadeOptions = {
   /** Number of grid columns and floors the building spans (at least every Room slot). */
@@ -15,33 +31,56 @@ export type FacadeOptions = {
   floors: number;
   /** Slots holding a Room, as "col,floor". Every other slot gets a closed dark window. */
   occupied: ReadonlySet<string>;
+  /**
+   * The Level has a Finale: the central Dormer is left open for the Thirteenth_Room part (which brings
+   * its own shutters). Otherwise the Dormer shows closed shutters.
+   */
+  finale?: boolean;
 };
+
+export type LanternSpot = { at: THREE.Vector3; kind: 'hanging' | 'standing' };
 
 export type FacadePart = {
   /** Advance the lantern flicker. `timeSec` is wall-clock seconds. */
   tick(timeSec: number, lightScale?: number): void;
   setReducedMotion(on: boolean): void;
-  /** Dim the lantern toward the haunted look. `k` 0 is calm, 1 is fully haunted (a quarter strength). */
+  /** Dim the lantern and the windows toward the haunted look. `k` 0 is calm, 1 is fully haunted. */
   setHaunt(k: number): void;
-  /** World box of the whole building, roof, chimneys, lantern and the room for the roof Sign. */
+  /** Box of the whole Mansion (every Shell part, the plinth, the Staircase and the Sign). */
   readonly bounds: THREE.Box3;
-  /** Where the roof Sign sits (centre of its board). */
+  /** What the camera frames: the room grid with its axis labels, the Mansard and the central Dormer. */
+  readonly frameBox: THREE.Box3;
+  /** Where the roof Sign sits (centre of its board), on the Mansard front under the central Dormer. */
   readonly signPosition: THREE.Vector3;
   /** Centres of the closed windows in empty slots. */
   readonly windowSpots: readonly THREE.Vector3[];
-  /** Tops of the two chimneys (the second one leans), where the roof dressing puts its smoke. */
+  /** Tops of the two chimneys (the second one leans the other way), where the roof dressing puts its smoke. */
   readonly chimneyTops: readonly THREE.Vector3[];
-  /** Left and right ends of the front eave, where the roof dressing hangs the Light_String. */
+  /** Left and right ends of the front eave (the roof slab under the Mansard), for the Light_String. */
   readonly eave: { left: THREE.Vector3; right: THREE.Vector3 };
+  /** y of the top of the Balcony_Rail of `floor` (0 is the ground floor). */
+  railY(floor: number): number;
+  /** z of the bay front of `floor` at x. */
+  bayFront(floor: number, x: number): number;
+  /** z of the front of the stone plinth at x (where the column letters sit). */
+  plinthFront(x: number): number;
+  /** The central Dormer's opening: bottom centre on its front plane, and its size. */
+  readonly dormer: { centre: THREE.Vector3; width: number; height: number };
+  /** Places for the Lanterns of task 4: hanging brackets on the walls and standing ones by the steps. */
+  readonly lanternSpots: readonly LanternSpot[];
+  /** Top centre of every Staircase step, from the ground up. */
+  readonly stairSteps: readonly THREE.Vector3[];
+  /** The pure layout the Mansion was built from. */
+  readonly layout: MansionLayout;
   /** Current lantern light intensity. Exposed for tests. */
   readonly lanternIntensity: number;
   dispose(): void;
 };
 
-const SLAB = 0.4;
-const DEPTH = 3.0;
-const ROOF_RISE = 0.85;
-const LANTERN_BASE = 1.1;
+const PLINTH_GROW = 0.3;
+const PLINTH_BULGE = 0.1;
+/** Height of the column letters on the plinth face (their badge centre, in the building frame). */
+export const LETTER_Y = -0.46;
 
 /** Lantern flicker multiplier near 1. Deterministic. */
 export function lanternFlicker(timeSec: number): number {
@@ -51,83 +90,55 @@ export function lanternFlicker(timeSec: number): number {
 export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions): FacadePart {
   const cols = Math.max(1, options.columns);
   const floors = Math.max(1, options.floors);
+  const layout = mansionLayout(cols, floors);
   const group = new THREE.Group();
   group.name = 'facade';
-
-  const geometries: THREE.BufferGeometry[] = [];
-  const materials: THREE.Material[] = [];
+  const kit = createKit();
   const textures: THREE.Texture[] = [];
-  const track = <T extends THREE.Material>(m: T): T => {
-    materials.push(m);
-    return m;
-  };
 
   const clap = makeClapboardTexture();
-  const shingles = makeShingleTexture();
-  textures.push(clap, shingles);
-  const wallMat = track(toonMaterial(0xe9b6f0, { map: clap }));
-  const roofMat = track(toonMaterial(PALETTE.candyPink, { map: shingles }));
-  const brickMat = track(toonMaterial(0xe0705a));
-  const brassMat = track(toonMaterial(PALETTE.trimGold, { emissive: 0x2a1e0e }));
-  const darkWood = track(toonMaterial(0x7a52a8));
-  const glassMat = track(toonMaterial(0x3b3f9a, { emissive: 0x1a2060 }));
-  const lanternMat = track(toonMaterial(0xffd9a0, { emissive: PALETTE.litOrange, emissiveIntensity: 1.6 }));
-
-  /** Rounded corners (world units) and outline thickness for a solid shell piece. */
-  type Style = { round?: number; outline?: number };
-  const SHELL: Style = { round: 0.08, outline: 0.035 };
-
-  const addBox = (
-    w: number,
-    h: number,
-    d: number,
-    x: number,
-    y: number,
-    z: number,
-    mat: THREE.Material,
-    parent: THREE.Object3D = group,
-    cast = false,
-    style: Style = {},
-  ): THREE.Mesh => {
-    const radius = Math.min(style.round ?? 0, Math.min(w, h, d) / 2 - 0.001);
-    const g = radius > 0 ? new RoundedBoxGeometry(w, h, d, 2, radius) : new THREE.BoxGeometry(w, h, d);
-    geometries.push(g);
-    const m = new THREE.Mesh(g, mat);
-    m.position.set(x, y, z);
-    m.castShadow = cast;
-    m.receiveShadow = true;
-    parent.add(m);
-    if (style.outline) createOutline(m, style.outline);
-    return m;
+  const scales = makeFishScaleTexture();
+  scales.repeat.set(Math.max(3, layout.mansard.width / 2.4), 2.2);
+  textures.push(clap, scales);
+  const stoneColour = new THREE.Color(PALETTE.slate).lerp(new THREE.Color(PALETTE.moonCream), 0.28).getHex();
+  const mats: ShellMaterials & { roof: THREE.Material } = {
+    wall: kit.mat(toonMaterial(PALETTE.wine, { map: clap })),
+    stone: kit.mat(toonMaterial(stoneColour)),
+    slate: kit.mat(toonMaterial(PALETTE.slate)),
+    roof: kit.mat(toonMaterial(0x8a93ab, { map: scales })),
+    wood: kit.mat(toonMaterial(PALETTE.woodDark)),
+    brass: kit.mat(toonMaterial(PALETTE.brass, { emissive: 0x2a1e0e })),
+    glass: kit.mat(toonMaterial(PALETTE.amber, { emissive: PALETTE.amber, emissiveIntensity: 0.9 })),
   };
+  const darkGlass = kit.mat(toonMaterial(0x3b3f9a, { emissive: 0x1a2060 }));
+  const lanternMat = kit.mat(toonMaterial(0xffd9a0, { emissive: PALETTE.amber, emissiveIntensity: 1.6 }));
 
-  const xL = -ROOM_WIDTH / 2 - 0.6;
-  const xR = (cols - 1) * ROOM_SPACING_X + ROOM_WIDTH / 2 + 0.6;
-  const width = xR - xL;
-  const cx = (xL + xR) / 2;
-  const top = floors * ROOM_SPACING_Y - (ROOM_SPACING_Y - ROOM_HEIGHT); // top of the highest Room
-  const roofBase = top + SLAB;
+  const cx = layout.centreX;
+  const ground = -layout.plinthHeight;
+  const t0 = layout.tiers[0]!;
 
-  // Back wall, floor slabs and pillars between the Room columns.
-  addBox(width, top + SLAB, 0.2, cx, (top + SLAB) / 2 - 0.1, -ROOM_DEPTH / 2 - 0.1, wallMat, group, false, SHELL);
-  for (let f = 0; f <= floors; f++) {
-    const y = f === 0 ? -0.05 : f * ROOM_SPACING_Y - (ROOM_SPACING_Y - ROOM_HEIGHT) / 2;
-    addBox(width + 0.1, f === 0 ? 0.3 : SLAB, DEPTH, cx, f === floors ? top + SLAB / 2 : y, 0, wallMat, group, true, SHELL);
+  // Stone plinth: the ground-floor plan, a little larger, from the ground up to the floor.
+  const plinthW = t0.width + PLINTH_GROW;
+  const plinthB = t0.bulge + PLINTH_BULGE;
+  kit.mesh(baySlabGeometry(plinthW, plinthB, layout.plinthHeight - 0.06), mats.stone, group, cx, ground, 0).name = 'plinth';
+  // Front steps between columns A and B, clear of the column letters.
+  const stepX = layout.gridLeft + ROOM_SPACING_X;
+  const stepZ = arcFrontZ(plinthW, plinthB, stepX - cx) - 0.1;
+  for (let k = 0; k < 3; k++) {
+    const h = layout.plinthHeight * (1 - (k + 1) / 4);
+    const d = 0.3 * (k + 1) + 0.1;
+    kit.mesh(new THREE.BoxGeometry(1.5 - k * 0.04, h, d), mats.stone, group, stepX, ground + h / 2, stepZ + d / 2);
   }
-  // Pillars stop just short of the Room side walls so the faces do not z-fight. Outer pillars are full
-  // depth. Inner pillars fill only the back, leaving an open gap at the front where a Corridor can grow
-  // and be seen (a Corridor is 1.0 deep and centred on z = 0).
-  const PILLAR_W = ROOM_SPACING_X - ROOM_WIDTH - 0.04;
-  const INNER_BACK = -0.6;
-  for (let c = 0; c <= cols; c++) {
-    const x = c * ROOM_SPACING_X - ROOM_SPACING_X / 2;
-    if (c === 0 || c === cols) {
-      addBox(PILLAR_W, top, DEPTH, x, top / 2, 0, wallMat, group, true, SHELL);
-    } else {
-      const d = INNER_BACK + DEPTH / 2;
-      addBox(PILLAR_W, top, d, x, top / 2, -DEPTH / 2 + d / 2, wallMat, group, true, SHELL);
-    }
-  }
+
+  // Shell parts.
+  const parts: Array<TiersPart | MansardPart | TowersPart | StaircasePart | ChimneysPart> = [];
+  const tiers = createTiersPart(group, layout, mats);
+  const mansard = createMansardPart(group, layout, mats, { centralShutters: options.finale !== true });
+  const towers = createTowersPart(group, layout, mats);
+  const stairs = layout.floors > 1 ? createStaircasePart(group, layout, mats) : null;
+  const chimneys = createChimneysPart(group, layout, mats);
+  parts.push(tiers, mansard, towers, chimneys);
+  if (stairs) parts.push(stairs);
 
   // Closed dark windows in the empty slots: a shuttered front with a pane and closed blinds.
   const windowSpots: THREE.Vector3[] = [];
@@ -137,128 +148,85 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
       const x = c * ROOM_SPACING_X;
       const y = f * ROOM_SPACING_Y + ROOM_HEIGHT / 2;
       const zf = ROOM_DEPTH / 2;
-      addBox(ROOM_WIDTH, ROOM_HEIGHT, 0.14, x, y, zf, wallMat, group, false, SHELL);
-      const pane = new THREE.PlaneGeometry(1.0, 1.25);
-      geometries.push(pane);
-      const glass = new THREE.Mesh(pane, glassMat);
-      glass.position.set(x, y + 0.1, zf + 0.08);
-      group.add(glass);
-      addBox(1.16, 0.08, 0.06, x, y + 0.75, zf + 0.1, brassMat);
-      addBox(1.16, 0.08, 0.06, x, y - 0.55, zf + 0.1, brassMat);
-      addBox(0.08, 1.38, 0.06, x - 0.54, y + 0.1, zf + 0.1, brassMat);
-      addBox(0.08, 1.38, 0.06, x + 0.54, y + 0.1, zf + 0.1, brassMat);
-      for (let s = 0; s < 5; s++) {
-        addBox(1.0, 0.05, 0.03, x, y + 0.6 - s * 0.2, zf + 0.1, darkWood); // closed blind slats
-      }
-      addBox(0.06, 1.25, 0.04, x, y + 0.1, zf + 0.09, brassMat);
+      kit.mesh(new THREE.BoxGeometry(ROOM_WIDTH, ROOM_HEIGHT, 0.14), mats.wall, group, x, y, zf);
+      kit.mesh(new THREE.PlaneGeometry(1.0, 1.25), darkGlass, group, x, y + 0.1, zf + 0.08);
+      for (let s = 0; s < 5; s++) kit.mesh(new THREE.BoxGeometry(1.0, 0.05, 0.03), mats.wood, group, x, y + 0.6 - s * 0.2, zf + 0.1);
+      kit.mesh(new THREE.BoxGeometry(0.06, 1.25, 0.04), mats.brass, group, x, y + 0.1, zf + 0.09);
       windowSpots.push(new THREE.Vector3(x, y + 0.1, zf + 0.12));
     }
   }
 
-  // Crooked mansard roof: steep front and back slopes, a flat top, a solid core, two chimneys, dormers.
-  const roof = new THREE.Group();
-  roof.name = 'roof';
-  roof.position.set(cx, roofBase, 0);
-  roof.rotation.z = 0.03;
-  group.add(roof);
-  const eaveZ = DEPTH / 2 + 0.1;
-  const crestZ = 0.9;
-  const run = eaveZ - crestZ;
-  const slopeLen = Math.hypot(run, ROOF_RISE);
-  const slopeAngle = Math.atan2(run, ROOF_RISE);
-  const roofW = width + 0.5;
-  addBox(roofW - 0.4, ROOF_RISE, DEPTH - 0.2, 0, ROOF_RISE / 2, 0, wallMat, roof, false, SHELL); // core, fills the sides
-  const front = addBox(roofW, slopeLen, 0.14, 0, ROOF_RISE / 2, (eaveZ + crestZ) / 2, roofMat, roof, true, SHELL);
-  front.rotation.x = -slopeAngle;
-  const back = addBox(roofW, slopeLen, 0.14, 0, ROOF_RISE / 2, -(eaveZ + crestZ) / 2, roofMat, roof, true, SHELL);
-  back.rotation.x = slopeAngle;
-  addBox(roofW - 0.2, 0.14, crestZ * 2 + 0.1, 0, ROOF_RISE, 0, roofMat, roof, true, SHELL); // flat top
-  addBox(roofW + 0.1, 0.08, 0.1, 0, 0.02, eaveZ + 0.05, brassMat, roof); // eave trim
-
-  // Chimneys, one leaning a little.
-  const chimneys: Array<[number, number]> = [
-    [-width * 0.34, 0],
-    [width * 0.3, -0.07],
-  ];
-  for (const [dx, lean] of chimneys) {
-    const ch = new THREE.Group();
-    ch.position.set(dx, ROOF_RISE - 0.1, -0.5);
-    ch.rotation.z = lean;
-    roof.add(ch);
-    addBox(0.56, 1.3, 0.56, 0, 0.65, 0, brickMat, ch, true, SHELL);
-    addBox(0.7, 0.12, 0.7, 0, 1.36, 0, darkWood, ch, true, SHELL);
-  }
-
-  // Dormers on the front slope, one per column, each with a small gabled roof and a dark window.
-  for (let c = 0; c < cols; c++) {
-    const u = 0.42;
-    const sz = eaveZ - run * u;
-    const sy = ROOF_RISE * u;
-    const dx = c * ROOM_SPACING_X - cx;
-    const d = new THREE.Group();
-    d.position.set(dx, sy, sz);
-    d.rotation.z = c % 2 === 0 ? 0.04 : -0.03;
-    roof.add(d);
-    addBox(0.8, 0.62, 0.5, 0, 0.25, -0.05, wallMat, d, true, { round: 0.06, outline: 0.025 });
-    const pane = new THREE.PlaneGeometry(0.42, 0.4);
-    geometries.push(pane);
-    const glass = new THREE.Mesh(pane, glassMat);
-    glass.position.set(0, 0.27, 0.21);
-    d.add(glass);
-    addBox(0.5, 0.05, 0.04, 0, 0.27, 0.22, brassMat, d);
-    addBox(0.05, 0.48, 0.04, 0, 0.27, 0.22, brassMat, d);
-    for (const s of [-1, 1]) {
-      const r = addBox(0.62, 0.05, 0.62, s * 0.2, 0.68, -0.05, roofMat, d, true, { outline: 0.02 });
-      r.rotation.z = -s * 0.7;
-    }
-    addBox(0.82, 0.05, 0.56, 0, 0.55, -0.05, darkWood, d);
-  }
-
-  // Posts for the roof Sign.
-  const signPosition = new THREE.Vector3(cx, roofBase + ROOF_RISE + 1.35, 0.2);
-  for (const s of [-1, 1]) addBox(0.08, 0.9, 0.08, s * 1.2, ROOF_RISE + 0.45, 0.2, darkWood, roof);
-
-  // Lantern on a short pole at the left side of the ground floor, with one small warm light.
-  const lx = xL - 0.35;
-  const lz = DEPTH / 2 - 0.1;
-  addBox(0.08, 1.6, 0.08, lx, 0.8, lz, darkWood);
-  addBox(0.34, 0.06, 0.06, lx + 0.15, 1.58, lz, darkWood);
+  // A small lantern on a wrought-iron bracket on the Side_Tower, between its floor windows. Its one point
+  // light is the facade's only light until the Lanterns of task 4.
+  const s = layout.sideTower;
+  const lanternAt = new THREE.Vector3(s.x + 0.55, PITCH_Y - 0.25, s.z + s.radius + 0.35);
+  kit.mesh(new THREE.BoxGeometry(0.06, 0.06, 0.55), mats.wood, group, lanternAt.x, lanternAt.y + 0.32, lanternAt.z - 0.25);
   const lantern = new THREE.Group();
-  lantern.position.set(lx + 0.3, LANTERN_BASE + 0.3, lz);
+  lantern.position.copy(lanternAt);
   group.add(lantern);
-  addBox(0.26, 0.34, 0.26, 0, 0, 0, lanternMat, lantern, false, { round: 0.05, outline: 0.02 });
+  kit.mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), lanternMat, lantern);
   const capGeo = new THREE.CylinderGeometry(0.02, 0.22, 0.16, 4);
-  geometries.push(capGeo);
-  const cap = new THREE.Mesh(capGeo, darkWood);
-  cap.position.set(0, 0.25, 0);
+  const cap = kit.mesh(capGeo, mats.wood, lantern, 0, 0.25, 0);
   cap.rotation.y = Math.PI / 4;
-  lantern.add(cap);
-  const lanternLight = new THREE.PointLight(PALETTE.litOrange, 1.1, 7, 2);
+  const lanternLight = new THREE.PointLight(PALETTE.amber, 1.1, 7, 2);
   lanternLight.position.set(0, 0, 0.25);
   lanternLight.castShadow = false;
   lantern.add(lanternLight);
 
   scene.add(group);
 
-  // Anchor points for the roof dressing, in the same frame as the facade (the roof is rotated a little).
-  roof.updateMatrix();
-  const chimneyTops = chimneys.map(([dx]) =>
-    new THREE.Vector3(dx, ROOF_RISE - 0.1 + 1.45, -0.5).applyMatrix4(roof.matrix),
-  );
+  // Anchors for the roof dressing and later tasks.
+  const sign = signCentre(layout);
+  const signPosition = new THREE.Vector3(sign.x, sign.y, sign.z);
+  const topTier = layout.tiers[layout.tiers.length - 1]!;
+  const eaveZ = arcFrontZ(topTier.width, topTier.bulge, 0) + 0.08;
+  const eaveHalf = topTier.width / 2 - 0.6;
   const eave = {
-    left: new THREE.Vector3(-roofW / 2, 0.02, eaveZ + 0.05).applyMatrix4(roof.matrix),
-    right: new THREE.Vector3(roofW / 2, 0.02, eaveZ + 0.05).applyMatrix4(roof.matrix),
+    left: new THREE.Vector3(cx - eaveHalf, layout.gridTop - 0.06, eaveZ),
+    right: new THREE.Vector3(cx + eaveHalf, layout.gridTop - 0.06, eaveZ),
   };
+  const opening = mansard.opening;
+  const dormer = { centre: opening.base.clone(), width: opening.width, height: opening.height };
+  const stairSteps = stairs ? stairs.steps : [];
+  const lanternSpots: LanternSpot[] = [
+    { at: lanternAt.clone(), kind: 'hanging' },
+    { at: new THREE.Vector3(layout.gridLeft - 0.2, (floors - 1) * PITCH_Y + 1.5, bayFrontAt(layout, floors - 1, layout.gridLeft) + 0.3), kind: 'hanging' },
+    { at: new THREE.Vector3(layout.gridRight + 0.2, (floors - 1) * PITCH_Y + 1.5, bayFrontAt(layout, floors - 1, layout.gridRight) + 0.3), kind: 'hanging' },
+    { at: new THREE.Vector3(stepX - 1.05, ground, stepZ + 1.0), kind: 'standing' },
+    { at: new THREE.Vector3(stepX + 1.05, ground, stepZ + 1.0), kind: 'standing' },
+  ];
 
-  const bounds = new THREE.Box3(
-    new THREE.Vector3(xL - 0.7, -0.75, -DEPTH / 2), // room below the ground for the column letters
-    new THREE.Vector3(xR + 0.3, signPosition.y + 0.45, DEPTH / 2 + 0.05),
+  // Frame box: the room grid with its column letters and floor numbers, the Mansard and the central
+  // Dormer's cap. Turret tips, chimney tops, the tower cap and the Staircase may be cropped. In depth it
+  // spans only the room fronts (the backs are never seen), so the fit is not loosened by the perspective of
+  // corners that hold nothing.
+  const central = layout.dormers.find((d) => d.central)!;
+  const frameBox = new THREE.Box3(
+    new THREE.Vector3(Math.min(layout.gridLeft - 0.45, cx - layout.mansard.width / 2), LETTER_Y - 0.36, -0.4),
+    new THREE.Vector3(
+      Math.max(layout.gridRight + 0.1, cx + layout.mansard.width / 2),
+      central.y + central.height + 0.3,
+      ROOM_DEPTH / 2 + 0.2,
+    ),
   );
+  // Bounds: everything, including the Staircase, the tower, the turret finials, chimneys and the Sign.
+  group.updateMatrixWorld(true);
+  const bounds = new THREE.Box3();
+  for (const p of towers.finials) bounds.expandByPoint(p);
+  for (const p of chimneys.tops) bounds.expandByPoint(p);
+  bounds.union(frameBox);
+  bounds.expandByPoint(new THREE.Vector3(cx, ground, BAY_BACK_Z));
+  bounds.expandByPoint(new THREE.Vector3(cx, ground, arcFrontZ(plinthW, plinthB, 0)));
+  const st = layout.staircase;
+  bounds.expandByPoint(new THREE.Vector3(st.centreX + st.radius + 0.6, ground, st.centreZ + st.radius + 0.6));
+  bounds.expandByPoint(new THREE.Vector3(s.x - s.radius - 0.2, ground, s.z + s.radius));
+  bounds.expandByPoint(signPosition);
 
   let reducedMotion = false;
   let intensity = 1.1;
   let hauntDim = 1;
   let lastK = 1;
+  const glassMat = mats.glass as THREE.MeshToonMaterial;
   const apply = (k: number): void => {
     lastK = k;
     intensity = 1.1 * k * hauntDim;
@@ -268,10 +236,24 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
 
   return {
     bounds,
+    frameBox,
     signPosition,
     windowSpots,
-    chimneyTops,
+    chimneyTops: chimneys.tops,
     eave,
+    layout,
+    dormer,
+    lanternSpots,
+    stairSteps,
+    railY(floor: number): number {
+      return Math.max(0, Math.min(floors - 1, floor)) * PITCH_Y + RAIL_HEIGHT;
+    },
+    bayFront(floor: number, x: number): number {
+      return bayFrontAt(layout, floor, x);
+    },
+    plinthFront(x: number): number {
+      return arcFrontZ(plinthW, plinthB, x - cx);
+    },
     tick(timeSec: number, lightScale = 1): void {
       if (reducedMotion) return;
       apply(lanternFlicker(timeSec) * lightScale);
@@ -283,6 +265,7 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     setHaunt(k: number): void {
       const c = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0));
       hauntDim = 1 - 0.75 * c;
+      glassMat.emissiveIntensity = 0.9 * hauntDim;
       apply(reducedMotion ? 1 : lastK);
     },
     get lanternIntensity(): number {
@@ -290,8 +273,8 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     },
     dispose(): void {
       scene.remove(group);
-      for (const g of geometries) g.dispose();
-      for (const m of materials) m.dispose();
+      for (const p of parts) p.dispose();
+      kit.dispose();
       for (const t of textures) t.dispose();
       lanternLight.dispose();
     },

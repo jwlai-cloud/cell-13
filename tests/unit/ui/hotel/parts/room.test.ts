@@ -17,6 +17,11 @@ import {
   ROOM_WIDTH,
   WIDEN_SECONDS,
   roomWidthForSlots,
+  archHole,
+  ARCH_DEPTH,
+  ARCH_RISE,
+  PLATE_Y,
+  ROOM_HEIGHT,
 } from '../../../../../src/ui/hotel/parts/room';
 import { PALETTE, relativeLuminance } from '../../../../../src/ui/hotel/palette';
 import { createFakeDocument, type Painted } from '../fakeCanvas';
@@ -113,7 +118,7 @@ describe('createRoomPart', () => {
     part.dispose();
   });
 
-  it('uses no TextGeometry, only primitive shapes', () => {
+  it('uses no TextGeometry, only primitive shapes (and the extruded Arch_Opening frame)', () => {
     const allowed = new Set([
       'BoxGeometry',
       'RoundedBoxGeometry',
@@ -121,6 +126,7 @@ describe('createRoomPart', () => {
       'PlaneGeometry',
       'SphereGeometry',
       'ConeGeometry',
+      'ExtrudeGeometry',
     ]);
     for (let index = 0; index < PROP_SETS.length; index++) {
       const scene = new THREE.Scene();
@@ -401,6 +407,75 @@ describe('createRoomPart', () => {
     });
   });
 
+  describe('Arch_Opening (Mansion 3.8)', () => {
+    const archMeshes = (scene: THREE.Scene): THREE.Mesh[] => {
+      const arch = scene.getObjectByName('arch-opening')!;
+      return arch.children.filter((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh[];
+    };
+
+    it('frames the open front with a dark wood arch and a brass inner edge', () => {
+      const scene = new THREE.Scene();
+      createRoomPart(scene, 'r', roomWorldPosition(1, 1), { cellName: 'B2' });
+      const arch = scene.getObjectByName('arch-opening')!;
+      expect(arch.position.z).toBeCloseTo(ROOM_DEPTH / 2, 9);
+      const [frame, ring] = archMeshes(scene);
+      expect(frame!.name).toBe('arch-frame');
+      expect(ring!.name).toBe('arch-brass');
+      expect(frame!.geometry.type).toBe('ExtrudeGeometry');
+      expect((frame!.material as THREE.MeshToonMaterial).color.getHex()).toBe(PALETTE.woodDark);
+      expect((ring!.material as THREE.MeshToonMaterial).color.getHex()).toBe(PALETTE.brass);
+      frame!.geometry.computeBoundingBox();
+      const bb = frame!.geometry.boundingBox!;
+      expect(bb.max.z - bb.min.z).toBeCloseTo(ARCH_DEPTH, 6);
+      // The frame covers the Slot front, a little wider than the Room.
+      expect(bb.max.x - bb.min.x).toBeGreaterThan(ROOM_WIDTH);
+    });
+
+    it('has a rounded arch top, not a square opening', () => {
+      const hole = archHole(ROOM_WIDTH);
+      expect(hole.rise).toBe(ARCH_RISE);
+      expect(hole.rise).toBeGreaterThan(0.3);
+      expect(hole.width).toBeLessThan(ROOM_WIDTH);
+      expect(hole.top).toBeLessThanOrEqual(ROOM_HEIGHT / 2);
+      // The hole is a shape with a hole: the frame has vertices on the elliptical top, between the corners.
+      const scene = new THREE.Scene();
+      createRoomPart(scene, 'r', roomWorldPosition(0, 0), { cellName: 'A1' });
+      const frame = archMeshes(scene)[0]!;
+      const pos = frame.geometry.getAttribute('position');
+      let onCurve = 0;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        if (Math.abs(x) < hole.width / 2 - 0.1 && y > hole.top - hole.rise + 0.05 && y < hole.top + 0.001) onCurve++;
+      }
+      expect(onCurve).toBeGreaterThan(4);
+    });
+
+    it('rebuilds the arch (not stretches it) as the Room widens, and back', () => {
+      const scene = new THREE.Scene();
+      const part = createRoomPart(scene, 'r', roomWorldPosition(1, 1), { cellName: 'B2' });
+      expect(part.archWidth).toBeCloseTo(archHole(ROOM_WIDTH).width, 9);
+      part.setReducedMotion(true);
+      part.setWidthSlots(3);
+      expect(part.archWidth).toBeCloseTo(archHole(roomWidthForSlots(3)).width, 9);
+      expect(scene.getObjectByName('arch-opening')!.scale.x).toBe(1);
+      part.setWidthSlots(1);
+      expect(part.archWidth).toBeCloseTo(archHole(ROOM_WIDTH).width, 9);
+      expect(archMeshes(scene)).toHaveLength(2);
+    });
+
+    it('gives an Empty_Slot an arch too', () => {
+      const scene = new THREE.Scene();
+      createRoomPart(scene, 'e', roomWorldPosition(0, 1), { cellName: 'A2', empty: true });
+      expect(scene.getObjectByName('arch-opening')).toBeDefined();
+    });
+
+    it('lifts the door plate clear of the floor, in front of the arch frame', () => {
+      expect(PLATE_Y - (-ROOM_HEIGHT / 2)).toBeGreaterThanOrEqual(0.5);
+      expect(PLATE_Y).toBeLessThan(0);
+    });
+  });
+
   describe('widening for a SUM (Charm 20.8)', () => {
     const sideWalls = (scene: THREE.Scene): number[] => {
       const group = scene.getObjectByName('room:r')!;
@@ -424,7 +499,10 @@ describe('createRoomPart', () => {
       expect(part.widthNow).toBeCloseTo(3, 6);
       expect(roomWidthForSlots(3)).toBeCloseTo(ROOM_WIDTH + 2 * ROOM_SPACING_X, 9);
       const walls = sideWalls(scene);
-      expect(Math.max(...walls)).toBeCloseTo(roomWidthForSlots(3) / 2 - 0.04, 6);
+      // The side walls move out with the Room (inset by half their thickness). The Spec 2 gold front strips
+      // are gone; the Arch_Opening frame (Mansion task 2) replaces them and is rebuilt for the new width.
+      expect(Math.max(...walls)).toBeCloseTo(roomWidthForSlots(3) / 2 - 0.05, 6);
+      expect(part.archWidth).toBeCloseTo(archHole(roomWidthForSlots(3)).width, 6);
     });
 
     it('narrows back to one Slot', () => {

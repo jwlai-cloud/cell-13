@@ -34,11 +34,21 @@ function drawBadge(canvas: HTMLCanvasElement, text: string): void {
   ctx.fillText(text, SIZE / 2, SIZE / 2 + 3);
 }
 
+export type AxesOptions = {
+  /** z of a column letter at world-frame x (on the front of the stone plinth). Default 1.6. */
+  letterZ?: (x: number) => number;
+  /** Height of the column letters' centre. Default -0.62 (under the ground slab). */
+  letterY?: number;
+  /** z of the floor numbers (in front of the bay fronts on the left). Default 1.56. */
+  numberZ?: number;
+};
+
 export function createAxesPart(
   scene: THREE.Object3D,
   grid: { columns: number; rows: number },
   /** Height of one floor's room cut-out centre above the floor line, used to centre the floor badges. */
   floorCentreY: number,
+  options: AxesOptions = {},
 ): AxesPart {
   const group = new THREE.Group();
   group.name = 'axes';
@@ -69,13 +79,14 @@ export function createAxesPart(
     redraws.push(redraw);
   };
 
-  // Column letters under the ground slab, centred on each column.
+  // Column letters on the front of the plinth under the ground floor, centred on each column.
   for (let c = 0; c < grid.columns; c++) {
-    addBadge(slotToCell({ col: c, floor: 0 }).replace(/[0-9]+$/, ''), c * SLOT_PITCH_X, -0.62, 1.6);
+    const x = c * SLOT_PITCH_X;
+    addBadge(slotToCell({ col: c, floor: 0 }).replace(/[0-9]+$/, ''), x, options.letterY ?? -0.62, options.letterZ ? options.letterZ(x) : 1.6);
   }
-  // Floor numbers on the front of the left pillar, level with each floor.
+  // Floor numbers on the left edge of the grid, level with each floor.
   for (let f = 0; f < grid.rows; f++) {
-    addBadge(String(f + 1), -SLOT_PITCH_X / 2, f * SLOT_PITCH_Y + floorCentreY, 1.56);
+    addBadge(String(f + 1), -SLOT_PITCH_X / 2, f * SLOT_PITCH_Y + floorCentreY, options.numberZ ?? 1.56);
   }
 
   let disposed = false;

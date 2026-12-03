@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { cameraPositionFor } from '../../../../src/ui/hotel/Hotel';
-import { CAMERA_ELEVATION_DEG } from '../../../../src/ui/hotel/palette';
+import { BASE_ANGLES } from '../../../../src/ui/hotel/camera';
 import { MAX_VIGNETTE, VignetteShader } from '../../../../src/ui/hotel/vignette';
 import { BLOOM_STRENGTH, BLOOM_THRESHOLD, MOON_SCREEN, moonWorldPosition } from '../../../../src/ui/hotel/Hotel';
 import source from '../../../../src/ui/layout/Layout.ts?raw';
@@ -28,13 +28,15 @@ describe('Hotel Slots (Charm 7.1, 7.3)', () => {
 });
 
 describe('Hotel camera and palette', () => {
-  it('places the camera 8 degrees above the target (front-on)', () => {
+  it('places the camera 10 degrees to the side and 5 degrees below the target by default (Mansion 4.5)', () => {
+    // Changed in Mansion task 2: the Spec 2 camera stood 8 degrees above, front-on.
     const target = new THREE.Vector3(2, 2, 0);
     const pos = cameraPositionFor(target);
     const d = pos.clone().sub(target);
     const elevation = (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
-    expect(CAMERA_ELEVATION_DEG).toBe(8);
-    expect(elevation).toBeCloseTo(8, 6);
+    expect(BASE_ANGLES).toEqual({ azimuthDeg: 10, elevationDeg: -5 });
+    expect(elevation).toBeCloseTo(-5, 6);
+    expect((Math.atan2(d.x, d.z) * 180) / Math.PI).toBeCloseTo(10, 6);
   });
 
   it('is deterministic: same inputs give the same position', () => {
@@ -192,9 +194,12 @@ describe('Hotel Shadow_Figure, Storm and shake (Haunting 3.5, 3.6, 3.9, 3.10, 6.
 });
 
 describe('Hotel Finale (Haunting 9.7, 9.11, 10.1 to 10.4, 10.8, 10.9)', () => {
-  it('builds the Thirteenth_Room only for a Level with a finale, and leaves head room for it', () => {
-    expect(hotelSource).toContain('if (level.finale !== undefined) {\n        thirteenth = createThirteenthPart(');
-    expect(hotelSource).toContain('if (thirteenth) box.max.y += THIRTEENTH_HEIGHT');
+  it('builds the Thirteenth_Room only for a Level with a finale, in the central Dormer with no head room', () => {
+    expect(hotelSource).toContain('if (level.finale !== undefined) {');
+    expect(hotelSource).toContain('thirteenth = createThirteenthPart(building, {\n          base: facade.dormer.centre.clone(),');
+    expect(hotelSource).toContain('finale: level.finale !== undefined');
+    // Changed in Mansion task 2: the Spec 3 fit added THIRTEENTH_HEIGHT of head room above the Sign.
+    expect(hotelSource).not.toContain('THIRTEENTH_HEIGHT');
   });
 
   it('starts the Finale once when finale.active turns true, from the idle state only', () => {

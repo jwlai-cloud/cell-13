@@ -9,12 +9,14 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { SceneState } from '../../scene/deriveSceneState';
 import type { LevelSchema } from '../../level/schema';
-import { CAMERA_DISTANCE, CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG, PALETTE } from './palette';
+import { CAMERA_FOV_DEG, PALETTE } from './palette';
+import { BASE_ANGLES, BUILDING_TILT, buildingMatrix, buildingTilt, cameraPositionFor, driftAngles, fitCameraDistance } from './camera';
+import { PLINTH_HEIGHT } from './parts/shell/layout';
 import { VignetteShader } from './vignette';
-import { createRoomPart, slotIndex, variantForSlot, ROOM_DEPTH, type RoomPart } from './parts/room';
-import { allSlots, cellToSlot, slotToCell, slotWorldCenter, SLOT_INNER_HEIGHT } from './slots';
+import { createRoomPart, slotIndex, variantForSlot, type RoomPart } from './parts/room';
+import { allSlots, cellToSlot, slotToCell, slotWorldCenter, SLOT_INNER_HEIGHT, SLOT_PITCH_X } from './slots';
 import { createAxesPart, type AxesPart } from './parts/axes';
-import { createFacadePart, type FacadePart } from './parts/facade';
+import { createFacadePart, LETTER_Y, type FacadePart } from './parts/facade';
 import { createBackdropPart, HORIZON_Z, MOON_POSITION } from './parts/backdrop';
 import { createSignPart, type SignPart } from './parts/sign';
 import { createRoofPart, type RoofPart } from './parts/roof';
@@ -30,7 +32,7 @@ import { createEyesPart, sleepyEyeCells, type EyesPart } from './parts/eyes';
 import { createFogPart, type FogPart } from './parts/fog';
 import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker, stormShake } from './haunt';
 import { createShadowPart, type ShadowPart } from './parts/shadow';
-import { createThirteenthPart, THIRTEENTH_HEIGHT, type ThirteenthPart } from './parts/thirteenth';
+import { createThirteenthPart, type ThirteenthPart } from './parts/thirteenth';
 import { FLY_SECONDS, finaleStepsDue, type FinaleStep } from './finale';
 import type { ModelLibrary } from './models/library';
 
@@ -63,22 +65,9 @@ export type Hotel = {
   dispose(): void;
 };
 
-/** Camera position for a fixed downward angle, looking at `target`. */
-export function cameraPositionFor(
-  target: THREE.Vector3,
-  elevationDeg: number = CAMERA_ELEVATION_DEG,
-  distance: number = CAMERA_DISTANCE,
-): THREE.Vector3 {
-  const el = (elevationDeg * Math.PI) / 180;
-  return new THREE.Vector3(
-    target.x,
-    target.y + Math.sin(el) * distance,
-    target.z + Math.cos(el) * distance,
-  );
-}
+// The camera framing lives in camera.ts; these names stay importable from the Hotel for older callers.
+export { cameraPositionFor, fitCameraDistance, slotPixelWidth, FILL_HEIGHT, FILL_WIDTH_MAX, BUILDING_TILT } from './camera';
 
-/** Share of the panel height the whole building should fill, and the widest share it may take. */
-export const FILL_HEIGHT = 0.85;
 /**
  * Bloom settings (Charm: soft glow, never a haze over the whole picture). The threshold sits just under
  * full white, so only true light sources (lamps, lit windows) bloom. Ghosts, the moon and speech bubbles
@@ -88,72 +77,6 @@ export const BLOOM_STRENGTH = 0.3;
 export const BLOOM_THRESHOLD = 0.98;
 /** Where the moon sits on screen, in normalised device coordinates: the upper right, clear of the roof. */
 export const MOON_SCREEN = { x: 0.78, y: 0.8 } as const;
-export const FILL_WIDTH_MAX = 0.9;
-
-/**
- * Camera distance that frames `box` so it fills `FILL_HEIGHT` of the view height (or less if that would
- * exceed `FILL_WIDTH_MAX` of the width). The camera keeps its fixed elevation; only the distance varies.
- */
-export function fitCameraDistance(box: THREE.Box3, aspect: number): number {
-  const target = box.getCenter(new THREE.Vector3());
-  const cam = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, aspect, 0.1, 400);
-  const corners: THREE.Vector3[] = [];
-  for (const x of [box.min.x, box.max.x])
-    for (const y of [box.min.y, box.max.y])
-      for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z));
-  const extents = (d: number): { w: number; h: number } => {
-    cam.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
-    cam.lookAt(target);
-    cam.updateMatrixWorld(true);
-    cam.updateProjectionMatrix();
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const c of corners) {
-      const p = c.clone().project(cam);
-      minX = Math.min(minX, p.x);
-      maxX = Math.max(maxX, p.x);
-      minY = Math.min(minY, p.y);
-      maxY = Math.max(maxY, p.y);
-    }
-    return { w: (maxX - minX) / 2, h: (maxY - minY) / 2 };
-  };
-  // Extents shrink as the camera moves away, so bisect for the nearest distance that fits both limits.
-  let lo = 4;
-  let hi = 120;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    const e = extents(mid);
-    if (e.h > FILL_HEIGHT || e.w > FILL_WIDTH_MAX) lo = mid;
-    else hi = mid;
-  }
-  return hi;
-}
-
-/**
- * Projected width in pixels of one Slot at the fitted camera distance. `panelPx` is the panel width in
- * pixels and `aspect` its width over height. Pure: the Slot is measured at the box centre, facing the camera.
- */
-export function slotPixelWidth(
-  box: THREE.Box3,
-  aspect: number,
-  panelPx: number,
-  slotWorldWidth: number,
-): number {
-  const target = box.getCenter(new THREE.Vector3());
-  const d = fitCameraDistance(box, aspect);
-  const cam = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, aspect, 0.1, 400);
-  cam.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
-  cam.lookAt(target);
-  cam.updateMatrixWorld(true);
-  cam.updateProjectionMatrix();
-  // Measure on the Slot's front plane (the room cut-out opening), which faces the camera.
-  const front = target.clone().setZ(ROOM_DEPTH / 2);
-  const left = front.clone().add(new THREE.Vector3(-slotWorldWidth / 2, 0, 0)).project(cam);
-  const right = front.clone().add(new THREE.Vector3(slotWorldWidth / 2, 0, 0)).project(cam);
-  return ((right.x - left.x) / 2) * panelPx;
-}
 
 /**
  * World point on the plane `z = planeZ` that the camera shows at normalised device coordinates (ndcX, ndcY).
@@ -178,9 +101,6 @@ export type HotelOptions = {
   /** Called when a Guest starts a Glide along a Ribbon (the whoosh). */
   onGlideStart?: () => void;
 };
-
-/** The whole building leans a few degrees so it looks crooked (radians, about 2.5 degrees). */
-export const BUILDING_TILT = 0.045;
 
 export function createHotel(
   container: HTMLElement,
@@ -396,22 +316,26 @@ export function createHotel(
     hauntElapsed = 0;
   };
 
-  // Frame the whole building with a small margin: about 70% of the panel height, fixed elevation.
+  // Frame the room grid, the Mansard and the central Dormer from a little below and to the side. The
+  // distance is fitted once for the worst of the extreme Drift angles; the render loop then only turns the
+  // camera round the same target.
   let buildingCentreX = 0;
-  const fitCamera = (): void => {
-    if (!facade) return;
-    // The pivot and the building offset cancel, so building coordinates equal world coordinates
-    // (apart from the small tilt).
-    // A Level with a Finale leaves head room above the Sign for the Thirteenth_Room.
-    const box = facade.bounds.clone();
-    if (thirteenth) box.max.y += THIRTEENTH_HEIGHT + 0.1;
-    box.getCenter(target);
-    const d = fitCameraDistance(box, camera.aspect);
-    camera.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
+  let buildingFloors = 3;
+  let cameraDistance = 40;
+  const placeCamera = (angles: { azimuthDeg: number; elevationDeg: number }): void => {
+    cameraBase.copy(cameraPositionFor(target, angles, cameraDistance));
+    camera.position.copy(cameraBase);
     camera.lookAt(target);
     camera.updateMatrixWorld(true);
+  };
+  const fitCamera = (): void => {
+    if (!facade) return;
+    // The frame box is in the building frame; the building stands on its plinth and leans a little.
+    const box = facade.frameBox.clone().applyMatrix4(buildingMatrix(buildingCentreX, buildingFloors));
+    box.getCenter(target);
+    cameraDistance = fitCameraDistance(box, camera.aspect);
     camera.updateProjectionMatrix();
-    cameraBase.copy(camera.position);
+    placeCamera(BASE_ANGLES);
     backdrop.setMoonPosition(moonWorldPosition(camera, MOON_SCREEN.x, MOON_SCREEN.y, MOON_POSITION.z));
   };
 
@@ -529,9 +453,12 @@ export function createHotel(
     // Far_Lightning brightens the sky a little (at most 0.15); the Storm brightens it fully.
     backdrop.setFlash(Math.max(lightning.intensity, lightning.farBrightening / 0.5));
     lightning.tick(dt * 1000, reducedMotion);
-    // Camera shake on each Storm flash (0.25 s, 0.05 at most). Never under reduced motion.
+    // Camera: a slow Drift round the target (none under reduced motion), then the Storm shake on top (0.25 s,
+    // 0.05 at most, never under reduced motion). Hover reads this live camera every frame.
+    if (facade) placeCamera(reducedMotion ? BASE_ANGLES : driftAngles(now));
     const shake = !reducedMotion && lightning.stormElapsed >= 0 ? stormShake(lightning.stormElapsed) : null;
     camera.position.set(cameraBase.x + (shake?.x ?? 0), cameraBase.y + (shake?.y ?? 0), cameraBase.z);
+    camera.updateMatrixWorld(true);
     shadow?.tick(dt);
     particles.tick(dt);
     slotHover?.flush();
@@ -552,9 +479,14 @@ export function createHotel(
       const emptyPartsByCell = new Map<string, RoomPart>();
       const occupied = new Set<string>();
       for (const slot of allSlots(level.grid)) occupied.add(`${slot.col},${slot.floor}`);
-      facade = createFacadePart(building, { columns, floors, occupied });
+      facade = createFacadePart(building, { columns, floors, occupied, finale: level.finale !== undefined });
       facade.setReducedMotion(reducedMotion);
-      axes = createAxesPart(building, { columns, rows: floors }, SLOT_INNER_HEIGHT / 2);
+      const mansion = facade;
+      axes = createAxesPart(building, { columns, rows: floors }, SLOT_INNER_HEIGHT / 2, {
+        letterY: LETTER_Y,
+        letterZ: (x) => mansion.plinthFront(x) + 0.04,
+        numberZ: Math.max(mansion.bayFront(0, -SLOT_PITCH_X / 2), mansion.bayFront(1, -SLOT_PITCH_X / 2)) + 0.12,
+      });
       for (const slot of allSlots(level.grid)) {
         const room = byCell.get(slot.cell);
         const pos = slotWorldCenter(slot);
@@ -610,17 +542,22 @@ export function createHotel(
         .sort((a, b) => slotIndex(cellToSlot(a.cell).col, cellToSlot(a.cell).floor) - slotIndex(cellToSlot(b.cell).col, cellToSlot(b.cell).floor))
         .map((r) => r.id);
       if (level.finale !== undefined) {
-        thirteenth = createThirteenthPart(
-          building,
-          { base: new THREE.Vector3(facade.signPosition.x, facade.bounds.max.y - 0.05, -0.2) },
-        );
+        // The Thirteenth_Room sits behind the shutters of the central Dormer, so it needs no head room.
+        thirteenth = createThirteenthPart(building, {
+          base: facade.dormer.centre.clone(),
+          width: facade.dormer.width,
+          height: facade.dormer.height,
+        });
       }
-      buildingCentreX = (facade.bounds.min.x + facade.bounds.max.x) / 2;
+      // The building stands on its plinth and leans a little about the middle of the framed part.
+      buildingCentreX = (facade.frameBox.min.x + facade.frameBox.max.x) / 2;
+      buildingFloors = floors;
       pivot.position.set(buildingCentreX, 0, 0);
-      building.position.set(-buildingCentreX, 0, 0);
+      pivot.rotation.z = buildingTilt(floors);
+      building.position.set(-buildingCentreX, PLINTH_HEIGHT, 0);
       fitCamera();
-      // The Shadow_Figure stands behind the roof: its hat top clears the Hotel's top edge.
-      const hotelBox = facade.bounds;
+      // The Shadow_Figure stands behind the roof: its hat top clears the top of the framed Mansion.
+      const hotelBox = facade.frameBox;
       const hotelH = hotelBox.max.y - hotelBox.min.y;
       shadow = createShadowPart(building, {
         base: new THREE.Vector3((hotelBox.min.x + hotelBox.max.x) / 2, hotelBox.min.y + hotelH * 0.1, -5),
@@ -647,8 +584,9 @@ export function createHotel(
         horizon: new THREE.Vector3((sky.min.x + sky.max.x) / 2, 1.2, HORIZON_Z + 1),
         horizonWidth: sky.max.x - sky.min.x + 24,
       });
-      // Ground_Fog drifts behind the building at ground level, so it never covers a Room, label or the Sign.
-      fog = createFogPart(building, { minX: sky.min.x, maxX: sky.max.x, groundY: 0, z: -2.6 });
+      // Ground_Fog drifts behind the building on the ground (the foot of the plinth), so it never covers a
+      // Room, label or the Sign.
+      fog = createFogPart(building, { minX: sky.min.x, maxX: sky.max.x, groundY: -PLINTH_HEIGHT, z: -2.6 });
       fog.setHaunt(hauntK);
       fog.setReducedMotion(reducedMotion);
       for (const guest of level.guests) {

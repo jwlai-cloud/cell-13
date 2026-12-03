@@ -1,12 +1,13 @@
-// Thirteenth_Room part (Haunting design, Component F). The hidden room above the roof that opens when a
-// Level with `finale` is solved: gold walls, a warm lit window and a brass plate "13" painted on a canvas
-// texture (never TextGeometry, no image file). `unfold(t)` opens it over UNFOLD_SECONDS; `open()` shows
-// the end state at once (reduced motion, or a first render that is already solved). `close()` hides it.
-// The part reads no Cell text and no SceneState.
+// Thirteenth_Room part (Haunting design, Component F; moved into the central Dormer in Mansion task 2).
+// The hidden room behind two wooden shutters in the large central Dormer. When a Level with `finale` is
+// solved, `unfold(t)` swings the shutters open over UNFOLD_SECONDS while the gold room behind them, its warm
+// light and the brass "13" plate fade in. `open()` shows the end state at once (reduced motion, or a first
+// render that is already solved) and `close()` shuts it again. The plate text is painted on a canvas
+// texture (never TextGeometry, no image file). The part reads no Cell text and no SceneState.
 import * as THREE from 'three';
 import { PALETTE } from '../palette';
-import { createOutline, toonMaterial } from '../toon';
-import { easeOutBack, easeOutCubic } from '../tween';
+import { toonMaterial } from '../toon';
+import { easeOutCubic } from '../tween';
 import { drawPlateBackground } from '../textures';
 import { unfoldProgress } from '../finale';
 
@@ -15,26 +16,31 @@ const PLATE_FONT = "'IM Fell English', serif";
 const PLATE_W = 256;
 const PLATE_H = 128;
 
-/** Room size in world units. The whole room, cornice included, is THIRTEENTH_HEIGHT tall. */
-export const THIRTEENTH_WIDTH = 3.4;
-export const THIRTEENTH_HEIGHT = 1.9;
-const BODY_HEIGHT = 1.8;
-const DEPTH = 1.2;
+/** Size of the Dormer opening the room fills, in world units. */
+export const THIRTEENTH_WIDTH = 2.2;
+export const THIRTEENTH_HEIGHT = 1.25;
+/** Depth of the room behind the shutters. */
+const DEPTH = 0.8;
 /** Warm light strength when fully open. */
 export const THIRTEENTH_LIGHT = 2;
+/** How far each shutter swings open, in radians (a little past square). */
+export const SHUTTER_OPEN_ANGLE = (105 * Math.PI) / 180;
 
 export type ThirteenthPart = {
-  /** Show the room `elapsed` seconds into the unfold (0 hidden, UNFOLD_SECONDS or more fully open). */
+  /** Show the room `elapsed` seconds into the unfold (0 closed, UNFOLD_SECONDS or more fully open). */
   unfold(elapsed: number): void;
   /** Fully open at once. */
   open(): void;
-  /** Hidden again. */
+  /** Shutters closed and the room dark again. */
   close(): void;
   /** Where Guest number `index` of `count` stands once at the room (feet position, in the parent's frame). */
   guestAnchor(index: number, count?: number): THREE.Vector3;
   /** Unfold amount 0..1. */
   readonly amount: number;
+  /** True while the room behind the shutters shows (the shutters are open at least a crack). */
   readonly visible: boolean;
+  /** Current swing of the left shutter in radians (0 closed). */
+  readonly shutterAngle: number;
   /** The text painted on the plate. */
   readonly plateText: string;
   /** Wall colour and the warm light, for tests. */
@@ -46,8 +52,11 @@ export type ThirteenthPart = {
 };
 
 export type ThirteenthOptions = {
-  /** Bottom centre of the room in the parent's frame (it stands on top of the roof Sign). */
+  /** Bottom centre of the Dormer opening on its front plane, in the parent's frame. */
   base: THREE.Vector3;
+  /** Opening size (defaults to THIRTEENTH_WIDTH by THIRTEENTH_HEIGHT). */
+  width?: number;
+  height?: number;
 };
 
 function drawPlate(canvas: HTMLCanvasElement): void {
@@ -63,14 +72,16 @@ function drawPlate(canvas: HTMLCanvasElement): void {
 
 export function createThirteenthPart(parent: THREE.Object3D, options: ThirteenthOptions): ThirteenthPart {
   const { base } = options;
+  const W = options.width ?? THIRTEENTH_WIDTH;
+  const H = options.height ?? THIRTEENTH_HEIGHT;
   const root = new THREE.Group();
   root.name = 'thirteenth-room';
   root.position.copy(base);
-  root.visible = false;
   parent.add(root);
-  // The room grows from its floor line: scale the inner group, not the root.
+  // The gold room behind the shutters: hidden while they are shut.
   const room = new THREE.Group();
   room.name = 'thirteenth-body';
+  room.visible = false;
   root.add(room);
 
   const geos: THREE.BufferGeometry[] = [];
@@ -80,28 +91,28 @@ export function createThirteenthPart(parent: THREE.Object3D, options: Thirteenth
     mats.push(m);
     return m;
   };
-  const addMesh = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, outline = 0): THREE.Mesh => {
+  const addMesh = (geo: THREE.BufferGeometry, mat: THREE.Material, into: THREE.Object3D, x: number, y: number, z: number): THREE.Mesh => {
     geos.push(geo);
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
-    room.add(m);
-    if (outline > 0) createOutline(m, outline);
+    into.add(m);
     return m;
   };
 
-  const wallMat = track(toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0.35 }));
-  const trimMat = track(toonMaterial(PALETTE.brassPlate, { emissive: PALETTE.litOrange, emissiveIntensity: 0.15 }));
-  const body = addMesh(new THREE.BoxGeometry(THIRTEENTH_WIDTH, BODY_HEIGHT, DEPTH), wallMat, 0, BODY_HEIGHT / 2, 0, 0.03);
-  body.name = 'thirteenth-walls';
-  addMesh(new THREE.BoxGeometry(THIRTEENTH_WIDTH + 0.3, THIRTEENTH_HEIGHT - BODY_HEIGHT, DEPTH + 0.3), trimMat, 0, BODY_HEIGHT + (THIRTEENTH_HEIGHT - BODY_HEIGHT) / 2, 0, 0.02);
-
-  // Warm lit window: a pale yellow pane in a brass frame, below the plate.
-  const glowMat = track(new THREE.MeshBasicMaterial({ color: 0xfff0b0, toneMapped: false }));
-  addMesh(new THREE.BoxGeometry(1.5, 0.84, 0.05), trimMat, 0, 0.62, DEPTH / 2 + 0.01);
-  const glow = addMesh(new THREE.PlaneGeometry(1.34, 0.68), glowMat, 0, 0.62, DEPTH / 2 + 0.05);
+  // Gold walls: back and sides of the little room, set into the Dormer.
+  const wallMat = track(toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0.35, transparent: true, opacity: 0 }));
+  const back = addMesh(new THREE.PlaneGeometry(W, H), wallMat, room, 0, H / 2, -DEPTH);
+  back.name = 'thirteenth-walls';
+  for (const s of [-1, 1]) {
+    const side = addMesh(new THREE.PlaneGeometry(DEPTH, H), wallMat, room, (s * W) / 2, H / 2, -DEPTH / 2);
+    side.rotation.y = -s * (Math.PI / 2);
+  }
+  // A warm lit window on the back wall.
+  const glowMat = track(new THREE.MeshBasicMaterial({ color: 0xfff0b0, toneMapped: false, transparent: true, opacity: 0 }));
+  const glow = addMesh(new THREE.PlaneGeometry(W * 0.42, H * 0.42), glowMat, room, 0, H * 0.42, -DEPTH + 0.02);
   glow.name = 'thirteenth-window';
 
-  // Brass plate "13" near the top of the front wall.
+  // Brass plate "13" just above the opening, on the Dormer front.
   const canvas = document.createElement('canvas');
   canvas.width = PLATE_W;
   canvas.height = PLATE_H;
@@ -109,21 +120,40 @@ export function createThirteenthPart(parent: THREE.Object3D, options: Thirteenth
   const plateTex = new THREE.CanvasTexture(canvas);
   plateTex.colorSpace = THREE.SRGBColorSpace;
   textures.push(plateTex);
-  const plateMat = track(new THREE.MeshBasicMaterial({ map: plateTex }));
-  const plate = addMesh(new THREE.PlaneGeometry(1.0, 0.5), plateMat, 0, BODY_HEIGHT - 0.32, DEPTH / 2 + 0.04);
+  const plateMat = track(new THREE.MeshBasicMaterial({ map: plateTex, transparent: true, opacity: 0 }));
+  const plate = addMesh(new THREE.PlaneGeometry(0.7, 0.35), plateMat, room, 0, H * 0.18, 0.05);
   plate.name = 'thirteenth-plate';
 
+  // Two wooden shutters hinged at the sides of the opening. Each leaf hangs from a hinge group.
+  const woodMat = track(toonMaterial(PALETTE.woodDark));
+  const brassMat = track(toonMaterial(PALETTE.brass, { emissive: 0x2a1e0e }));
+  const hinges: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
+    const hinge = new THREE.Group();
+    hinge.name = 'thirteenth-shutter';
+    hinge.position.set((s * W) / 2, 0, 0.02);
+    root.add(hinge);
+    hinges.push(hinge);
+    const leaf = addMesh(new THREE.BoxGeometry(W / 2 - 0.02, H, 0.06), woodMat, hinge, (-s * (W / 2 - 0.02)) / 2, H / 2, 0);
+    for (const yy of [0.25, 0.75]) addMesh(new THREE.BoxGeometry(W / 2 - 0.1, 0.05, 0.02), brassMat, leaf, 0, (yy - 0.5) * H, 0.04);
+  }
+
   const light = new THREE.PointLight(0xffd27a, 0, 9, 2);
-  light.position.set(0, 1.0, 1.8);
+  light.position.set(0, H * 0.6, 1.2);
   light.castShadow = false;
   root.add(light);
 
   let amount = 0;
+  let angle = 0;
   const apply = (a: number): void => {
     amount = a;
-    root.visible = a > 0.001;
-    const grow = Math.max(0.001, easeOutBack(a));
-    room.scale.set(0.4 + 0.6 * easeOutCubic(a), grow, 1);
+    room.visible = a > 0.001;
+    angle = SHUTTER_OPEN_ANGLE * easeOutCubic(a);
+    hinges[0]!.rotation.y = -angle;
+    hinges[1]!.rotation.y = angle;
+    wallMat.opacity = Math.min(1, a * 1.5);
+    glowMat.opacity = a;
+    plateMat.opacity = a;
     light.intensity = THIRTEENTH_LIGHT * a;
   };
   apply(0);
@@ -141,13 +171,18 @@ export function createThirteenthPart(parent: THREE.Object3D, options: Thirteenth
     guestAnchor(index: number, count = 3): THREE.Vector3 {
       const n = Math.max(1, Math.trunc(count));
       const i = Math.min(n - 1, Math.max(0, Math.trunc(index)));
-      return new THREE.Vector3(base.x + (i - (n - 1) / 2) * 0.95, base.y + 0.05, base.z + DEPTH / 2 + 0.8);
+      // On the Dormer's little balcony, just in front of the open shutters.
+      const spacing = Math.min(0.95, (W * 0.9) / Math.max(1, n - 1));
+      return new THREE.Vector3(base.x + (i - (n - 1) / 2) * spacing, base.y + 0.05, base.z + 0.7);
     },
     get amount(): number {
       return amount;
     },
     get visible(): boolean {
-      return root.visible;
+      return room.visible;
+    },
+    get shutterAngle(): number {
+      return angle;
     },
     get plateText(): string {
       return PLATE_TEXT;
@@ -159,7 +194,7 @@ export function createThirteenthPart(parent: THREE.Object3D, options: Thirteenth
       return light;
     },
     get size(): { width: number; height: number } {
-      return { width: THIRTEENTH_WIDTH, height: THIRTEENTH_HEIGHT };
+      return { width: W, height: H };
     },
     get object(): THREE.Group {
       return root;

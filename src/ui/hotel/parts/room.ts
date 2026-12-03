@@ -14,6 +14,7 @@ import { createOutline, toonMaterial } from '../toon';
 import { drawPlateBackground, makeGlowTexture } from '../textures';
 import { createProp, type PropHandle, type PropKind } from './props';
 import { easeOutBack, easeOutCubic, springBounce } from '../tween';
+import { archFrameGeometry, archRingGeometry } from './shell/arch';
 
 export type RoomPart = {
   /** Apply the evaluated state: lit flag and Cell value. */
@@ -59,6 +60,8 @@ export type RoomPart = {
   readonly hidden: boolean;
   /** Invisible plane over the open front, used for pointer hover. `userData.cell` holds the Cell address. */
   readonly hit: THREE.Mesh;
+  /** Width of the hole of the Arch_Opening right now (it follows a widening Room). */
+  readonly archWidth: number;
   dispose(): void;
 };
 
@@ -167,6 +170,22 @@ const PLATE_H = 96;
 /** Door plate size in world units (about 80 by 24 px at 1280 by 720). */
 export const PLATE_WIDTH = 1.4;
 export const PLATE_HEIGHT = 0.42;
+/**
+ * Height of the door plate centre in the Room's frame. It sits high enough above the floor that the low
+ * Balcony_Rail in front of the floor never hides it, also when the camera looks up from below.
+ */
+export const PLATE_Y = -ROOM_HEIGHT / 2 + 0.54;
+
+/** Arch_Opening sizes: frame width beside the opening, frame depth, and the height of the arch top. */
+export const ARCH_FRAME = 0.18;
+export const ARCH_DEPTH = 0.1;
+export const ARCH_RISE = 0.7;
+
+/** The arched hole of a Room `W` wide, in the Room's frame (the floor top up to just under the ceiling). */
+export function archHole(W: number): { width: number; bottom: number; top: number; rise: number } {
+  const hh = ROOM_HEIGHT / 2;
+  return { width: W - 0.16, bottom: -hh + 0.1, top: hh - 0.06, rise: Math.min(ARCH_RISE, (W - 0.16) / 2) };
+}
 
 function drawLabel(canvas: HTMLCanvasElement, text: string): void {
   const ctx = canvas.getContext('2d');
@@ -263,15 +282,42 @@ export function createRoomPart(
     { mesh: addBox(t, ROOM_HEIGHT, ROOM_DEPTH, -hw + t / 2, 0, 0, wallMat), sign: -1, inset: t / 2 }, // left wall
     { mesh: addBox(t, ROOM_HEIGHT, ROOM_DEPTH, hw - t / 2, 0, 0, wallMat), sign: 1, inset: t / 2 }, // right wall
   ];
-  // Gold edge strips along the open front so the cutaway reads as a dollhouse.
-  addBox(ROOM_WIDTH, 0.08, 0.08, 0, -hh + 0.04, hd, frameMat, false, shell);
-  addBox(ROOM_WIDTH, 0.08, 0.08, 0, hh - 0.04, hd, frameMat, false, shell);
-  sideWalls.push(
-    { mesh: addBox(0.08, ROOM_HEIGHT, 0.08, -hw + 0.04, 0, hd, frameMat), sign: -1, inset: 0.04 },
-    { mesh: addBox(0.08, ROOM_HEIGHT, 0.08, hw - 0.04, 0, hd, frameMat), sign: 1, inset: 0.04 },
-  );
   // Skirting board along the back wall.
   addBox(ROOM_WIDTH - 2 * t, 0.12, 0.05, 0, FY + 0.06, -hd + t + 0.025, frameMat, false, shell);
+
+  // Arch_Opening: a dark wood frame over the open front whose hole has a rounded arch top, with a brass
+  // inner edge. It is rebuilt (not stretched) when the Room widens, so the arch keeps its shape.
+  const archWoodMat = track(toonMaterial(PALETTE.woodDark));
+  const archBrassMat = track(toonMaterial(PALETTE.brass));
+  const arch = new THREE.Group();
+  arch.name = 'arch-opening';
+  arch.position.set(0, 0, hd);
+  group.add(arch);
+  const archMeshes: THREE.Mesh[] = [];
+  let archBuiltWidth = -1;
+  const buildArch = (W: number): void => {
+    if (Math.abs(W - archBuiltWidth) < 0.02) return;
+    archBuiltWidth = W;
+    for (const m of archMeshes) {
+      arch.remove(m);
+      m.geometry.dispose();
+    }
+    archMeshes.length = 0;
+    const hole = archHole(W);
+    const frame = new THREE.Mesh(
+      archFrameGeometry(W + ARCH_FRAME * 2, -hh - 0.02, hh + 0.14, hole, ARCH_DEPTH),
+      archWoodMat,
+    );
+    frame.name = 'arch-frame';
+    const ring = new THREE.Mesh(archRingGeometry(hole, 0.05, ARCH_DEPTH + 0.03), archBrassMat);
+    ring.name = 'arch-brass';
+    for (const m of [frame, ring]) {
+      m.receiveShadow = true;
+      arch.add(m);
+      archMeshes.push(m);
+    }
+  };
+  buildArch(ROOM_WIDTH);
 
   // Round rug under the Props.
   {
@@ -338,12 +384,12 @@ export function createRoomPart(
       })
       .catch(() => undefined);
   }
-  addBox(PLATE_WIDTH + 0.08, PLATE_HEIGHT + 0.06, 0.05, 0, -hh + 0.3, hd + 0.03, frameMat); // plate rim
+  addBox(PLATE_WIDTH + 0.08, PLATE_HEIGHT + 0.06, 0.05, 0, PLATE_Y, hd + ARCH_DEPTH + 0.06, frameMat); // plate rim
   const labelMat = track(new THREE.MeshBasicMaterial({ map: labelTexture, color: 0x8a8f9c }));
   const labelGeo = new THREE.PlaneGeometry(PLATE_WIDTH, PLATE_HEIGHT);
   geometries.push(labelGeo);
   const label = new THREE.Mesh(labelGeo, labelMat);
-  label.position.set(0, -hh + 0.3, hd + 0.06);
+  label.position.set(0, PLATE_Y, hd + ARCH_DEPTH + 0.09);
   group.add(label);
 
   // Warm spill: a soft additive glow over the open front (light leaking onto the facade) and, for the
@@ -440,6 +486,7 @@ export function createRoomPart(
     const fw = W + 0.34;
     for (const m of hBars) m.scale.x = fw / (ROOM_WIDTH + 0.34);
     for (const v of vBars) v.mesh.position.x = v.sign * (fw / 2 - v.bar / 2);
+    buildArch(W);
   };
 
   let baseIntensity = 0;
@@ -519,6 +566,9 @@ export function createRoomPart(
       return highlighted;
     },
     hit,
+    get archWidth(): number {
+      return archHole(archBuiltWidth).width;
+    },
     setWidthSlots(slots: number): void {
       const next = Math.max(1, slots);
       if (next === slotsTarget) return;
@@ -625,6 +675,7 @@ export function createRoomPart(
       disposed = true;
       scene.remove(group);
       for (const p of props) p.dispose();
+      for (const m of archMeshes) m.geometry.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const tex of textures) tex.dispose();

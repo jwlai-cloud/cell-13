@@ -1,14 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { createSignPart, signBrightness, SIGN_PULSE_SECONDS, SIGN_TEXT } from '../../../../../src/ui/hotel/parts/sign';
+import { createSignPart, signBrightness, SIGN_BOARD_COLOR, SIGN_PULSE_SECONDS, SIGN_RIM_COLOR, SIGN_TEXT } from '../../../../../src/ui/hotel/parts/sign';
+import { PALETTE, cssHex } from '../../../../../src/ui/hotel/palette';
 
-// Fake browser API only: a canvas whose 2D context records the text it paints.
+// Fake browser API only: a canvas whose 2D context records the text it paints and the fill colours.
 const painted: { text: string; font: string }[] = [];
+const fills: string[] = [];
 
 function installFakeDocument(): void {
   const ctx = {
     font: '',
-    fillStyle: '',
+    _fill: '',
+    get fillStyle(): string {
+      return this._fill;
+    },
+    set fillStyle(v: string) {
+      this._fill = v;
+      fills.push(v);
+    },
     textAlign: '',
     textBaseline: '',
     clearRect: () => undefined,
@@ -46,6 +55,7 @@ describe('signBrightness', () => {
 describe('createSignPart', () => {
   beforeEach(() => {
     painted.length = 0;
+    fills.length = 0;
     installFakeDocument();
   });
   afterEach(() => {
@@ -61,16 +71,29 @@ describe('createSignPart', () => {
     expect(painted[0]?.font).toContain('IM Fell English');
   });
 
-  it('has a gold trim of four frame bars around the panel', () => {
+  it('is a dark wood board with a brass rim of four frame bars around the letters', () => {
     const scene = new THREE.Scene();
     createSignPart(scene, new THREE.Vector3());
-    const gold = new THREE.Color(0xf2c14e);
+    const brass = new THREE.Color(SIGN_RIM_COLOR);
+    const wood = new THREE.Color(SIGN_BOARD_COLOR);
     let bars = 0;
+    let boards = 0;
     scene.getObjectByName('sign')!.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && (m.material as THREE.MeshToonMaterial).color?.equals(gold)) bars += 1;
+      if (!m.isMesh || m.geometry.type !== 'BoxGeometry') return;
+      const colour = (m.material as THREE.MeshToonMaterial).color;
+      if (colour?.equals(brass)) bars += 1;
+      if (colour?.equals(wood)) boards += 1;
     });
     expect(bars).toBe(4);
+    expect(boards).toBe(1);
+    expect(SIGN_RIM_COLOR).toBe(PALETTE.brass);
+    expect(SIGN_BOARD_COLOR).toBe(PALETTE.woodDark);
+  });
+
+  it('paints the letters in amber', () => {
+    createSignPart(new THREE.Scene(), new THREE.Vector3());
+    expect(fills).toContain(cssHex(PALETTE.amber));
   });
 
   it('pulses softly from load and never dips below 0.75', () => {

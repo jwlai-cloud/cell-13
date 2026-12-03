@@ -148,6 +148,42 @@ export function makeShingleTexture(): THREE.CanvasTexture {
   return toTexture(canvas, [4, 1]);
 }
 
+/**
+ * Fish-scale slate shingles for the Mansard: offset rows of half-discs with a lighter rim, so the roof
+ * reads as scalloped rows even at a distance. Deterministic.
+ */
+export function makeFishScaleTexture(): THREE.CanvasTexture {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  if (ctx) {
+    const rand = seeded(31);
+    ctx.fillStyle = '#232835';
+    ctx.fillRect(0, 0, 256, 256);
+    const rows = 8;
+    const rh = 256 / rows;
+    const r = 16;
+    // Paint from the bottom row up so each row's scallops overlap the row below.
+    for (let row = rows; row >= -1; row--) {
+      const off = row % 2 === 0 ? 0 : r;
+      for (let x = -r; x < 256 + r; x += 2 * r) {
+        const s = 44 + Math.floor(rand() * 16);
+        ctx.fillStyle = `rgb(${s},${s + 6},${s + 20})`;
+        ctx.beginPath();
+        ctx.arc(x + off, row * rh, r, 0, Math.PI);
+        ctx.lineTo(x + off - r, row * rh - rh);
+        ctx.lineTo(x + off + r, row * rh - rh);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(150,170,205,0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x + off, row * rh, r - 1, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+      }
+    }
+  }
+  return toTexture(canvas, [4, 1.6]);
+}
+
 /** Vertical violet-to-indigo sky gradient (stars are drawn separately and twinkle). */
 export function makeSkyTexture(
   top: number = PALETTE.skyTop,

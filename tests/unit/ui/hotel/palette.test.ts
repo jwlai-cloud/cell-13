@@ -29,8 +29,21 @@ describe('Hotel palette (Charm 9.1, 9.2, 9.3)', () => {
 
   it('no longer holds midnight blue, loop magenta or oxblood', () => {
     const keys = Object.keys(PALETTE);
-    for (const old of ['midnightBlue', 'loopMagenta', 'oxbloodRed', 'brass', 'warmAmber']) {
+    // `brass` came back on purpose in Mansion task 2 (the Mansion trim); the Spec 1 colours stay out.
+    for (const old of ['midnightBlue', 'loopMagenta', 'oxbloodRed', 'warmAmber']) {
       expect(keys).not.toContain(old);
+    }
+  });
+
+  it('has the Mansion shell entries from the Mansion design (wine, slate, woodDark, brass, amber)', () => {
+    expect(PALETTE.wine).toBe(0x6e1a2c);
+    expect(PALETTE.slate).toBe(0x2e3444);
+    expect(PALETTE.woodDark).toBe(0x5c3a24);
+    expect(PALETTE.brass).toBe(0xc9a24b);
+    expect(PALETTE.amber).toBe(0xffb347);
+    // The walls and the roof cover large areas, so they keep the luminance floor.
+    for (const c of [PALETTE.wine, PALETTE.slate, PALETTE.woodDark]) {
+      expect(relativeLuminance(c), cssHex(c)).toBeGreaterThanOrEqual(0.03);
     }
   });
 

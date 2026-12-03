@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   createThirteenthPart,
   PLATE_TEXT,
+  SHUTTER_OPEN_ANGLE,
   THIRTEENTH_HEIGHT,
   THIRTEENTH_LIGHT,
   THIRTEENTH_WIDTH,
@@ -110,5 +111,60 @@ describe('Thirteenth_Room', () => {
     expect(parent.getObjectByName('thirteenth-room')).toBeDefined();
     part.dispose();
     expect(parent.getObjectByName('thirteenth-room')).toBeUndefined();
+  });
+});
+
+describe('Thirteenth_Room behind the central Dormer shutters (Mansion 3.10)', () => {
+  const shutters = (parent: THREE.Object3D): THREE.Object3D[] => {
+    const out: THREE.Object3D[] = [];
+    parent.traverse((o) => {
+      if (o.name === 'thirteenth-shutter') out.push(o);
+    });
+    return out;
+  };
+
+  it('shows two closed wooden shutters while the room is hidden', () => {
+    const { parent, part } = make();
+    const leaves = shutters(parent);
+    expect(leaves).toHaveLength(2);
+    expect(part.shutterAngle).toBe(0);
+    for (const l of leaves) expect(Math.abs(l.rotation.y)).toBe(0);
+    // The shutters stay on the Dormer: the part's root is shown, only the room behind them is hidden.
+    expect(part.object.visible).toBe(true);
+    expect(part.visible).toBe(false);
+  });
+
+  it('swings the shutters open outward over the 1.2 s unfold and fades in the plate and light', () => {
+    const { parent, part } = make();
+    const plate = parent.getObjectByName('thirteenth-plate') as THREE.Mesh;
+    const plateMat = plate.material as THREE.MeshBasicMaterial;
+    part.unfold(UNFOLD_SECONDS / 2);
+    expect(part.shutterAngle).toBeGreaterThan(0);
+    expect(part.shutterAngle).toBeLessThan(SHUTTER_OPEN_ANGLE);
+    expect(plateMat.opacity).toBeGreaterThan(0);
+    expect(plateMat.opacity).toBeLessThan(1);
+    part.unfold(UNFOLD_SECONDS);
+    expect(part.shutterAngle).toBeCloseTo(SHUTTER_OPEN_ANGLE, 9);
+    const [left, right] = shutters(parent);
+    // Mirror swings: the left leaf turns one way, the right the other, both toward the viewer.
+    expect(left!.rotation.y).toBeCloseTo(-SHUTTER_OPEN_ANGLE, 9);
+    expect(right!.rotation.y).toBeCloseTo(SHUTTER_OPEN_ANGLE, 9);
+    expect(plateMat.opacity).toBe(1);
+    expect(part.light.intensity).toBe(THIRTEENTH_LIGHT);
+  });
+
+  it('opens at once with open() (reduced motion end state) and shuts again with close()', () => {
+    const { part } = make();
+    part.open();
+    expect(part.shutterAngle).toBeCloseTo(SHUTTER_OPEN_ANGLE, 9);
+    part.close();
+    expect(part.shutterAngle).toBe(0);
+  });
+
+  it('takes the size of the Dormer opening it is given', () => {
+    const parent = new THREE.Group();
+    const part = createThirteenthPart(parent, { base: new THREE.Vector3(), width: 2, height: 1.1 });
+    expect(part.size).toEqual({ width: 2, height: 1.1 });
+    for (const i of [0, 1, 2]) expect(Math.abs(part.guestAnchor(i, 3).x)).toBeLessThan(1);
   });
 });

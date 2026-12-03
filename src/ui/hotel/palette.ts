@@ -25,6 +25,12 @@ export const PALETTE = {
   redEyes: 0xff3b30,
   hauntInk: 0xc4161c,
   brassPlate: 0xc9a24b,
+  // Mansion shell (Mansion design, Palette): wine walls, slate roof, dark wood and brass trim, amber glass.
+  wine: 0x6e1a2c,
+  slate: 0x2e3444,
+  woodDark: 0x5c3a24,
+  brass: 0xc9a24b,
+  amber: 0xffb347,
 } as const;
 
 /** Palette colours that cover large surfaces. Each must keep a relative luminance of at least 0.03. */
@@ -68,7 +74,5 @@ export function relativeLuminance(color: number): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Fixed front-on camera elevation above the horizontal, in degrees (Charm 8.1). No Player control. */
-export const CAMERA_ELEVATION_DEG = 8;
-export const CAMERA_FOV_DEG = 30;
-export const CAMERA_DISTANCE = 14;
+/** Vertical field of view of the Hotel camera, in degrees. The angles and the fit live in `camera.ts`. */
+export const CAMERA_FOV_DEG = 24;

@@ -42,7 +42,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 1.5, 1.6, 1.7, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 6.1, 6.2, 6.3, 6.4, 6.6, 6.7, 6.8, 21.1_
 
-- [ ] 2. Build the Mansion shell, arched rooms and the camera from below
+- [x] 2. Build the Mansion shell, arched rooms and the camera from below
   - Create `src/ui/hotel/parts/shell/layout.ts` (pure `mansionLayout`, `silhouetteTop`, `countPeaks`) and the shell parts `tiers.ts`, `mansard.ts`, `towers.ts`, `staircase.ts` and `chimneys.ts` from the design (Bay_Tiers with brass Balcony_Rails and leans, the fish-scale Mansard with five Dormers, Turrets with finials, the Side_Tower, the curved Staircase, crooked Chimneys); add the wine, slate, woodDark and brass Palette entries they use.
   - Turn `parts/facade.ts` into the Mansion root: keep every `FacadePart` field and add `frameBox`, `railY`, `bayFront`, `dormer`, `lanternSpots` and `stairSteps`; raise the building on a 1.0-unit stone plinth with front steps.
   - Give every Room in `parts/room.ts` an Arch_Opening frame that widens with the Room; restyle `parts/sign.ts` as the wood and brass plaque on the Mansard; move `parts/thirteenth.ts` into the central Dormer with shutters that open on the existing Finale timeline, and drop the head room in `fitCamera`.

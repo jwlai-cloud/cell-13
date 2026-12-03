@@ -1,9 +1,10 @@
-// Sign part (design Component 13). The "CELL 13" roof sign, the only title of the Game: a gold-trimmed
-// glowing panel. The text is painted on a CanvasTexture in the self-hosted heading font (never
+// Sign part (Mansion design, Component G; was the Spec 1 roof sign). The "CELL 13" plaque, the only title
+// in the playing view: a dark wood board with a brass rim on the front of the Mansard, under the central
+// Dormer, with amber letters painted on a CanvasTexture in the self-hosted heading font (never
 // TextGeometry). It glows with a soft 4 second pulse (no flicker) and holds steady under reduced motion.
 // The part reads no Cell text and no SceneState.
 import * as THREE from 'three';
-import { PALETTE } from '../palette';
+import { PALETTE, cssHex } from '../palette';
 import { createOutline, toonMaterial } from '../toon';
 
 export type SignPart = {
@@ -21,11 +22,14 @@ export const SIGN_TEXT = 'CELL 13';
 const SIGN_FONT = "'IM Fell English', serif";
 const CANVAS_W = 512;
 const CANVAS_H = 128;
-/** Sign size in world units. */
-export const SIGN_WIDTH = 3.2;
-export const SIGN_HEIGHT = 0.8;
+/** Letter area size in world units (the board adds a rim around it). */
+export const SIGN_WIDTH = 2.6;
+export const SIGN_HEIGHT = 0.62;
 /** Length of one glow pulse in seconds. */
 export const SIGN_PULSE_SECONDS = 4;
+/** Board and rim colours: dark wood and brass from the Palette. */
+export const SIGN_BOARD_COLOR = PALETTE.woodDark;
+export const SIGN_RIM_COLOR = PALETTE.brass;
 
 /**
  * Brightness multiplier for the soft pulse: a slow sine, 4 s per cycle, always between 0.75 and 1.
@@ -39,18 +43,20 @@ function drawSign(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#fff3c4';
-  ctx.font = `400 ${Math.floor(canvas.height * 0.7)}px ${SIGN_FONT}`;
+  ctx.fillStyle = cssHex(PALETTE.amber);
+  ctx.font = `400 ${Math.floor(canvas.height * 0.72)}px ${SIGN_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(SIGN_TEXT, canvas.width / 2, canvas.height / 2);
+  ctx.fillText(SIGN_TEXT, canvas.width / 2, canvas.height / 2 + 4);
 }
 
-/** Place the sign centred at `position` (the middle of the roof line). */
+/** Place the sign centred at `position` (on the Mansard front). */
 export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): SignPart {
   const group = new THREE.Group();
   group.name = 'sign';
   group.position.copy(position);
+  // Tilted back a little, like a plaque leaning on the Mansard slope.
+  group.rotation.x = -0.12;
 
   const canvas = document.createElement('canvas');
   canvas.width = CANVAS_W;
@@ -74,20 +80,20 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
 
-  // Plum panel with a gold frame on four sides.
-  const boardGeo = new THREE.BoxGeometry(SIGN_WIDTH + 0.3, SIGN_HEIGHT + 0.2, 0.08);
-  const boardMat = toonMaterial(0x6b2f9a);
+  // Dark wood board with a brass rim on four sides.
+  const bw = SIGN_WIDTH + 0.3;
+  const bh = SIGN_HEIGHT + 0.22;
+  const boardGeo = new THREE.BoxGeometry(bw, bh, 0.1);
+  const boardMat = toonMaterial(SIGN_BOARD_COLOR);
   geometries.push(boardGeo);
   materials.push(boardMat);
   const board = new THREE.Mesh(boardGeo, boardMat);
-  board.castShadow = true;
+  board.castShadow = false;
   createOutline(board, 0.03);
   group.add(board);
 
-  const goldMat = toonMaterial(PALETTE.trimGold, { emissive: PALETTE.trimGold, emissiveIntensity: 0.35 });
-  materials.push(goldMat);
-  const bw = SIGN_WIDTH + 0.3;
-  const bh = SIGN_HEIGHT + 0.2;
+  const rimMat = toonMaterial(SIGN_RIM_COLOR, { emissive: SIGN_RIM_COLOR, emissiveIntensity: 0.25 });
+  materials.push(rimMat);
   const T = 0.07;
   const frame: Array<[number, number, number, number]> = [
     [bw + T, T, 0, bh / 2],
@@ -96,11 +102,19 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
     [T, bh + T, bw / 2, 0],
   ];
   for (const [w, h, x, y] of frame) {
-    const g = new THREE.BoxGeometry(w, h, 0.12);
+    const g = new THREE.BoxGeometry(w, h, 0.14);
     geometries.push(g);
-    const m = new THREE.Mesh(g, goldMat);
+    const m = new THREE.Mesh(g, rimMat);
     m.position.set(x, y, 0.02);
     group.add(m);
+  }
+  // Two brass hanging rings at the top corners.
+  const ringGeo = new THREE.TorusGeometry(0.08, 0.02, 6, 12);
+  geometries.push(ringGeo);
+  for (const sx of [-1, 1]) {
+    const ring = new THREE.Mesh(ringGeo, rimMat);
+    ring.position.set((sx * bw) / 3, bh / 2 + 0.08, 0);
+    group.add(ring);
   }
 
   const faceGeo = new THREE.PlaneGeometry(SIGN_WIDTH, SIGN_HEIGHT);
@@ -111,7 +125,7 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
   face.position.z = 0.06;
   group.add(face);
 
-  const glow = new THREE.PointLight(PALETTE.litOrange, 1.2, 6, 2);
+  const glow = new THREE.PointLight(PALETTE.amber, 1.2, 6, 2);
   glow.position.set(0, 0, 0.8);
   group.add(glow);
 
@@ -126,7 +140,7 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
     const b = raw * hauntDim;
     brightness = b;
     faceMat.color.setScalar(b);
-    goldMat.emissiveIntensity = 0.35 * b;
+    rimMat.emissiveIntensity = 0.25 * b;
     glow.intensity = 1.2 * b;
   };
   // Glows from load: the first frame already uses the time-based value.

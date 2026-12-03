@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { createShadowPart, MAX_PANEL_SHARE, TIP_SECONDS } from '../../../../../src/ui/hotel/parts/shadow';
 import { FIGURE_SECONDS } from '../../../../../src/ui/hotel/haunt';
 import { PALETTE } from '../../../../../src/ui/hotel/palette';
-import { CAMERA_ELEVATION_DEG, CAMERA_FOV_DEG } from '../../../../../src/ui/hotel/palette';
-import { cameraPositionFor, fitCameraDistance } from '../../../../../src/ui/hotel/Hotel';
+import { CAMERA_FOV_DEG } from '../../../../../src/ui/hotel/palette';
+import { BASE_ANGLES, cameraPositionFor, fitCameraDistance } from '../../../../../src/ui/hotel/camera';
 
-// A 3 by 3 Hotel box, like the facade bounds of Level 1.
-const HOTEL = new THREE.Box3(new THREE.Vector3(-2, -0.5, -1.3), new THREE.Vector3(9, 7.5, 1.3));
+// A 3 by 3 Mansion frame box (Mansion task 2: the camera frames the room grid, the Mansard and the central
+// Dormer, and the Hotel sizes the figure from the same box).
+const HOTEL = new THREE.Box3(new THREE.Vector3(-1.95, -0.82, -0.4), new THREE.Vector3(7.8, 10.35, 1.5));
 const HEIGHT = (HOTEL.max.y - HOTEL.min.y) * 1.05;
 
 function make() {
@@ -52,7 +53,7 @@ describe('Shadow_Figure shape', () => {
       const d = fitCameraDistance(HOTEL, aspect);
       const target = HOTEL.getCenter(new THREE.Vector3());
       const cam = new THREE.PerspectiveCamera(CAMERA_FOV_DEG, aspect, 0.1, 400);
-      cam.position.copy(cameraPositionFor(target, CAMERA_ELEVATION_DEG, d));
+      cam.position.copy(cameraPositionFor(target, BASE_ANGLES, d));
       cam.lookAt(target);
       cam.updateMatrixWorld(true);
       cam.updateProjectionMatrix();
