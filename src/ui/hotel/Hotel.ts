@@ -48,6 +48,7 @@ import { createLanternsPart, type LanternsPart } from './parts/lanterns';
 import { FENCE_OFFSET, createYardPart, yardLayout, type YardPart } from './parts/yard';
 import { createBranchesPart } from './parts/branches';
 import { ROOM_DEPTH } from './parts/room';
+import { createLoopRingPart, LOOP_RING_Z, type LoopRingPart } from './parts/loopRing';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -208,6 +209,9 @@ export function createHotel(
   let guestParts = new Map<string, GuestPart>();
   // One Corridor part per SceneState.corridors[] entry, keyed "from->to".
   let corridorParts = new Map<string, CorridorPart>();
+  // The Loop_Ring of the current haunting, and the Loop_Rooms it was last shown through.
+  let loopRing: LoopRingPart | null = null;
+  let shownRingKey = '';
   const guestRoomIds = new Map<string, string>();
   // The roof Sign: one per loaded Level, flickering from load.
   let signPart: SignPart | null = null;
@@ -282,6 +286,9 @@ export function createHotel(
     for (const p of emptyParts) p.dispose();
     for (const p of guestParts.values()) p.dispose();
     for (const p of corridorParts.values()) p.dispose();
+    loopRing?.dispose();
+    loopRing = null;
+    shownRingKey = '';
     signPart?.dispose();
     signPart = null;
     celebration?.dispose();
@@ -491,6 +498,7 @@ export function createHotel(
     }
     for (const p of guestParts.values()) p.tick(now);
     for (const p of corridorParts.values()) p.tick(now);
+    loopRing?.tick(dt);
     signPart?.tick(now, eggScale);
     facade?.tick(now, eggScale);
     roofPart?.tick(now);
@@ -681,6 +689,9 @@ export function createHotel(
         part.setReducedMotion(reducedMotion);
         guestParts.set(guest.id, part);
       }
+      // The Loop_Ring sits just behind the door plates, in front of the arches.
+      loopRing = createLoopRingPart(building, LOOP_RING_Z);
+      loopRing.setReducedMotion(reducedMotion);
     },
     update(state: SceneState): void {
       const firstRender = prevScene === null;
@@ -703,6 +714,17 @@ export function createHotel(
         lightning.storm();
       }
       loopIndex = new Map(state.haunted.active ? state.haunted.loopRoomIds.map((id, i) => [id, i]) : []);
+      // The Loop_Ring joins the Loop_Rooms while haunted; their Neon_Outlines turn off unless selected.
+      for (const [id, part] of roomParts) part.setNeonSuppressed(loopIndex.has(id));
+      const ringKey = state.haunted.active ? state.haunted.loopRoomIds.join(',') : '';
+      if (ringKey !== shownRingKey) {
+        shownRingKey = ringKey;
+        const points = state.haunted.loopRoomIds
+          .map((id) => roomPositions.get(id))
+          .filter((p): p is THREE.Vector3 => p !== undefined);
+        if (ringKey !== '' && points.length > 0) loopRing?.show(points);
+        else loopRing?.hide();
+      }
       yard?.setHaunt(state.haunted.active ? 1 : 0, [...loopIndex.keys()]);
       if (state.easterEggFlickerTick > lastEggTick) {
         lastEggTick = state.easterEggFlickerTick;
@@ -728,7 +750,7 @@ export function createHotel(
         const from = roomPositions.get(c.fromRoomId);
         const to = roomPositions.get(c.toRoomId);
         if (!from || !to) continue;
-        const part = createCorridorPart(building, from, to);
+        const part = createCorridorPart(building, from, to, facade ?? undefined);
         part.grow(reducedMotion);
         corridorParts.set(key, part);
       }
@@ -795,14 +817,13 @@ export function createHotel(
         const loopKey = scared ? `${g.roomId}|${state.haunted.loopRoomIds.join(',')}` : '';
         if (scared) {
           part.setMood('frightened');
-          if (guestLoops.get(g.guestId) !== loopKey) {
+          const ring = loopRing?.curve ?? null;
+          if (guestLoops.get(g.guestId) !== loopKey && ring) {
             part.stopLoop();
+            // Guests of Loop_Rooms ride the Loop_Ring, spread round it by their Room's place in the cycle.
             const ids = state.haunted.loopRoomIds;
-            const start = Math.max(0, ids.indexOf(g.roomId));
-            const points = ids
-              .map((_, i) => roomPositions.get(ids[(start + i) % ids.length]!))
-              .filter((p): p is THREE.Vector3 => p !== undefined);
-            part.runLoop(points);
+            const phase = Math.max(0, ids.indexOf(g.roomId)) / Math.max(1, ids.length);
+            part.runLoop(ring, phase);
             guestLoops.set(g.guestId, loopKey);
           }
         } else if (guestLoops.has(g.guestId) || part.mood === 'frightened') {
@@ -841,6 +862,7 @@ export function createHotel(
       eyes?.setReducedMotion(on);
       fog?.setReducedMotion(on);
       lanterns?.setReducedMotion(on);
+      loopRing?.setReducedMotion(on);
       shadow?.setReducedMotion(on);
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);

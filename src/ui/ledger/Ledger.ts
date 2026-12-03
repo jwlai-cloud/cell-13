@@ -5,6 +5,7 @@ import type { CellAddress } from '../../evaluator/types';
 import type { Snapshot } from '../../state/gameState';
 import {
   addressOf,
+  applyCycle,
   applyHover,
   cellAriaLabel,
   changedCells,
@@ -101,6 +102,7 @@ const LEDGER_CSS = `
   animation: c13-target-pulse 1.2s ease-in-out infinite; }
 .c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; }
 .c13-cell[data-hover="true"] { outline: 3px dashed #ff4fa3; outline-offset: -3px; background: #ffe3f1; }
+.c13-cell[data-cycle="true"] { box-shadow: 0 0 0 2px #d0213a, 0 0 12px 3px rgba(224, 33, 58, 0.75); }
 .c13-cell[data-hover="true"]::before { content: ""; position: absolute; left: 3px; top: 2px; width: 9px; height: 9px;
   border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: #ff4fa3; border: 2px solid #2a2118;
   box-sizing: border-box; }
@@ -343,6 +345,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
       else delete root.dataset['haunted'];
       hintButton.disabled = next.phase === 'sandbox';
       draw();
+      applyCycle(cellEls, next.result.cycleMembers, next.scene.haunted.active);
       goalBar.render(next.goals, next.reducedMotion);
       const texts = readTexts(next.level.grid);
       if (next.level.id === lastLevelId) {

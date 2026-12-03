@@ -19,6 +19,7 @@ import { fallbackProps, roomSetForSlot, roomSetItems, type RoomSetItem, type Roo
 import type { ModelLibrary } from '../models/library';
 import type { ModelRole } from '../models/manifest';
 import { placeModel, type PlacedModel } from '../models/place';
+import { createNeonOutline, type NeonMode, type NeonOutline } from './neon';
 
 export type RoomPart = {
   /** Apply the evaluated state: lit flag and Cell value. */
@@ -46,10 +47,20 @@ export type RoomPart = {
   readonly light: THREE.PointLight | null;
   /** World position of the Room's centre (used by the Hotel root to place Guests). */
   readonly position: THREE.Vector3;
-  /** Show or hide the bright outline frame around the Slot (selected Cell). Works for Empty_Slots too. */
+  /**
+   * Selected Cell: the thicker, brighter, pulsing Neon_Outline along the arch (Mansion 9.2). Works for
+   * Empty_Slots too. It replaces the Spec 2 yellow selection frame.
+   */
   setHighlight(on: boolean): void;
-  /** True while the selection frame shows. */
+  /** True while the Slot is selected. */
   readonly highlighted: boolean;
+  /** The Cell holds a value above 0: the valued Neon_Outline (never on an Empty_Slot). `update` sets it too. */
+  setValued(on: boolean): void;
+  /** A Loop_Room while haunted: the outline turns off unless the Slot is selected (Mansion 9.5). */
+  setNeonSuppressed(on: boolean): void;
+  /** The Neon_Outline shown right now. */
+  readonly neon: NeonOutline;
+  readonly neonMode: NeonMode;
   /**
    * Widen the Room to `slots` Slots (1 is the normal width). Eases over WIDEN_SECONDS; under reduced motion
    * the end state shows at once. Spreads the Props and moves the side walls, so nothing is stretched.
@@ -354,8 +365,19 @@ export function createRoomPart(
       arch.add(m);
       archMeshes.push(m);
     }
+    // The Neon_Outline follows the brass edge of the hole, so it widens with the Room.
+    neon?.setArch(neonArch(W));
   };
+  // Neon_Outline just in front of the brass inner edge of the arch.
+  const neonArch = (W: number) => {
+    const hole = archHole(W);
+    return { width: hole.width + 0.06, bottom: hole.bottom, top: hole.top + 0.03, rise: hole.rise + 0.03 };
+  };
+  let neon: NeonOutline | null = null;
   buildArch(ROOM_WIDTH);
+  neon = createNeonOutline(arch, neonArch(ROOM_WIDTH));
+  const neonPart: NeonOutline = neon;
+  arch.getObjectByName('neon-outline')!.position.z = ARCH_DEPTH + 0.05;
 
   // Red velvet curtains: two softly folded cloth panels hanging just inside the arch at its sides. They
   // move out with the side walls when the Room widens, so they keep their shape.
@@ -622,36 +644,14 @@ export function createRoomPart(
 
   scene.add(group);
 
-  // Selection frame: four bright bars just outside the open front. A frame shape, so the selection is
-  // never shown by colour alone. Hidden until `setHighlight(true)`.
-  const highlightMat = track(new THREE.MeshBasicMaterial({ color: 0xfff06a, toneMapped: false }));
-  const highlight = new THREE.Group();
-  highlight.name = 'slot-highlight';
-  highlight.visible = false;
-  const hBars: THREE.Mesh[] = [];
-  const vBars: Array<{ mesh: THREE.Mesh; sign: number; bar: number }> = [];
-  {
-    const fw = ROOM_WIDTH + 0.34;
-    const fh = ROOM_HEIGHT + 0.34;
-    const bar = 0.16;
-    const bars: Array<[number, number, number, number]> = [
-      [fw, bar, 0, fh / 2 - bar / 2],
-      [fw, bar, 0, -fh / 2 + bar / 2],
-      [bar, fh, -fw / 2 + bar / 2, 0],
-      [bar, fh, fw / 2 - bar / 2, 0],
-    ];
-    for (const [w, h, x, y] of bars) {
-      const g = new THREE.BoxGeometry(w, h, 0.12);
-      geometries.push(g);
-      const m = new THREE.Mesh(g, highlightMat);
-      m.position.set(x, y, hd + 0.16);
-      highlight.add(m);
-      if (h === bar) hBars.push(m);
-      else vBars.push({ mesh: m, sign: Math.sign(x), bar });
-    }
-  }
-  group.add(highlight);
+  // Neon state: valued from the Cell value, selected from the Hotel, suppressed for a haunted Loop_Room.
   let highlighted = false;
+  let valuedOn = false;
+  let neonSuppressed = false;
+  const applyNeon = (): void => {
+    const mode: NeonMode = highlighted ? 'selected' : valuedOn && !neonSuppressed && !options.empty ? 'valued' : 'off';
+    neonPart.setMode(mode);
+  };
 
   // Hover target: an invisible plane over the open front (raycasting ignores material visibility).
   const hitGeo = new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_HEIGHT);
@@ -677,9 +677,6 @@ export function createRoomPart(
     for (const c of curtains) c.mesh.position.x = c.sign * (W / 2 - CURTAIN_INSET);
     // Spread the furniture over the wider floor (its own size is kept).
     spreadFurniture();
-    const fw = W + 0.34;
-    for (const m of hBars) m.scale.x = fw / (ROOM_WIDTH + 0.34);
-    for (const v of vBars) v.mesh.position.x = v.sign * (fw / 2 - v.bar / 2);
     buildArch(W);
   };
 
@@ -764,10 +761,22 @@ export function createRoomPart(
     },
     setHighlight(on: boolean): void {
       highlighted = on;
-      highlight.visible = on;
+      applyNeon();
     },
     get highlighted(): boolean {
       return highlighted;
+    },
+    setValued(on: boolean): void {
+      valuedOn = on;
+      applyNeon();
+    },
+    setNeonSuppressed(on: boolean): void {
+      neonSuppressed = on;
+      applyNeon();
+    },
+    neon: neonPart,
+    get neonMode(): NeonMode {
+      return neonPart.mode;
     },
     hit,
     get archWidth(): number {
@@ -820,6 +829,8 @@ export function createRoomPart(
         ease = { from: baseIntensity, to: target, start: null };
       }
       apply(1);
+      valuedOn = !options.empty && state.value > 0;
+      applyNeon();
       const nextPlate = options.empty ? options.cellName : plateText(options.cellName, state.value, lit);
       if (nextPlate !== plateShown) {
         plateShown = nextPlate;
@@ -833,6 +844,7 @@ export function createRoomPart(
       if (!reducedMotion) popAnim = { start: null };
     },
     tick(timeSec: number, lightScale = 1): void {
+      neonPart.tick(timeSec);
       if (reducedMotion) return;
       if (widen) {
         if (widen.start === null) widen.start = timeSec;
@@ -872,6 +884,7 @@ export function createRoomPart(
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
+      neonPart.setReducedMotion(on);
       if (on) {
         if (ease) baseIntensity = ease.to;
         ease = null;
@@ -889,6 +902,7 @@ export function createRoomPart(
       scene.remove(group);
       clearFurniture();
       for (const m of archMeshes) m.geometry.dispose();
+      neonPart.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const tex of textures) tex.dispose();

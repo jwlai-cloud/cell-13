@@ -152,10 +152,26 @@ describe('Hotel frightened ghosts and the calm return (Haunting 3.3, 3.4, 3.7, 3
     expect(hotelSource).toContain('hauntActive && !reducedMotion && loopAt !== undefined');
   });
 
-  it('makes the ghosts of Loop_Rooms frightened and runs the loop', () => {
+  it('makes the ghosts of Loop_Rooms frightened and has them ride the Loop_Ring', () => {
     expect(hotelSource).toContain("part.setMood('frightened')");
-    expect(hotelSource).toContain('part.runLoop(points)');
+    expect(hotelSource).toContain('part.runLoop(ring, phase)');
     expect(hotelSource).toContain('part.stopLoop()');
+  });
+
+  it('shows the Loop_Ring through the Loop_Rooms while haunted and hides (fades) it when the haunt ends', () => {
+    expect(hotelSource).toContain("const ringKey = state.haunted.active ? state.haunted.loopRoomIds.join(',') : ''");
+    expect(hotelSource).toContain("if (ringKey !== '' && points.length > 0) loopRing?.show(points);");
+    expect(hotelSource).toContain('else loopRing?.hide();');
+    expect(hotelSource).toContain('loopRing?.tick(dt)');
+    expect(hotelSource).toContain('loopRing?.setReducedMotion(on)');
+  });
+
+  it('turns Loop_Room Neon_Outlines off while haunted (the selected one stays, see the Room part)', () => {
+    expect(hotelSource).toContain('part.setNeonSuppressed(loopIndex.has(id))');
+  });
+
+  it('draws each Light_Path along the Mansion frame (rails and bay fronts)', () => {
+    expect(hotelSource).toContain('createCorridorPart(building, from, to, facade ?? undefined)');
   });
 
   it('brings lamps back in Slot order, one every lampReturnDelay, and sighs on every Guest', () => {

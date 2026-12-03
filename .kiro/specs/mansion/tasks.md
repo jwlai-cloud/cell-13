@@ -71,7 +71,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 2: The three signature effects
 
-- [ ] 5. Cyan neon outline, cyan light path and the pink loop ring
+- [x] 5. Cyan neon outline, cyan light path and the pink loop ring
   - Create `parts/neon.ts` and give each Room and Empty_Slot a Neon_Outline along its arch: `valued` while the value is above 0, `selected` thicker and brighter with a slow pulse (still under reduced motion); remove the yellow selection frame; widen it with the Room; turn Loop_Room outlines off while haunted unless selected.
   - Rework `parts/corridor.ts` into the Light_Path (`lightPathCurve` along the Balcony_Rail for one floor, bending out in front of the Bay_Tiers for two floors, always in front of the room fronts), a thick glowing core with a soft outer tube, a 0.6 s draw and a moving trail; give the Guest a ride pose in `parts/guest.ts`; no path for a self-edge; finished and still under reduced motion.
   - Create `parts/loopRing.ts`: a closed ring of hot-pink arrows through the Loop_Rooms (a small ring for one Room), one lap every 3 s, below the door plates, fading out over 0.5 s; Guests of Loop_Rooms ride it with Frightened_Faces; still arrows and Guests in place under reduced motion.

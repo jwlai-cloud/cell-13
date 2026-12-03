@@ -120,7 +120,7 @@ describe('createRoomPart', () => {
     part.dispose();
   });
 
-  it('uses no TextGeometry, only primitive shapes (and the extruded Arch_Opening frame)', () => {
+  it('uses no TextGeometry, only primitive shapes (and the extruded Arch_Opening frame and its Neon_Outline tube)', () => {
     const allowed = new Set([
       'BoxGeometry',
       'RoundedBoxGeometry',
@@ -129,6 +129,7 @@ describe('createRoomPart', () => {
       'SphereGeometry',
       'ConeGeometry',
       'ExtrudeGeometry',
+      'TubeGeometry',
     ]);
     for (let index = 0; index < 8; index++) {
       const scene = new THREE.Scene();

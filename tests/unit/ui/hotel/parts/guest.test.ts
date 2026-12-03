@@ -15,7 +15,10 @@ import {
   PUPIL_RANGE,
   pupilOffset,
   TRAIT_MIN_FRACTION,
+  RING_RIDE_DROP,
+  RING_RIDE_FORWARD,
 } from '../../../../../src/ui/hotel/parts/guest';
+import { loopRingCurve, RING_LAP_SECONDS } from '../../../../../src/ui/hotel/parts/loopRing';
 import guestSource from '../../../../../src/ui/hotel/parts/guest.ts?raw';
 import { PALETTE } from '../../../../../src/ui/hotel/palette';
 
@@ -352,34 +355,53 @@ describe('Guest mood and loop (Haunting 3.3, 3.4, 3.7, 6.2)', () => {
     expect([mouth.visible, round.visible, sweat.visible]).toEqual([true, false, false]);
   });
 
-  it('runs the loop through every Room and stops back in its own Room', () => {
+  it('rides the Loop_Ring past every Room, one lap every 3 s, and stops back in its own Room', () => {
     const { part, group } = setup();
     const home = group.position.clone();
-    part.runLoop(ROOMS);
+    const ring = loopRingCurve(ROOMS, 1.4);
+    part.runLoop(ring, 0);
     expect(part.isRunningLoop).toBe(true);
     const visited: number[] = [];
     part.tick(0);
-    for (let t = 0; t <= 1.6 * 3; t += 0.1) {
+    for (let t = 0; t <= RING_LAP_SECONDS; t += 0.05) {
       part.tick(t);
       for (let i = 0; i < ROOMS.length; i++) {
-        if (Math.abs(group.position.x - home.x - ROOMS[i]!.x) < 0.2 && !visited.includes(i)) visited.push(i);
+        if (Math.abs(group.position.x - ROOMS[i]!.x) < 0.3 && !visited.includes(i)) visited.push(i);
       }
     }
     expect(visited.sort()).toEqual([0, 1, 2]);
+    // In front of the ring, centred on it.
+    expect(group.position.z).toBeCloseTo(1.4 + RING_RIDE_FORWARD);
+    part.tick(0);
+    const a = group.position.clone();
+    part.tick(RING_LAP_SECONDS);
+    expect(group.position.distanceTo(a)).toBeLessThan(0.05);
     part.stopLoop();
     expect(part.isRunningLoop).toBe(false);
     expect(group.position.x).toBeCloseTo(home.x);
   });
 
-  it('spins in place for a single Loop_Room', () => {
+  it('starts at its phase so Guests spread round the ring', () => {
     const { part, group } = setup();
-    const home = group.position.clone();
-    part.runLoop([ROOMS[0]!]);
+    const ring = loopRingCurve(ROOMS, 1.4);
+    part.runLoop(ring, 0.5);
     part.tick(0);
-    part.tick(0.8);
-    expect(group.position.x).toBeCloseTo(home.x);
-    expect(group.position.y).toBeCloseTo(home.y);
-    expect(group.getObjectByName('body')!.rotation.y).toBeGreaterThan(1);
+    const p = ring.getPointAt(0.5);
+    expect(group.position.x).toBeCloseTo(p.x);
+    expect(group.position.y).toBeCloseTo(p.y - RING_RIDE_DROP);
+  });
+
+  it('rides a small ring round a single Loop_Room', () => {
+    const { part, group } = setup();
+    part.runLoop(loopRingCurve([ROOMS[0]!], 1.4), 0);
+    part.tick(0);
+    const xs: number[] = [];
+    for (let t = 0; t < RING_LAP_SECONDS; t += 0.1) {
+      part.tick(t);
+      xs.push(group.position.x);
+    }
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.5);
+    expect(Math.max(...xs.map((x) => Math.abs(x - ROOMS[0]!.x)))).toBeLessThan(1);
   });
 
   it('keeps the Frightened_Face in place under reduced motion', () => {
@@ -387,7 +409,7 @@ describe('Guest mood and loop (Haunting 3.3, 3.4, 3.7, 6.2)', () => {
     part.setReducedMotion(true);
     const home = group.position.clone();
     part.setMood('frightened');
-    part.runLoop(ROOMS);
+    part.runLoop(loopRingCurve(ROOMS, 1.4), 0);
     part.tick(0);
     part.tick(1);
     expect(part.isRunningLoop).toBe(false);

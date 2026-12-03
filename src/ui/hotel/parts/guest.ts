@@ -11,7 +11,7 @@ import { createOutline, toonMaterial } from '../toon';
 import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
 import { easeOutCubic, shakeOffset, squashStretch } from '../tween';
 import { createSpeechPart } from './speech';
-import { loopPose } from '../haunt';
+import { RING_LAP_SECONDS as RING_LAP } from './loopRing';
 
 export type GuestPartState = {
   visible: boolean;
@@ -52,13 +52,16 @@ export type GuestPart = {
   setMood(mood: GuestMood): void;
   readonly mood: GuestMood;
   /**
-   * Run the loop: move through the Room centres `points` (one leg per LOOP_LEG_SECONDS) turning once per leg.
-   * One point spins in place. No-op under reduced motion (the Frightened_Face stays in place).
+   * Ride the Loop_Ring (Mansion 11.3): go round the closed `ring` curve, one lap every RING_LAP_SECONDS,
+   * starting at `phase` (0 to 1) so several Guests spread out. No-op under reduced motion (the
+   * Frightened_Face stays in place).
    */
-  runLoop(points: readonly THREE.Vector3[]): void;
+  runLoop(ring: THREE.Curve<THREE.Vector3>, phase?: number): void;
   /** Stop running the loop and stand in the Room again. */
   stopLoop(): void;
   readonly isRunningLoop: boolean;
+  /** True while the Guest rides a Light_Path (seated on it, leaning into the ride). */
+  readonly riding: boolean;
   /** A short droop and rise (relief when the haunting ends). No-op under reduced motion. */
   sigh(): void;
   /**
@@ -132,11 +135,17 @@ export function pupilOffset(dx: number, dy: number): { x: number; y: number } {
   return { x: (dx / len) * k, y: (dy / len) * k };
 }
 
-/** Longest Glide along a Ribbon, and the length of the arrival squash. Seconds. */
+/** Longest ride along a Light_Path, and the length of the arrival squash. Seconds. */
 export const GLIDE_MAX_SECONDS = 1.5;
 export const SETTLE_SECONDS = 0.3;
-/** Height the Ribbon curve sits above the Guest's floor line (same value as RIBBON_LIFT in corridor.ts). */
-const GLIDE_LIFT = 0.3;
+/** The Guest sits on the Light_Path: its feet this far below the path centre. */
+const GLIDE_LIFT = 0.05;
+/** Lean of the body into the ride, in radians, and the seated squash. */
+export const RIDE_LEAN = 0.22;
+export const RIDE_SQUASH = 0.85;
+/** The ghost is centred on the Loop_Ring: its feet this far below the ring, and that far in front of it. */
+export const RING_RIDE_DROP = 0.63;
+export const RING_RIDE_FORWARD = 0.2;
 
 /** Walk along the Corridor, then drift through the destination wall. Seconds. */
 export const WALK_SECONDS = 1.2;
@@ -391,7 +400,7 @@ export function createGuestPart(
     roundMouth.visible = scared;
     sweat.visible = scared;
   };
-  let loopRun: { points: THREE.Vector3[]; start: number | null } | null = null;
+  let loopRun: { ring: THREE.Curve<THREE.Vector3>; phase: number; start: number | null } | null = null;
   let sighAnim: { start: number | null } | null = null;
   // Finale flight: `landed` holds the Guest at `to` until stopFly.
   let flight: { from: THREE.Vector3; to: THREE.Vector3; seconds: number; start: number | null; landed: boolean } | null = null;
@@ -515,18 +524,22 @@ export function createGuestPart(
     get mood(): GuestMood {
       return mood;
     },
-    runLoop(points: readonly THREE.Vector3[]): void {
-      if (reducedMotion || points.length === 0) return;
-      loopRun = { points: points.map((p) => floorOf(p)), start: null };
+    runLoop(ring: THREE.Curve<THREE.Vector3>, phase = 0): void {
+      if (reducedMotion) return;
+      loopRun = { ring, phase: Number.isFinite(phase) ? phase : 0, start: null };
     },
     stopLoop(): void {
       if (!loopRun) return;
       loopRun = null;
       body.rotation.y = 0;
+      body.rotation.z = 0;
       if (placedRoom) group.position.copy(floorOf(placedRoom));
     },
     get isRunningLoop(): boolean {
       return loopRun !== null;
+    },
+    get riding(): boolean {
+      return glide !== null;
     },
     sigh(): void {
       if (!reducedMotion) sighAnim = { start: null };
@@ -616,12 +629,11 @@ export function createGuestPart(
       }
       if (loopRun && !walk && !glide && !flight) {
         if (loopRun.start === null) loopRun.start = timeSec;
-        const pose = loopPose(
-          timeSec - loopRun.start,
-          loopRun.points.map((p) => ({ x: p.x, y: p.y })),
-        );
-        group.position.set(pose.x, pose.y, loopRun.points[0]!.z);
-        body.rotation.y = pose.spin;
+        const u = ((((timeSec - loopRun.start) / RING_LAP + loopRun.phase) % 1) + 1) % 1;
+        const p = loopRun.ring.getPointAt(u);
+        group.position.set(p.x, p.y - RING_RIDE_DROP, p.z + RING_RIDE_FORWARD);
+        const tangent = loopRun.ring.getTangentAt(u);
+        body.rotation.z = -RIDE_LEAN * Math.sign(tangent.x);
       }
       if (sighAnim) {
         if (sighAnim.start === null) sighAnim.start = timeSec;
@@ -641,12 +653,16 @@ export function createGuestPart(
           const end = glide.path.getPoint(1);
           group.position.copy(end);
           body.scale.set(1, 1, 1);
+          body.rotation.z = 0;
           endGlide(true);
         } else {
-          const p = glide.path.getPoint(easeInOut(k));
+          // Ride pose: seated on the Light_Path, leaning into the ride, with squash and stretch.
+          const u = easeInOut(k);
+          const p = glide.path.getPoint(u);
           group.position.copy(p);
           const sq = squashStretch(0.35 * Math.sin(Math.PI * k));
-          body.scale.set(sq.sx, sq.sy, sq.sx);
+          body.scale.set(sq.sx, sq.sy * RIDE_SQUASH, sq.sx);
+          body.rotation.z = -RIDE_LEAN * Math.sign(glide.path.getTangent(u).x);
         }
       }
       if (settleAnim) {

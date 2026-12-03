@@ -257,6 +257,23 @@ export function shakeTargets(
 }
 
 /**
+ * Mark every Cycle_Member Cell with `data-cycle="true"` while haunted and clear it everywhere else
+ * (Mansion 11.7: a red glow next to the LOOP stamp). Cells are anything with a `dataset`. Pure apart from
+ * the datasets it writes.
+ */
+export function applyCycle(
+  cells: ReadonlyMap<CellAddress, { dataset: Record<string, string | undefined> }>,
+  members: readonly CellAddress[],
+  haunted: boolean,
+): void {
+  const set = new Set(haunted ? members : []);
+  for (const [address, el] of cells) {
+    if (set.has(address)) el.dataset['cycle'] = 'true';
+    else delete el.dataset['cycle'];
+  }
+}
+
+/**
  * Mark one Cell as hovered (`data-hover="true"`) and clear every other. `null` clears all. Cells are
  * anything with a `dataset`, so this is testable without a DOM. Returns the address now hovered, or null
  * when the address is not a Cell of the Ledger.
