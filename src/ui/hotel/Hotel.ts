@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { SceneState } from '../../scene/deriveSceneState';
-import type { LevelSchema } from '../../level/schema';
+import type { LevelMoment, LevelSchema } from '../../level/schema';
 import { CAMERA_FOV_DEG, PALETTE } from './palette';
 import {
   HEMI_GROUND,
@@ -310,6 +310,8 @@ export function createHotel(
   // The Finale: the Thirteenth_Room above the roof, the state of the sequence and the End_Card callback.
   let thirteenth: ThirteenthPart | null = null;
   let finaleState: 'idle' | 'running' | 'open' = 'idle';
+  // The loaded Level's own solve moment (handover 18), static Level data like its geometry.
+  let levelMoment: LevelMoment | null = null;
   // `still`: reduced motion. The room shows open at once, nothing moves, and only the 5 s wait runs.
   let finaleTimeline: { elapsed: number; last: number; still: boolean } | null = null;
   // Seconds since the Finale began, for the camera tilt up to the roof; null when the camera is not lifted.
@@ -648,6 +650,7 @@ export function createHotel(
     camera,
     loadLevel(level: LevelSchema): void {
       roomIdByCell = new Map(level.rooms.map((room) => [room.cell, room.id] as const));
+      levelMoment = level.moment ?? null;
       disposeParts();
       // One Slot per Grid Cell: a Room part where a Room is bound, a furnished unlit Empty_Slot otherwise.
       const columns = Math.max(1, level.grid.columns);
@@ -1067,7 +1070,24 @@ export function createHotel(
         cb();
         return;
       }
+      // The Level's own moment plays with the confetti and ends before the card (MOMENT_SECONDS).
+      const moment = levelMoment;
+      if (moment?.kind === 'batsCircle') {
+        const at = moment.roomIds.map((id) => roomPositions.get(id)).filter((p): p is THREE.Vector3 => p !== undefined);
+        if (at.length > 0) {
+          const xs = at.map((p) => p.x);
+          const ys = at.map((p) => p.y);
+          const zs = at.map((p) => p.z);
+          const centre = { x: xs.reduce((a, b) => a + b, 0) / xs.length, y: 0, z: Math.max(...zs) };
+          const circle = { centre, radius: SLOT_PITCH_X * 0.75, bottom: Math.min(...ys), top: Math.max(...ys) + SLOT_INNER_HEIGHT / 2 };
+          celebration.start(cb, { circle });
+          return;
+        }
+      }
       celebration.start(cb);
+      if (reducedMotion) return;
+      if (moment?.kind === 'guestBow') guestParts.get(moment.guestId)?.bow();
+      else if (moment?.kind === 'shadowTipHat') shadow?.curtainCall();
     },
     whenGuestsSettled(cb: () => void): void {
       const parts = [...guestParts.values()];

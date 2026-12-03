@@ -26,6 +26,18 @@ export type Objective =
 /** The finale a Level plays when solved. Only the hidden thirteenth room exists. */
 export type LevelFinale = 'thirteenthRoom';
 
+/**
+ * A Level's own short solve moment (handover 18), played with the usual confetti and under two seconds:
+ * a Guest drops its trait and bows, bats circle a column of Rooms, or the Night Auditor's shadow peeks up,
+ * tips his hat and sinks. Cosmetic only: it never changes a Cell, an objective or the flow.
+ */
+export type LevelMoment =
+  | { kind: 'guestBow'; guestId: string }
+  | { kind: 'batsCircle'; roomIds: string[] }
+  | { kind: 'shadowTipHat' };
+
+export const MOMENT_KINDS: readonly LevelMoment['kind'][] = ['guestBow', 'batsCircle', 'shadowTipHat'];
+
 /** A Formula_Button group a Level shows. `digits` is the 0 to 9 keypad. */
 export type GuideButton = 'digits' | '=' | 'SUM(' | ')';
 /** How much the Instruction_Line spells out: every step, a nudge, or only the goal. */
@@ -59,6 +71,8 @@ export type LevelSchema = {
   objectives: Objective[];
   /** Optional finale played when the Level is solved. */
   finale?: LevelFinale;
+  /** Optional solve moment of its own (handover 18). */
+  moment?: LevelMoment;
   storedSolution: Array<{ cell: CellAddress; text: string }>;
   notes: { opening: string; hint: string; solved: string };
   /** Optional play help: guidance mode, Formula_Buttons, Tutorial and the `goal` answer. */

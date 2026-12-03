@@ -32,5 +32,6 @@
     "mode": "goal",
     "buttons": ["digits", "=", "SUM(", ")"],
     "answer": "Clear B1, then write =SUM(A1:C1) in B2. Six and seven make 13. Then press Enter."
-  }
+  },
+  "moment": { "kind": "shadowTipHat" }
 }

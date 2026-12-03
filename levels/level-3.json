@@ -37,5 +37,6 @@
     "hint": "C1 must follow B1, not A1. Type =A1 into B1, then =B1 into C1, and press Enter each time.",
     "solved": "The suitcase went the long way round, as suitcases do. Nobody tipped him. Click Next room."
   },
-  "guide": { "mode": "steps", "buttons": ["="] }
+  "guide": { "mode": "steps", "buttons": ["="] },
+  "moment": { "kind": "guestBow", "guestId": "porter" }
 }

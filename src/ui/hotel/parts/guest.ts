@@ -12,6 +12,10 @@ import { ROOM_HEIGHT, ROOM_WIDTH } from './room';
 import { easeOutCubic, shakeOffset, squashStretch } from '../tween';
 import { createSpeechPart, type SpeechPart } from './speech';
 import { RING_LAP_SECONDS as RING_LAP } from './loopRing';
+import { MOMENT_SECONDS, bowPose } from '../moments';
+
+/** Height of the dropped trait group below the Guest's feet origin: the suitcase then rests on the floor. */
+export const BOW_CASE_FLOOR_Y = -0.2;
 
 export type GuestPartState = {
   visible: boolean;
@@ -64,6 +68,13 @@ export type GuestPart = {
   readonly riding: boolean;
   /** A short droop and rise (relief when the haunting ends). No-op under reduced motion. */
   sigh(): void;
+  /**
+   * Level 3's solve moment (handover 18): drop the trait to the floor and bow, within MOMENT_SECONDS.
+   * The trait stays on the floor afterwards. No-op under reduced motion.
+   */
+  bow(): void;
+  /** True while the bow runs. */
+  readonly bowing: boolean;
   /**
    * Fly in a rising arc, with squash and stretch, to `target` (the Guest's feet), taking at most
    * FLY_MAX_SECONDS, and stay there (the Finale). Under reduced motion, or with `seconds` of 0, the Guest is
@@ -340,7 +351,7 @@ export function createGuestPart(
   let currentTrait: GuestTrait | null = null;
   const buildTrait = (trait: GuestTrait | null): void => {
     if (traitGroup) {
-      body.remove(traitGroup);
+      traitGroup.parent?.remove(traitGroup);
       traitGroup = null;
     }
     // Trait geometries are tracked in `geometries` and freed on dispose.
@@ -408,6 +419,7 @@ export function createGuestPart(
   };
   let loopRun: { ring: THREE.Curve<THREE.Vector3>; phase: number; start: number | null } | null = null;
   let sighAnim: { start: number | null } | null = null;
+  let bowAnim: { start: number | null; fromY: number } | null = null;
   // Finale flight: `landed` holds the Guest at `to` until stopFly.
   let flight: { from: THREE.Vector3; to: THREE.Vector3; seconds: number; start: number | null; landed: boolean } | null = null;
   let nextBlinkAt: number | null = null;
@@ -558,6 +570,18 @@ export function createGuestPart(
     sigh(): void {
       if (!reducedMotion) sighAnim = { start: null };
     },
+    bow(): void {
+      if (reducedMotion || !traitGroup) return;
+      // The trait leaves the bobbing body for the Guest's own group, so it can lie still on the floor.
+      if (traitGroup.parent === body) {
+        group.add(traitGroup);
+        traitGroup.position.set(0, body.position.y, 0);
+      }
+      bowAnim = { start: null, fromY: traitGroup.position.y };
+    },
+    get bowing(): boolean {
+      return bowAnim !== null;
+    },
     flyTo(target: THREE.Vector3, seconds: number): void {
       loopRun = null;
       body.rotation.y = 0;
@@ -649,6 +673,20 @@ export function createGuestPart(
         const tangent = loopRun.ring.getTangentAt(u);
         body.rotation.z = -RIDE_LEAN * Math.sign(tangent.x);
       }
+      if (bowAnim) {
+        if (bowAnim.start === null) bowAnim.start = timeSec;
+        const pose = bowPose(timeSec - bowAnim.start);
+        // The case falls from where it was held to the floor and lands tipped a little.
+        if (traitGroup) {
+          traitGroup.position.y = bowAnim.fromY + (BOW_CASE_FLOOR_Y - bowAnim.fromY) * pose.drop;
+          traitGroup.rotation.z = 0.25 * pose.drop;
+        }
+        body.rotation.x = pose.lean;
+        if (timeSec - bowAnim.start >= MOMENT_SECONDS) {
+          bowAnim = null;
+          body.rotation.x = 0;
+        }
+      }
       if (sighAnim) {
         if (sighAnim.start === null) sighAnim.start = timeSec;
         const k = (timeSec - sighAnim.start) / SIGH_SECONDS;
@@ -722,6 +760,10 @@ export function createGuestPart(
         settleAnim = null;
         sighAnim = null;
         pendingGlide = null;
+        if (bowAnim) {
+          bowAnim = null;
+          body.rotation.x = 0;
+        }
         if (flight) {
           flight.landed = true;
           flight.seconds = 0;

@@ -39,5 +39,6 @@
     "mode": "goal",
     "buttons": ["=", "SUM(", ")"],
     "answer": "Try =SUM(A1:A3) in B2, then =SUM(B1:B2) in C3. Press Enter after each."
-  }
+  },
+  "moment": { "kind": "batsCircle", "roomIds": ["tower-1", "tower-2", "tower-3"] }
 }

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { PALETTE } from '../palette';
 import { FIGURE_SECONDS, figureRise } from '../haunt';
+import { CALL_HAT_ANGLE, MOMENT_SECONDS, curtainCallPose } from '../moments';
 
 export type ShadowPart = {
   /** Start rising (reaches 1 after FIGURE_SECONDS; at once under reduced motion). */
@@ -15,6 +16,13 @@ export type ShadowPart = {
   sink(): void;
   /** Lift the hat once over TIP_SECONDS. Does nothing under reduced motion or while hidden. */
   tipHat(): void;
+  /**
+   * Level 7's solve moment (handover 18): peek up, tip the hat and sink again, all within MOMENT_SECONDS.
+   * Does nothing under reduced motion or while the figure is already up (the haunting).
+   */
+  curtainCall(): void;
+  /** True while the curtain call runs. */
+  readonly calling: boolean;
   /** Advance the animation. `dt` in seconds. */
   tick(dt: number): void;
   setReducedMotion(on: boolean): void;
@@ -105,6 +113,8 @@ export function createShadowPart(parent: THREE.Object3D, options: ShadowOptions)
   let reduced = false;
   let tipping = -1;
   let hatAngle = 0;
+  /** Seconds into the curtain call, or -1 when none runs. */
+  let call = -1;
 
   const place = (): void => {
     // Slide up from behind the Hotel: the lower the amount, the further down the figure sits.
@@ -127,6 +137,7 @@ export function createShadowPart(parent: THREE.Object3D, options: ShadowOptions)
 
   return {
     rise(): void {
+      call = -1;
       setTarget(1);
     },
     sink(): void {
@@ -139,7 +150,31 @@ export function createShadowPart(parent: THREE.Object3D, options: ShadowOptions)
       if (reduced || amount <= 0.001) return;
       tipping = 0;
     },
+    curtainCall(): void {
+      if (reduced || target > 0 || amount > 0.001) return;
+      call = 0;
+    },
+    get calling(): boolean {
+      return call >= 0;
+    },
     tick(dt: number): void {
+      if (call >= 0) {
+        call += Math.max(0, dt);
+        const pose = curtainCallPose(call);
+        amount = pose.amount;
+        hatAngle = -CALL_HAT_ANGLE * pose.hat;
+        hat.rotation.z = hatAngle;
+        hat.position.y = headY + headR * 0.7 + headR * 0.5 * pose.hat;
+        if (call >= MOMENT_SECONDS) {
+          call = -1;
+          amount = 0;
+          hatAngle = 0;
+          hat.rotation.z = 0;
+          hat.position.y = headY + headR * 0.7;
+        }
+        place();
+        return;
+      }
       if (elapsed < FIGURE_SECONDS) {
         elapsed = Math.min(FIGURE_SECONDS, elapsed + Math.max(0, dt));
         const k = figureRise(elapsed, 1);
@@ -162,6 +197,7 @@ export function createShadowPart(parent: THREE.Object3D, options: ShadowOptions)
     setReducedMotion(on: boolean): void {
       reduced = on;
       if (on) {
+        call = -1;
         amount = target;
         elapsed = FIGURE_SECONDS;
         tipping = -1;

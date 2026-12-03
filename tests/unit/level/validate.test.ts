@@ -237,3 +237,29 @@ describe('validateLevel: the optional guide field (Mansion design A)', () => {
     expect(validateLevel(withGuide({ mode: 'goal', answer: 'x'.repeat(120) })).ok).toBe(true);
   });
 });
+
+describe('validateLevel: the optional moment field (handover 18)', () => {
+  const withMoment = (moment: unknown) => ({ ...fixture(), moment });
+
+  it('accepts a Level without moment and every valid moment', () => {
+    expect(validateLevel(withMoment(undefined)).ok).toBe(true);
+    expect(validateLevel(withMoment({ kind: 'guestBow', guestId: 'porter' })).ok).toBe(true);
+    expect(validateLevel(withMoment({ kind: 'batsCircle', roomIds: ['lobby', 'annex'] })).ok).toBe(true);
+    expect(validateLevel(withMoment({ kind: 'shadowTipHat' })).ok).toBe(true);
+  });
+
+  it('names the exact field of every bad moment', () => {
+    const cases: Array<[unknown, string]> = [
+      ['bow', 'moment'],
+      [[], 'moment'],
+      [{}, 'moment.kind'],
+      [{ kind: 'fireworks' }, 'moment.kind'],
+      [{ kind: 'guestBow' }, 'moment.guestId'],
+      [{ kind: 'guestBow', guestId: 'nobody' }, 'moment.guestId'],
+      [{ kind: 'batsCircle' }, 'moment.roomIds'],
+      [{ kind: 'batsCircle', roomIds: [] }, 'moment.roomIds'],
+      [{ kind: 'batsCircle', roomIds: ['lobby', 'attic'] }, 'moment.roomIds[1]'],
+    ];
+    for (const [moment, path] of cases) expect(failureOf(withMoment(moment)).fieldPath, JSON.stringify(moment)).toBe(path);
+  });
+});

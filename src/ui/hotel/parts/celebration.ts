@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { PALETTE } from '../palette';
 import { createOutline, toonMaterial } from '../toon';
 import type { ParticleKind } from './particles';
+import { batOrbit } from '../moments';
 
 export const PULSE_SECONDS = 2;
 export const CELEBRATION_MAX_SECONDS = 4;
@@ -27,12 +28,16 @@ export type CelebrationEmitter = {
   emit(kind: ParticleKind, origin: { x: number; y: number; z: number }, count: number): void;
 };
 
+/** Where Level 6's bats circle (handover 18): round `centre` at `radius`, from `bottom` up to `top`. */
+export type BatCircle = { centre: { x: number; y: number; z: number }; radius: number; bottom: number; top: number };
+
 export type CelebrationPart = {
   /**
    * Begin the celebration; `onDone` runs once, when the pulse ends (at once under reduced motion).
-   * `big` adds waves, bats and spread for the Finale.
+   * `big` adds waves, bats and spread for the Finale. `circle` sends the bats round a tower instead of
+   * fanning them out (Level 6's moment); they are gone by MOMENT_SECONDS.
    */
-  start(onDone: () => void, options?: { big?: boolean }): void;
+  start(onDone: () => void, options?: { big?: boolean; circle?: BatCircle }): void;
   tick(dt: number): void;
   setReducedMotion(on: boolean): void;
   /** Multiplier for lit window light: 1 at rest, up to PULSE_PEAK while pulsing, STEADY_GLOW when reduced. */
@@ -109,6 +114,7 @@ export function createCelebrationPart(
   let done: (() => void) | null = null;
   let scale = 1;
   let big = false;
+  let orbit: BatCircle | null = null;
 
   const hideBats = (): void => {
     for (const b of bats) b.root.visible = false;
@@ -122,6 +128,7 @@ export function createCelebrationPart(
   return {
     start(onDone, options) {
       big = options?.big === true;
+      orbit = options?.circle ?? null;
       layoutBats(big ? BIG_BATS : CELEBRATION_BATS, big ? BIG_SPREAD : 1);
       elapsed = 0;
       wavesFired = 0;
@@ -152,6 +159,21 @@ export function createCelebrationPart(
       const shown = big ? BIG_BATS : CELEBRATION_BATS;
       for (let i = 0; i < shown; i++) {
         const b = bats[i]!;
+        if (orbit) {
+          // Level 6's moment: the bats circle the tower, spread round it and up it, then are gone.
+          const o = batOrbit(i, shown, elapsed);
+          b.root.visible = o.visible;
+          if (!o.visible) continue;
+          b.root.position.set(
+            orbit.centre.x + orbit.radius * Math.cos(o.angle),
+            orbit.bottom + (orbit.top - orbit.bottom) * o.height + 0.25 * Math.sin(o.angle * 2),
+            orbit.centre.z + orbit.radius * 0.6 * Math.sin(o.angle),
+          );
+          const wing = 0.5 + 0.4 * Math.sin(elapsed * 14 + i);
+          b.left.rotation.z = wing;
+          b.right.rotation.z = -wing;
+          continue;
+        }
         const u = elapsed / BAT_SECONDS;
         b.root.visible = u < 1;
         if (!b.root.visible) continue;
@@ -196,6 +218,7 @@ export function createCelebrationPart(
     },
     reset() {
       big = false;
+      orbit = null;
       active = false;
       done = null;
       scale = 1;

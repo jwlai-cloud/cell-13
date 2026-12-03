@@ -2,7 +2,7 @@
 // Validation runs top-down and returns the first failure, so `fieldPath` is deterministic.
 import type { GridShape } from '../evaluator/types';
 import type { LevelFailure, LevelSchema, LevelValidation } from './schema';
-import { GUIDANCE_MODES, GUIDE_BUTTONS, MAX_GUIDE_ANSWER } from './schema';
+import { GUIDANCE_MODES, GUIDE_BUTTONS, MAX_GUIDE_ANSWER, MOMENT_KINDS } from './schema';
 
 const MAX_SIDE = 6;
 const MAX_CELL_TEXT = 64;
@@ -268,8 +268,33 @@ export function validateLevel(data: unknown): LevelValidation {
   if (notesFailure) return notesFailure;
   const guideFailure = checkGuide(data);
   if (guideFailure) return guideFailure;
+  const momentFailure = checkMoment(data, roomIds, guestIds);
+  if (momentFailure) return momentFailure;
 
   return { ok: true, level: data as unknown as LevelSchema };
+}
+
+/** The optional `moment` field (handover 18), with exact field paths. */
+function checkMoment(data: Record<string, unknown>, roomIds: Set<string>, guestIds: Set<string>): LevelFailure | null {
+  if (!('moment' in data) || data.moment === undefined) return null;
+  const m = data.moment;
+  if (!isObject(m)) return fail('moment', 'moment must be an object');
+  if (!(MOMENT_KINDS as readonly unknown[]).includes(m.kind)) {
+    return fail('moment.kind', 'moment.kind must be "guestBow", "batsCircle" or "shadowTipHat"');
+  }
+  if (m.kind === 'guestBow' && !(typeof m.guestId === 'string' && guestIds.has(m.guestId))) {
+    return fail('moment.guestId', 'guestId must name a guest in guests');
+  }
+  if (m.kind === 'batsCircle') {
+    if (!Array.isArray(m.roomIds) || m.roomIds.length === 0) {
+      return fail('moment.roomIds', 'roomIds must be a non-empty array of room ids');
+    }
+    for (let r = 0; r < m.roomIds.length; r += 1) {
+      const id: unknown = m.roomIds[r];
+      if (!(typeof id === 'string' && roomIds.has(id))) return fail(`moment.roomIds[${r}]`, 'roomIds must name rooms in rooms');
+    }
+  }
+  return null;
 }
 
 /** The optional `guide` field (Mansion design A), with exact field paths. */
