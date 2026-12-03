@@ -1,32 +1,28 @@
 {
   "schemaVersion": 1,
   "id": "level-5",
-  "name": "Cell 13",
+  "name": "The Loop",
   "grid": { "columns": 3, "rows": 3 },
-  "initialCells": { "A1": "4", "B1": "7", "C1": "9", "A2": "2", "B2": "6", "C2": "4" },
-  "finale": "thirteenthRoom",
+  "initialCells": { "A2": "=C2", "B2": "=A2", "C2": "=B2" },
   "rooms": [
-    { "id": "room-a1", "cell": "A1", "position": { "col": 0, "floor": 0 } },
-    { "id": "room-b1", "cell": "B1", "position": { "col": 1, "floor": 0 } },
-    { "id": "room-c1", "cell": "C1", "position": { "col": 2, "floor": 0 } },
     { "id": "room-a2", "cell": "A2", "position": { "col": 0, "floor": 1 } },
     { "id": "room-b2", "cell": "B2", "position": { "col": 1, "floor": 1 } },
-    { "id": "room-c2", "cell": "C2", "position": { "col": 2, "floor": 1 } },
-    { "id": "room-c3", "cell": "C3", "position": { "col": 2, "floor": 2 } }
+    { "id": "room-c2", "cell": "C2", "position": { "col": 2, "floor": 1 } }
   ],
   "guests": [
-    { "id": "ghost-a", "roomId": "room-a1", "trait": "hat", "wish": "Cell 13 must open. C3 has to say thirteen." },
-    { "id": "ghost-b", "roomId": "room-b2", "trait": "monocle", "wish": "The door opens only for a real formula." },
-    { "id": "ghost-c", "roomId": "room-c1", "trait": "suitcase", "wish": "Typing 13 is cheating, says the Auditor." }
+    { "id": "ghost-a", "roomId": "room-a2", "trait": "hat", "wish": "I am waiting for C2 to go first!" },
+    { "id": "ghost-b", "roomId": "room-b2", "trait": "monocle", "wish": "I am waiting for A2. Is nobody moving?" },
+    { "id": "ghost-c", "roomId": "room-c2", "trait": "suitcase", "wish": "B2 never starts, so neither do I." }
   ],
   "objectives": [
-    { "kind": "cellEqualsViaFormula", "cell": "C3", "value": 13, "label": "Make C3 equal 13 with a formula. Typing 13 does not count." }
+    { "kind": "noCycle", "label": "Break the loop" },
+    { "kind": "roomsLit", "roomIds": ["room-a2", "room-b2", "room-c2"], "label": "Light all three rooms on floor 2" }
   ],
-  "storedSolution": [{ "cell": "C3", "text": "=SUM(B1:B2)" }],
+  "storedSolution": [{ "cell": "C2", "text": "5" }],
   "notes": {
-    "opening": "C3 must read exactly 13, and typing 13 will not do. Find 13 on this page, then press Enter.",
-    "hint": "Some of these numbers already add up to 13. Find two side by side, then ask C3 to add them.",
-    "solved": "C3 reads 13 and the thirteenth room is open. The ledger balances. Click Play in the sandbox."
+    "opening": "Nobody goes first. Give one room a plain number.",
+    "hint": "A loop has no first step. Give one cell something that points nowhere, then press Enter.",
+    "solved": "The loop is broken and the lamps are back. The ghosts are sighing. Click Next room."
   },
-  "guide": { "mode": "goal", "buttons": ["=", "SUM(", ")"], "answer": "Try =SUM(B1:B2) in C3. Seven and six make 13. Then press Enter." }
+  "guide": { "mode": "nudge", "buttons": ["digits", "="] }
 }

@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createGameState, type Snapshot } from '../../../src/state/gameState';
 import level1Text from '../../../levels/level-1.json?raw';
 import level2Text from '../../../levels/level-2.json?raw';
-import level3Text from '../../../levels/level-3.json?raw';
+import level4Text from '../../../levels/level-4.json?raw';
 
 function start(index = 1) {
   const seen: Snapshot[] = [];
   const r = { render: (s: Snapshot) => seen.push(s) };
   const quiet = { render: () => undefined };
-  const made = createGameState([level1Text, level2Text, level3Text], { ledger: r, hotel: quiet, audio: quiet, auditor: quiet }, { startLevelIndex: index });
+  const made = createGameState([level1Text, level2Text, level4Text], { ledger: r, hotel: quiet, audio: quiet, auditor: quiet }, { startLevelIndex: index });
   if (!made.ok) throw new Error(made.reason);
   return { game: made.game, seen };
 }

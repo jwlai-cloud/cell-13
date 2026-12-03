@@ -5,9 +5,9 @@ import fc from 'fast-check';
 import { evaluate } from '../../src/evaluator/evaluate';
 import { checkObjectives } from '../../src/level/objectives';
 import { loadLevelFromJson } from '../../src/level/validate';
-import level4Text from '../../levels/level-4.json?raw';
+import level5Text from '../../levels/level-5.json?raw';
 
-const loaded = loadLevelFromJson(level4Text);
+const loaded = loadLevelFromJson(level5Text);
 if (!loaded.ok) throw new Error(`${loaded.fieldPath}: ${loaded.reason}`);
 const level = loaded.level;
 

@@ -5,7 +5,7 @@ import { loadLevelFromJson } from '../../../src/level/validate';
 import { deriveSceneState } from '../../../src/scene/deriveSceneState';
 import { previewScene } from '../../../src/scene/preview';
 import level2Text from '../../../levels/level-2.json?raw';
-import level4Text from '../../../levels/level-4.json?raw';
+import level5Text from '../../../levels/level-5.json?raw';
 
 function load(text: string) {
   const r = loadLevelFromJson(text);
@@ -63,7 +63,7 @@ describe('previewScene', () => {
   });
 
   it('a Draft that breaks the Level 4 loop previews its value', () => {
-    const l4 = load(level4Text);
+    const l4 = load(level5Text);
     const c4 = new Map(Object.entries(l4.initialCells));
     const p = previewScene(l4, c4, sceneOf(l4, c4), 'A2', '5');
     expect(p).toMatchObject({ cell: 'A2', value: 5, lit: true });

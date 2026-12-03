@@ -1,28 +1,36 @@
 {
   "schemaVersion": 1,
   "id": "level-4",
-  "name": "The Loop",
+  "name": "The Long Table",
   "grid": { "columns": 3, "rows": 3 },
-  "initialCells": { "A2": "=C2", "B2": "=A2", "C2": "=B2" },
+  "initialCells": { "A1": "4", "B1": "7", "C1": "9" },
   "rooms": [
-    { "id": "room-a2", "cell": "A2", "position": { "col": 0, "floor": 1 } },
-    { "id": "room-b2", "cell": "B2", "position": { "col": 1, "floor": 1 } },
-    { "id": "room-c2", "cell": "C2", "position": { "col": 2, "floor": 1 } }
+    { "id": "room-a", "cell": "A1", "position": { "col": 0, "floor": 0 } },
+    { "id": "room-b", "cell": "B1", "position": { "col": 1, "floor": 0 } },
+    { "id": "room-c", "cell": "C1", "position": { "col": 2, "floor": 0 } },
+    { "id": "dining", "cell": "B2", "position": { "col": 1, "floor": 1 }, "span": 3 }
   ],
   "guests": [
-    { "id": "ghost-a", "roomId": "room-a2", "trait": "hat", "wish": "I am waiting for C2 to go first!" },
-    { "id": "ghost-b", "roomId": "room-b2", "trait": "monocle", "wish": "I am waiting for A2. Is nobody moving?" },
-    { "id": "ghost-c", "roomId": "room-c2", "trait": "suitcase", "wish": "B2 never starts, so neither do I." }
+    { "id": "ghost-a", "roomId": "room-a", "trait": "hat", "wish": "Dinner for all three of us, in B2!" },
+    { "id": "ghost-b", "roomId": "room-b", "trait": "suitcase", "wish": "A table long enough for A1, B1 and C1." },
+    { "id": "ghost-c", "roomId": "room-c", "trait": "monocle", "wish": "I will sit when B2 counts us all." }
   ],
   "objectives": [
-    { "kind": "noCycle", "label": "Break the loop" },
-    { "kind": "roomsLit", "roomIds": ["room-a2", "room-b2", "room-c2"], "label": "Light all three rooms on floor 2" }
+    { "kind": "roomLit", "roomId": "dining", "label": "Light the dining room in B2" },
+    {
+      "kind": "roomSumsRooms",
+      "roomId": "dining",
+      "sourceRoomIds": ["room-a", "room-b", "room-c"],
+      "label": "Seat A1, B1 and C1 at the table with a SUM"
+    }
   ],
-  "storedSolution": [{ "cell": "C2", "text": "5" }],
+  "storedSolution": [
+    { "cell": "B2", "text": "=SUM(A1:C1)" }
+  ],
   "notes": {
-    "opening": "Nobody goes first. Give one room a plain number.",
-    "hint": "A loop has no first step. Give one cell something that points nowhere, then press Enter.",
-    "solved": "The loop is broken and the lamps are back. The ghosts are sighing. Click Next room."
+    "opening": "Three ghosts, one long table in B2. Make B2 count all three rooms, then press Enter.",
+    "hint": "A plain number will not seat anyone. Type =SUM(A1:C1) into B2 and press Enter.",
+    "solved": "Twenty covers, three seats, no tip. Click Next room."
   },
-  "guide": { "mode": "nudge", "buttons": ["digits", "="] }
+  "guide": { "mode": "steps", "buttons": ["=", "SUM(", ")"] }
 }

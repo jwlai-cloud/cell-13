@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import level1 from '../../../levels/level-1.json?raw';
 import level2 from '../../../levels/level-2.json?raw';
-import level3 from '../../../levels/level-3.json?raw';
+import level4 from '../../../levels/level-4.json?raw';
 import { DEFAULT_DEBUG_QUERY, parseDebugQuery } from '../../../src/state/debugQuery';
 import { createGameState, type Renderers } from '../../../src/state/gameState';
 
@@ -64,10 +64,10 @@ describe('createGameState with debug options', () => {
   });
 
   it('jumps to Level 3 and applies its Stored_Solution (B2 = =SUM(A1:C1))', () => {
-    const created = createGameState([level1, level2, level3], renderers, { startLevelIndex: 2, solved: true });
+    const created = createGameState([level1, level2, level4], renderers, { startLevelIndex: 2, solved: true });
     if (!created.ok) throw new Error('rejected');
     const s = created.game.getSnapshot();
-    expect(s.level.id).toBe('level-3');
+    expect(s.level.id).toBe('level-4');
     expect(s.levelCount).toBe(3);
     expect(s.objectives.allMet).toBe(true);
     expect(created.game.getCellText('B2')).toBe('=SUM(A1:C1)');

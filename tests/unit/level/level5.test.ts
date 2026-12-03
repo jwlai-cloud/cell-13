@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { evaluate } from '../../../src/evaluator/evaluate';
 import { checkObjectives } from '../../../src/level/objectives';
 import { loadLevelFromJson } from '../../../src/level/validate';
-import level5Text from '../../../levels/level-5.json?raw';
+import level8Text from '../../../levels/level-8.json?raw';
 
-const loaded = loadLevelFromJson(level5Text);
+const loaded = loadLevelFromJson(level8Text);
 if (!loaded.ok) throw new Error(`${loaded.fieldPath}: ${loaded.reason}`);
 const level = loaded.level;
 

@@ -8,7 +8,7 @@ import { checkObjectives } from '../../src/level/objectives';
 import { loadLevelFromJson } from '../../src/level/validate';
 import level1Text from '../../levels/level-1.json?raw';
 import level2Text from '../../levels/level-2.json?raw';
-import level3Text from '../../levels/level-3.json?raw';
+import level4Text from '../../levels/level-4.json?raw';
 
 function load(text: string) {
   const loaded = loadLevelFromJson(text);
@@ -16,7 +16,7 @@ function load(text: string) {
   return loaded.level;
 }
 
-const levels = [load(level1Text), load(level2Text), load(level3Text)];
+const levels = [load(level1Text), load(level2Text), load(level4Text)];
 const addresses = ['A1', 'B1', 'C1', 'A2', 'B2', 'C2', 'A3', 'B3', 'C3'];
 const textArb = fc.constantFrom('', '0', '5', '7', '999', '=A1', '=B1', '=SUM(A1:C1)', '=C2', 'x');
 const cellsArb = fc.dictionary(fc.constantFrom(...addresses), textArb, { noNullPrototype: true });

@@ -7,16 +7,16 @@ import { failureFor, focusObjective, isWrongTry, MAX_FAILURE, type CommitKind } 
 import { FAILURE_LINES } from '../../../src/auditor/uiCopy';
 import level1Text from '../../../levels/level-1.json?raw';
 import level2Text from '../../../levels/level-2.json?raw';
-import level3Text from '../../../levels/level-3.json?raw';
 import level4Text from '../../../levels/level-4.json?raw';
 import level5Text from '../../../levels/level-5.json?raw';
+import level8Text from '../../../levels/level-8.json?raw';
 
 function load(text: string): LevelSchema {
   const r = loadLevelFromJson(text);
   if (!r.ok) throw new Error(r.reason);
   return r.level;
 }
-const L = [level1Text, level2Text, level3Text, level4Text, level5Text].map(load);
+const L = [level1Text, level2Text, level4Text, level5Text, level8Text].map(load);
 
 function report(level: LevelSchema, edits: Record<string, string>): { report: ObjectiveReport; values: Map<string, number>; haunted: boolean } {
   const cells = new Map<string, string>(Object.entries(level.initialCells));

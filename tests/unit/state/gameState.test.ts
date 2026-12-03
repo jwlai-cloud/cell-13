@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import level1 from '../../../levels/level-1.json?raw';
 import level2 from '../../../levels/level-2.json?raw';
-import level3 from '../../../levels/level-3.json?raw';
+import level4 from '../../../levels/level-4.json?raw';
 import sandbox from '../../../levels/sandbox.json?raw';
 import {
   createGameState,
@@ -548,7 +548,7 @@ describe('invalid commits (Charm 13)', () => {
 describe('Level 3 plays through to the Complete_Card and the End_Card (Charm 20.8, 20.13)', () => {
   it('seats the three Guests on =SUM(A1:C1), completes, then ends after the last Level', () => {
     const fakes = makeFakes();
-    const created = createGameState([level1, level2, level3], fakes.renderers, { sandboxText: sandbox });
+    const created = createGameState([level1, level2, level4], fakes.renderers, { sandboxText: sandbox });
     if (!created.ok) throw new Error(`level rejected at ${created.fieldPath}`);
     const game = created.game as GameState;
     game.commit('B2', '5');
@@ -557,7 +557,7 @@ describe('Level 3 plays through to the Complete_Card and the End_Card (Charm 20.
     game.commit('B1', '=A1');
     game.completeLevel();
     expect(game.next()).toEqual({ ok: true });
-    expect(game.getSnapshot().level.id).toBe('level-3');
+    expect(game.getSnapshot().level.id).toBe('level-4');
 
     // A plain number equal to the total widens nothing and seats nobody.
     game.commit('B2', '20');
@@ -576,6 +576,6 @@ describe('Level 3 plays through to the Complete_Card and the End_Card (Charm 20.
     expect(game.getSnapshot().phase).toBe('complete');
     expect(game.next()).toEqual({ ok: true });
     expect(game.getSnapshot().phase).toBe('end');
-    expect(game.getSnapshot().level.id).toBe('level-3');
+    expect(game.getSnapshot().level.id).toBe('level-4');
   });
 });

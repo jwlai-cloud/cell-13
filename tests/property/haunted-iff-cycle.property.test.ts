@@ -7,11 +7,11 @@ import type { CellAddress, GridShape } from '../../src/evaluator/types';
 import { checkObjectives } from '../../src/level/objectives';
 import { loadLevelFromJson } from '../../src/level/validate';
 import { deriveSceneState } from '../../src/scene/deriveSceneState';
-import level3Text from '../../levels/level-3.json?raw';
+import level4Text from '../../levels/level-4.json?raw';
 
 const COLUMNS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-const loaded = loadLevelFromJson(level3Text);
+const loaded = loadLevelFromJson(level4Text);
 if (!loaded.ok) throw new Error('level 3 must load');
 const level = loaded.level;
 

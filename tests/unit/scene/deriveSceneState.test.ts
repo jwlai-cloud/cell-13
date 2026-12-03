@@ -6,7 +6,7 @@ import type { LevelSchema } from '../../../src/level/schema';
 import { deriveSceneState } from '../../../src/scene/deriveSceneState';
 import level1Text from '../../../levels/level-1.json?raw';
 import level2Text from '../../../levels/level-2.json?raw';
-import level3Text from '../../../levels/level-3.json?raw';
+import level4Text from '../../../levels/level-4.json?raw';
 
 function load(text: string): LevelSchema {
   const result = loadLevelFromJson(text);
@@ -16,7 +16,7 @@ function load(text: string): LevelSchema {
 
 const level1 = load(level1Text);
 const level2 = load(level2Text);
-const level3 = load(level3Text);
+const level4 = load(level4Text);
 
 function derive(
   level: LevelSchema,
@@ -122,7 +122,7 @@ describe('deriveSceneState seats (Charm 20.8, 20.9)', () => {
   const dining = (scene: ReturnType<typeof derive>) => scene.rooms.find((r) => r.roomId === 'dining')!;
 
   it('gives the dining room one seat per summed cell and seats each ghost in range order', () => {
-    const scene = derive(level3, solved);
+    const scene = derive(level4, solved);
     expect(dining(scene).seats).toBe(3);
     expect(scene.guests.map((g) => [g.guestId, g.roomId, g.seat])).toEqual([
       ['ghost-a', 'dining', 0],
@@ -132,18 +132,18 @@ describe('deriveSceneState seats (Charm 20.8, 20.9)', () => {
   });
 
   it('seats nobody and widens nothing for a plain number, even one equal to the total', () => {
-    const scene = derive(level3, { ...solved, B2: '20' });
+    const scene = derive(level4, { ...solved, B2: '20' });
     expect(dining(scene).seats).toBe(0);
     expect(scene.guests.map((g) => [g.roomId, g.seat])).toEqual([['room-a', -1], ['room-b', -1], ['room-c', -1]]);
   });
 
   it('gives no seats for a single reference, and keeps rooms without a span at 0 seats', () => {
-    expect(dining(derive(level3, { ...solved, B2: '=A1' })).seats).toBe(0);
-    expect(derive(level3, solved).rooms.filter((r) => r.roomId !== 'dining').every((r) => r.seats === 0)).toBe(true);
+    expect(dining(derive(level4, { ...solved, B2: '=A1' })).seats).toBe(0);
+    expect(derive(level4, solved).rooms.filter((r) => r.roomId !== 'dining').every((r) => r.seats === 0)).toBe(true);
   });
 
   it('seats a ghost only while its source cell is in the range', () => {
-    const scene = derive(level3, { ...solved, B2: '=SUM(A1:B1)' });
+    const scene = derive(level4, { ...solved, B2: '=SUM(A1:B1)' });
     expect(dining(scene).seats).toBe(2);
     expect(scene.guests.map((g) => g.seat)).toEqual([-1, -1, -1]);
   });

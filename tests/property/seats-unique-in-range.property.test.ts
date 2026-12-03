@@ -6,9 +6,9 @@ import { evaluate } from '../../src/evaluator/evaluate';
 import { checkObjectives } from '../../src/level/objectives';
 import { loadLevelFromJson } from '../../src/level/validate';
 import { deriveSceneState } from '../../src/scene/deriveSceneState';
-import level3Text from '../../levels/level-3.json?raw';
+import level4Text from '../../levels/level-4.json?raw';
 
-const loaded = loadLevelFromJson(level3Text);
+const loaded = loadLevelFromJson(level4Text);
 if (!loaded.ok) throw new Error(`${loaded.fieldPath}: ${loaded.reason}`);
 const level = loaded.level;
 
