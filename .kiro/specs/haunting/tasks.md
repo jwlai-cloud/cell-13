@@ -81,7 +81,7 @@ Rules that apply to every task below (not repeated in each one):
   - Commit.
   - _Requirements: 3.3, 3.4, 3.7, 3.11, 6.2, 6.3, 15.1_
 
-- [ ] 7. Shadow figure, storm and shake
+- [x] 7. Shadow figure, storm and shake
   - Create `parts/shadow.ts`: the Night Auditor's Shadow_Figure (tall hat, long body, two white eyes) built from primitives behind the roof, taller than the Hotel, at most 40% of the panel, with `rise()`, `sink()`, `tipHat()` and `tick(dt)`.
   - In `parts/lightning.ts` add `storm()`: three smooth flashes at 0.1, 0.5 and 0.9 s using `stormFlash`. In `Hotel.ts` run the Storm and a camera shake (`shakeOffset`, 0.25 s, amplitude 0.05) on each flash when `startTick` rises, raise the figure over 1 s, and sink it on `endTick`. Under reduced motion show the figure up at once, with no flash and no shake.
   - Tests: shadow part tests (height above the Hotel, area cap, rise and sink end states, hat tip), storm tests (three swells, none shorter than 0.2 s, never over 3 per second), `Hotel.test.ts` cases for the Storm, the shake and reduced motion.

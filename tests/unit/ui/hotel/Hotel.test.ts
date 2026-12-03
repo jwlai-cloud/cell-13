@@ -162,3 +162,31 @@ describe('Hotel frightened ghosts and the calm return (Haunting 3.3, 3.4, 3.7, 3
     expect(hotelSource).toContain('if (c.fromRoomId === c.toRoomId) continue;');
   });
 });
+
+describe('Hotel Shadow_Figure, Storm and shake (Haunting 3.5, 3.6, 3.9, 3.10, 6.1, 6.3, 6.4)', () => {
+  it('raises the figure while haunted and sinks it when the haunting ends', () => {
+    expect(hotelSource).toContain('createShadowPart(building');
+    expect(hotelSource).toContain('if (state.haunted.active) shadow?.rise();');
+    expect(hotelSource).toContain('else shadow?.sink();');
+  });
+
+  it('runs the Storm when startTick rises, once per haunting', () => {
+    expect(hotelSource).toContain('state.haunted.startTick > lastStartTick');
+    expect(hotelSource).toContain('lightning.storm()');
+  });
+
+  it('shakes the camera from the Storm with stormShake, never under reduced motion', () => {
+    expect(hotelSource).toContain('stormShake(lightning.stormElapsed)');
+    expect(hotelSource).toContain('!reducedMotion && lightning.stormElapsed >= 0');
+  });
+
+  it('passes reduced motion to the figure so it shows the end state at once', () => {
+    expect(hotelSource).toContain('shadow?.setReducedMotion(on)');
+    expect(hotelSource).toContain('shadow.setReducedMotion(reducedMotion)');
+  });
+
+  it('ticks and disposes the figure with the other parts', () => {
+    expect(hotelSource).toContain('shadow?.tick(dt)');
+    expect(hotelSource).toContain('shadow?.dispose()');
+  });
+});

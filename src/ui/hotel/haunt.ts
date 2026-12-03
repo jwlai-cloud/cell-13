@@ -60,6 +60,34 @@ export function stormFlash(elapsed: number): number {
   return 0;
 }
 
+export type ShakeOffset = { x: number; y: number };
+
+/**
+ * Camera shake for one flash, `elapsed` seconds after it began: SHAKE_SECONDS long, at most SHAKE_AMPLITUDE
+ * in either axis, fading to zero at the end. Zero outside 0..SHAKE_SECONDS. Deterministic.
+ */
+export function shakeOffset(elapsed: number): ShakeOffset {
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= SHAKE_SECONDS) return { x: 0, y: 0 };
+  const u = elapsed / SHAKE_SECONDS;
+  const fade = 1 - u;
+  return {
+    x: SHAKE_AMPLITUDE * fade * Math.sin(u * Math.PI * 6),
+    y: SHAKE_AMPLITUDE * fade * Math.cos(u * Math.PI * 5) * 0.6,
+  };
+}
+
+/** Camera shake during the Storm: the shake of each of the three flashes, started with the flash. */
+export function stormShake(elapsed: number): ShakeOffset {
+  let x = 0;
+  let y = 0;
+  for (const start of STORM_FLASH_TIMES) {
+    const s = shakeOffset(elapsed - start);
+    x += s.x;
+    y += s.y;
+  }
+  return { x, y };
+}
+
 /**
  * Wall-light level 0.4..0.9 for a Loop_Room. It holds one value for 1 / FLICKER_HZ seconds, so it changes
  * at most FLICKER_HZ times a second. Deterministic from the time and the room index.

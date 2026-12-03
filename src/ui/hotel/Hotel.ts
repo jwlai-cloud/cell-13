@@ -27,7 +27,8 @@ import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
 import { createSlotHover, type SlotHover } from './hover';
 import { createEyesPart, type EyesPart } from './parts/eyes';
-import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker } from './haunt';
+import { SKY_SECONDS, hauntMix, lampReturnDelay, loopFlicker, stormShake } from './haunt';
+import { createShadowPart, type ShadowPart } from './parts/shadow';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -273,6 +274,10 @@ export function createHotel(
   let hauntElapsed = SKY_SECONDS;
   let eyes: EyesPart | null = null;
   let lastEndTick = 0;
+  // The Shadow_Figure behind the roof, the last startTick answered, and the camera position before any shake.
+  let shadow: ShadowPart | null = null;
+  let lastStartTick = 0;
+  const cameraBase = new THREE.Vector3().copy(camera.position);
   // Loop_Rooms of the current haunting (room id to index in cycle order), and the loop each Guest is running.
   let loopIndex = new Map<string, number>();
   const guestLoops = new Map<string, string>();
@@ -314,6 +319,9 @@ export function createHotel(
     prevScene = null;
     eyes?.dispose();
     eyes = null;
+    shadow?.dispose();
+    shadow = null;
+    lastStartTick = 0;
     hauntK = 0;
     hauntActive = false;
     hauntFromK = 0;
@@ -365,6 +373,7 @@ export function createHotel(
     camera.lookAt(target);
     camera.updateMatrixWorld(true);
     camera.updateProjectionMatrix();
+    cameraBase.copy(camera.position);
     backdrop.setMoonPosition(moonWorldPosition(camera, MOON_SCREEN.x, MOON_SCREEN.y, MOON_POSITION.z));
   };
 
@@ -431,6 +440,10 @@ export function createHotel(
     backdrop.tick(now);
     backdrop.setFlash(lightning.intensity);
     lightning.tick(dt * 1000, reducedMotion);
+    // Camera shake on each Storm flash (0.25 s, 0.05 at most). Never under reduced motion.
+    const shake = !reducedMotion && lightning.stormElapsed >= 0 ? stormShake(lightning.stormElapsed) : null;
+    camera.position.set(cameraBase.x + (shake?.x ?? 0), cameraBase.y + (shake?.y ?? 0), cameraBase.z);
+    shadow?.tick(dt);
     particles.tick(dt);
     slotHover?.flush();
     composer.render(dt);
@@ -510,6 +523,14 @@ export function createHotel(
       pivot.position.set(buildingCentreX, 0, 0);
       building.position.set(-buildingCentreX, 0, 0);
       fitCamera();
+      // The Shadow_Figure stands behind the roof: its hat top clears the Hotel's top edge.
+      const hotelBox = facade.bounds;
+      const hotelH = hotelBox.max.y - hotelBox.min.y;
+      shadow = createShadowPart(building, {
+        base: new THREE.Vector3((hotelBox.min.x + hotelBox.max.x) / 2, hotelBox.min.y + hotelH * 0.1, -5),
+        height: hotelH * 1.05,
+      });
+      shadow.setReducedMotion(reducedMotion);
       signPart = createSignPart(building, facade.signPosition);
       signPart.setReducedMotion(reducedMotion);
       // The roof dressing: smoke from the leaning chimney, bats around the moon, a Light_String on the eave.
@@ -545,6 +566,12 @@ export function createHotel(
         }
       }
       setHauntTarget(state.haunted.active);
+      if (state.haunted.active) shadow?.rise();
+      else shadow?.sink();
+      if (state.haunted.startTick > lastStartTick) {
+        lastStartTick = state.haunted.startTick;
+        lightning.storm();
+      }
       loopIndex = new Map(state.haunted.active ? state.haunted.loopRoomIds.map((id, i) => [id, i]) : []);
       if (state.easterEggFlickerTick > lastEggTick) {
         lastEggTick = state.easterEggFlickerTick;
@@ -656,6 +683,7 @@ export function createHotel(
         lampReturns.clear();
       }
       eyes?.setReducedMotion(on);
+      shadow?.setReducedMotion(on);
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
       if (on) guestLoops.clear();

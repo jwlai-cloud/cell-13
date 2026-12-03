@@ -5,6 +5,7 @@
 // The interval uses Math.random because it is cosmetic: no outcome, Level or test depends on it.
 // The part reads no Cell text and no SceneState.
 import * as THREE from 'three';
+import { FLASH_SWELL_SECONDS, STORM_FLASH_TIMES, stormFlash } from '../haunt';
 
 export type LightningPart = {
   /** Advance the timer and the shooting star. Never runs while `reducedMotion` is true. */
@@ -13,6 +14,10 @@ export type LightningPart = {
   setSkyPath(from: THREE.Vector3, to: THREE.Vector3): void;
   /** Start the shooting star at the next tick (used by the `flash=1` debug query). Ignored under reduced motion. */
   forceFlash(): void;
+  /** Start the Storm at the next tick: three smooth flashes (haunting starts). Ignored under reduced motion. */
+  storm(): void;
+  /** Seconds into the Storm, or -1 when there is none. The Hotel shakes the camera from this. */
+  readonly stormElapsed: number;
   /** Current warm brightening strength, 0 to 1. Exposed for tests. */
   readonly intensity: number;
   /** True while the shooting star is on show. */
@@ -88,11 +93,39 @@ export function createLightningPart(scene: THREE.Object3D, rand: () => number = 
     light.intensity = 0;
   };
 
+  // The Storm: three smooth flashes over about 1.1 s (stormFlash). -1 when idle.
+  let stormAt = -1;
+  let stormQueued = false;
+  const stormEnd = STORM_FLASH_TIMES[STORM_FLASH_TIMES.length - 1]! + FLASH_SWELL_SECONDS;
+  const stopStorm = (): void => {
+    stormAt = -1;
+    stormQueued = false;
+    stop();
+  };
+
   return {
     tick(deltaMs: number, reducedMotion: boolean): void {
       if (reducedMotion) {
         forced = false;
-        if (flashAt >= 0 || intensity !== 0) stop();
+        if (flashAt >= 0 || intensity !== 0 || stormAt >= 0 || stormQueued) stopStorm();
+        return;
+      }
+      if (stormQueued) {
+        stormQueued = false;
+        stormAt = 0;
+        flashAt = -1;
+        star.visible = false;
+      }
+      if (stormAt >= 0) {
+        stormAt += deltaMs / 1000;
+        if (stormAt >= stormEnd) {
+          stormAt = -1;
+          stop();
+        } else {
+          const k = stormFlash(stormAt);
+          intensity = k;
+          light.intensity = FLASH_AMBIENT * k;
+        }
         return;
       }
       if (forced) {
@@ -121,6 +154,12 @@ export function createLightningPart(scene: THREE.Object3D, rand: () => number = 
     },
     forceFlash(): void {
       forced = true;
+    },
+    storm(): void {
+      stormQueued = true;
+    },
+    get stormElapsed(): number {
+      return stormAt;
     },
     get intensity(): number {
       return intensity;
