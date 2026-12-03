@@ -26,6 +26,8 @@ import { createCelebrationPart, type CelebrationPart } from './parts/celebration
 import { diffJuice, type JuiceAction } from './juice';
 import { EASTER_EGG_SECONDS, easterEggLightScale } from './parts/easterEgg';
 import { createSlotHover, type SlotHover } from './hover';
+import { createEyesPart, type EyesPart } from './parts/eyes';
+import { SKY_SECONDS, hauntMix, lampReturnDelay } from './haunt';
 
 export type Hotel = {
   readonly scene: THREE.Scene;
@@ -263,6 +265,23 @@ export function createHotel(
   // Every Slot part (Room or Empty_Slot) by Cell address, for the selection frame and for hover.
   const slotParts = new Map<string, RoomPart>();
   let highlightedCell: string | null = null;
+  // Haunting: the eased haunt strength, the eyes, and the lamps that come back one by one.
+  let hauntK = 0;
+  let hauntActive = false;
+  let hauntFromK = 0;
+  let hauntDir = 1;
+  let hauntElapsed = SKY_SECONDS;
+  let eyes: EyesPart | null = null;
+  let lastEndTick = 0;
+  let roomOrder: string[] = [];
+  const lampReturns = new Map<string, number>();
+  // Rooms whose lamp has already come back while the sky is still easing down.
+  const lampsBack = new Set<string>();
+  let appliedK = -1;
+  const calmAmbient = new THREE.Color(0xc9c2ff);
+  const hauntAmbient = new THREE.Color(0xffa8b0);
+  const calmBackground = new THREE.Color(PALETTE.skyBottom);
+  const hauntBackground = new THREE.Color(PALETTE.hauntSkyBottom);
   let slotHover: SlotHover | null = null;
   const disposeParts = (): void => {
     for (const p of roomParts.values()) p.dispose();
@@ -290,6 +309,42 @@ export function createHotel(
     slotParts.clear();
     highlightedCell = null;
     prevScene = null;
+    eyes?.dispose();
+    eyes = null;
+    hauntK = 0;
+    hauntActive = false;
+    hauntFromK = 0;
+    hauntElapsed = SKY_SECONDS;
+    lastEndTick = 0;
+    roomOrder = [];
+    lampReturns.clear();
+    lampsBack.clear();
+    applyHaunt(0, true);
+  };
+
+  // Apply the eased haunt strength to everything that dims or tints with it.
+  function applyHaunt(k: number, force = false): void {
+    if (!force && k === appliedK) return;
+    appliedK = k;
+    backdrop.setHaunt(k);
+    facade?.setHaunt(k);
+    signPart?.setHaunt(k);
+    roofPart?.setHaunt(k);
+    ambient.color.copy(calmAmbient).lerp(hauntAmbient, k);
+    (scene.background as THREE.Color).copy(calmBackground).lerp(hauntBackground, k);
+  }
+  const setHauntTarget = (active: boolean): void => {
+    if (active === hauntActive) return;
+    hauntActive = active;
+    if (active) lampsBack.clear();
+    if (reducedMotion) {
+      hauntK = active ? 1 : 0;
+      hauntElapsed = SKY_SECONDS;
+      return;
+    }
+    hauntFromK = hauntK;
+    hauntDir = active ? 1 : -1;
+    hauntElapsed = 0;
   };
 
   // Frame the whole building with a small margin: about 70% of the panel height, fixed elevation.
@@ -321,6 +376,39 @@ export function createHotel(
       else eggScale = easterEggLightScale(eggElapsed);
     }
     celebration?.tick(dt);
+    // Haunt strength eases over SKY_SECONDS toward the target.
+    if (hauntElapsed < SKY_SECONDS) {
+      hauntElapsed += dt;
+      const m = hauntMix(hauntElapsed, hauntDir);
+      hauntK = hauntDir > 0 ? hauntFromK + (1 - hauntFromK) * m : hauntFromK * m;
+    }
+    applyHaunt(hauntK);
+    // Lamps: all out with the haunt; after it ends they come back one by one (lampReturnDelay apart).
+    for (const [id, part] of roomParts) {
+      const at = lampReturns.get(id);
+      if (at !== undefined && now < at) {
+        part.setHaunted(1, 0);
+        continue;
+      }
+      if (at !== undefined) {
+        lampReturns.delete(id);
+        lampsBack.add(id);
+        part.setHaunted(0, 0);
+        const where = roomPositions.get(id);
+        if (part.lampLevel > 0) part.popLamp();
+        if (where && part.lampLevel > 0) particles.emit('sparkle', { x: where.x, y: where.y, z: where.z + 1.2 }, 24);
+        continue;
+      }
+      part.setHaunted(lampsBack.has(id) ? 0 : hauntK, 0);
+    }
+    if (eyes) {
+      if (hauntActive) {
+        for (const [cell, part] of slotParts) eyes.setMode(cell, part.hidden ? 'off' : 'red');
+      } else {
+        eyes.setAllModes('off');
+      }
+      eyes.tick(dt);
+    }
     const lightScale = eggScale * (celebration?.lightScale ?? 1);
     for (const p of roomParts.values()) p.tick(now, lightScale);
     // An Empty_Slot disappears once the widening Room reaches it, and comes back when the Room narrows.
@@ -394,6 +482,23 @@ export function createHotel(
         }
         wideRooms.set(room.id, { span, covered });
       }
+      // One pair of eyes per Slot: inside the window of a Room, in front of the shutters of an Empty_Slot.
+      eyes = createEyesPart(
+        building,
+        allSlots(level.grid).map((slot) => {
+          const pos = slotPositions.get(slot.cell)!;
+          const isRoom = byCell.has(slot.cell);
+          return {
+            cell: slot.cell,
+            position: new THREE.Vector3(pos.x, pos.y + (isRoom ? 0.52 : 0.25), pos.z + (isRoom ? -1.1 : 1.5)),
+          };
+        }),
+      );
+      eyes.setReducedMotion(reducedMotion);
+      roomOrder = level.rooms
+        .slice()
+        .sort((a, b) => slotIndex(cellToSlot(a.cell).col, cellToSlot(a.cell).floor) - slotIndex(cellToSlot(b.cell).col, cellToSlot(b.cell).floor))
+        .map((r) => r.id);
       buildingCentreX = (facade.bounds.min.x + facade.bounds.max.x) / 2;
       pivot.position.set(buildingCentreX, 0, 0);
       building.position.set(-buildingCentreX, 0, 0);
@@ -424,6 +529,14 @@ export function createHotel(
       }
     },
     update(state: SceneState): void {
+      // The haunting: ease the sky and lamps, open or close the eyes, and queue the lamp return.
+      if (state.haunted.endTick > lastEndTick) {
+        lastEndTick = state.haunted.endTick;
+        if (!reducedMotion) {
+          roomOrder.forEach((id, i) => lampReturns.set(id, clock.elapsedTime + lampReturnDelay(i)));
+        }
+      }
+      setHauntTarget(state.haunted.active);
       if (state.easterEggFlickerTick > lastEggTick) {
         lastEggTick = state.easterEggFlickerTick;
         if (!reducedMotion) eggElapsed = 0;
@@ -505,6 +618,13 @@ export function createHotel(
     },
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
+      if (on) {
+        // End states at once: haunt fully in or out, no lamp queue.
+        hauntK = hauntActive ? 1 : 0;
+        hauntElapsed = SKY_SECONDS;
+        lampReturns.clear();
+      }
+      eyes?.setReducedMotion(on);
       for (const p of roomParts.values()) p.setReducedMotion(on);
       for (const p of guestParts.values()) p.setReducedMotion(on);
       signPart?.setReducedMotion(on);

@@ -93,7 +93,8 @@ describe('createBackdropPart', () => {
     let silhouetteOrFog = 0;
     group.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && (m.material as THREE.Material).opacity < 1) silhouetteOrFog++;
+      // The Haunt_Sky plane is faded in only while the Hotel is haunted (Haunting task 5); it is clear when calm.
+      if (m.isMesh && m.name !== 'haunt-sky' && (m.material as THREE.Material).opacity < 1) silhouetteOrFog++;
     });
     expect(silhouetteOrFog).toBe(0); // no dark silhouettes, no fog bands
     part.dispose();

@@ -65,7 +65,7 @@ Rules that apply to every task below (not repeated in each one):
 
 ### Section 2: The haunted hotel, look and sound
 
-- [ ] 5. Haunt curves, haunted sky, lamps out and red eyes
+- [x] 5. Haunt curves, haunted sky, lamps out and red eyes
   - Create `src/ui/hotel/haunt.ts` (pure): the timing constants and `hauntMix`, `figureRise`, `lampReturnDelay`, `stormFlash`, `loopFlicker`, `loopPose` from the design.
   - Add the haunted Palette entries to `src/ui/hotel/palette.ts`. In `parts/backdrop.ts` add `setHaunt(k)`; in `parts/room.ts` add `setHaunted(k, flicker)` that forces lamps off; dim the Light_String and Sign in `facade.ts` and `roof.ts` with `k`.
   - Create `parts/eyes.ts` (one pair per Slot, `sleepy`, `red` and `off` modes, blink 2 to 5 s). In `Hotel.ts` ease `hauntK` over 0.5 s from `haunted.active`, open Red_Eyes in every unlit window, and show the end state at once under reduced motion.

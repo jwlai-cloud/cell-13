@@ -17,6 +17,14 @@ export const PALETTE = {
   outline: 0x3b1d5a,
   paper: 0xf6ecd2,
   inkRed: 0x8c1c13,
+  // Haunted state only (Haunting design, Palette additions).
+  hauntSkyTop: 0x24060f,
+  hauntSkyBottom: 0x5a1020,
+  shadowFigure: 0x12040a,
+  shadowEyes: 0xffffff,
+  redEyes: 0xff3b30,
+  hauntInk: 0xc4161c,
+  brassPlate: 0xc9a24b,
 } as const;
 
 /** Palette colours that cover large surfaces. Each must keep a relative luminance of at least 0.03. */
@@ -35,6 +43,13 @@ export const LARGE_SURFACE_COLORS: readonly number[] = [
 export const DUSK_MIX = 0.72;
 /** How far a lit surface is warmed toward lit orange. */
 export const WARM_MIX = 0.3;
+
+/** WCAG contrast ratio of two 0xRRGGBB colours (1 to 21). */
+export function contrastRatio(a: number, b: number): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
 
 /** `#rrggbb` for CSS and canvas drawing. */
 export function cssHex(color: number): string {

@@ -96,6 +96,12 @@ describe('import boundary', () => {
     expect(scan(['ui/hotel', 'ui/ledger'], renderLayerViolations)).toEqual([]);
   });
 
+  it('src/ui/hotel/haunt.ts is pure (no three, ui, audio, window., document.)', () => {
+    const source = SOURCES[`${SRC}/ui/hotel/haunt.ts`];
+    expect(source).toBeDefined();
+    expect(pureLayerViolations(`${SRC}/ui/hotel/haunt.ts`, source!)).toEqual([]);
+  });
+
   it('src/audio/score.ts has no AudioContext, window. or document.', () => {
     const source = SOURCES[`${SRC}/audio/score.ts`];
     expect(source).toBeDefined();

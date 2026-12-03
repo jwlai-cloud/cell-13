@@ -25,6 +25,18 @@ export type RoomPart = {
   bounce(): void;
   /** The lamp pops on (Room lights). Starts on the next tick. No-op under reduced motion. */
   popLamp(): void;
+  /**
+   * Haunted look. `k` (0..1) forces the lamp out: at 1 the Room shows its dusky unlit colours whatever its
+   * value. `flicker` (0 for none, else 0.4..0.9) is the wall-light level of a Loop_Room. Cell values, `lit`
+   * and the plate text are untouched.
+   */
+  setHaunted(k: number, flicker: number): void;
+  /** Current haunt strength 0..1. */
+  readonly hauntedK: number;
+  /** Current wall-light flicker level (0 when none). */
+  readonly wallLight: number;
+  /** Lamp strength right now: the glow of the Room's lamp after the haunt override (0 when out). */
+  readonly lampLevel: number;
   /** World position of the Room's centre (used by the Hotel root to place Guests). */
   readonly position: THREE.Vector3;
   /** Show or hide the bright outline frame around the Slot (selected Cell). Works for Empty_Slots too. */
@@ -441,22 +453,38 @@ export function createRoomPart(
   let phase = 0;
   for (let i = 0; i < roomId.length; i++) phase += roomId.charCodeAt(i) * (i + 1);
 
+  // Haunted override: `hauntK` pulls every lamp out, `flickerLevel` is the Loop_Room wall light.
+  let hauntK = 0;
+  let flickerLevel = 0;
+  let lampNow = 0;
+  let lastFactor = 1;
   const apply = (factor: number): void => {
-    const lit = baseIntensity > 0;
+    lastFactor = factor;
+    const lampOn = 1 - hauntK;
+    const lit = baseIntensity > 0 && lampOn > 0;
     const k = Math.min(1, baseIntensity / GLOW_MAX);
-    windowMat.emissiveIntensity = lit ? baseIntensity * 0.6 * factor : 0;
+    const f = factor * lampOn;
+    lampNow = baseIntensity > 0 ? baseIntensity * lampOn : 0;
+    windowMat.emissiveIntensity = lit ? baseIntensity * 0.6 * f : 0;
     // Wallpaper and floor: dusky tone while unlit, full colour plus an emissive lift while lit.
-    wallMat.color.copy(lit ? wallFull : wallDusk);
-    floorMat.color.copy(lit ? floorFull : floorDusk);
-    wallMat.emissiveIntensity = lit ? (0.3 + 0.25 * k) * factor : 0;
-    floorMat.emissiveIntensity = lit ? (0.2 + 0.15 * k) * factor : 0;
+    if (baseIntensity > 0) {
+      wallMat.color.copy(wallFull).lerp(wallDusk, hauntK);
+      floorMat.color.copy(floorFull).lerp(floorDusk, hauntK);
+    } else {
+      wallMat.color.copy(wallDusk);
+      floorMat.color.copy(floorDusk);
+    }
+    // A Loop_Room's wall light flickers at a fixed low level while haunted (never above 0.45 emissive).
+    const wallFlicker = flickerLevel > 0 ? flickerLevel * 0.5 * hauntK : 0;
+    wallMat.emissiveIntensity = (baseIntensity > 0 ? (0.3 + 0.25 * k) * f : 0) + wallFlicker;
+    floorMat.emissiveIntensity = baseIntensity > 0 ? (0.2 + 0.15 * k) * f : 0;
     for (const m of glowMats) {
       m.emissive.set(k > 0.5 ? PALETTE.litPink : PALETTE.litOrange);
-      m.emissiveIntensity = lit ? (0.9 + 0.7 * k) * factor : 0;
+      m.emissiveIntensity = lit ? (0.9 + 0.7 * k) * f : 0;
     }
-    glowMat.opacity = lit ? (0.3 + 0.25 * k) * factor : 0;
-    labelMat.color.setScalar(lit ? 1 : options.empty ? 0.42 : 0.55);
-    const amount = lit ? 1 : 0;
+    glowMat.opacity = lit ? (0.3 + 0.25 * k) * f : 0;
+    labelMat.color.setScalar(baseIntensity > 0 && lampOn > 0.5 ? 1 : options.empty ? 0.42 : 0.55);
+    const amount = baseIntensity > 0 ? lampOn : 0;
     if (amount !== propsLit) {
       propsLit = amount;
       for (const p of props) p.setLit(amount);
@@ -466,6 +494,23 @@ export function createRoomPart(
 
   return {
     position: position.clone(),
+    setHaunted(k: number, flicker: number): void {
+      const nextK = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0));
+      const nextFlicker = Math.min(1, Math.max(0, Number.isFinite(flicker) ? flicker : 0));
+      if (nextK === hauntK && nextFlicker === flickerLevel) return;
+      hauntK = nextK;
+      flickerLevel = nextFlicker;
+      apply(lastFactor);
+    },
+    get hauntedK(): number {
+      return hauntK;
+    },
+    get wallLight(): number {
+      return flickerLevel;
+    },
+    get lampLevel(): number {
+      return lampNow;
+    },
     setHighlight(on: boolean): void {
       highlighted = on;
       highlight.visible = on;

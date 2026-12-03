@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LARGE_SURFACE_COLORS,
   PALETTE,
+  contrastRatio,
   cssHex,
   relativeLuminance,
 } from '../../../../src/ui/hotel/palette';
@@ -44,5 +45,35 @@ describe('Hotel palette (Charm 9.1, 9.2, 9.3)', () => {
     expect(relativeLuminance(0x000000)).toBe(0);
     expect(relativeLuminance(0xffffff)).toBeCloseTo(1, 6);
     expect(cssHex(0x00ff0a)).toBe('#00ff0a');
+  });
+
+  it('has the haunted entries from the design table', () => {
+    expect(PALETTE.hauntSkyTop).toBe(0x24060f);
+    expect(PALETTE.hauntSkyBottom).toBe(0x5a1020);
+    expect(PALETTE.shadowFigure).toBe(0x12040a);
+    expect(PALETTE.shadowEyes).toBe(0xffffff);
+    expect(PALETTE.redEyes).toBe(0xff3b30);
+    expect(PALETTE.hauntInk).toBe(0xc4161c);
+    expect(PALETTE.brassPlate).toBe(0xc9a24b);
+  });
+
+  it('only the Haunt sky and the Shadow figure fall below the luminance floor', () => {
+    const below = Object.entries(PALETTE)
+      .filter(([, c]) => relativeLuminance(c) < 0.03)
+      .map(([k]) => k)
+      .sort();
+    // Outline is a thin line colour and never a large surface (Charm 9.1).
+    expect(below.filter((k) => k !== 'outline')).toEqual(['hauntSkyBottom', 'hauntSkyTop', 'shadowFigure']);
+  });
+
+  it('keeps the Room, ghost and Red_Eyes colours at luminance 0.03 or more', () => {
+    for (const c of [PALETTE.redEyes, PALETTE.ghostMint, PALETTE.ghostCyan, PALETTE.wallPlum, PALETTE.wallTeal, PALETTE.unlitDusk]) {
+      expect(relativeLuminance(c), cssHex(c)).toBeGreaterThanOrEqual(0.03);
+    }
+  });
+
+  it('gives the haunt ink a contrast of at least 4.5 on the paper', () => {
+    expect(contrastRatio(PALETTE.hauntInk, PALETTE.paper)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(0, 0xffffff)).toBeCloseTo(21, 6);
   });
 });

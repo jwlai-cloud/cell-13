@@ -21,6 +21,8 @@ export type FacadePart = {
   /** Advance the lantern flicker. `timeSec` is wall-clock seconds. */
   tick(timeSec: number, lightScale?: number): void;
   setReducedMotion(on: boolean): void;
+  /** Dim the lantern toward the haunted look. `k` 0 is calm, 1 is fully haunted (a quarter strength). */
+  setHaunt(k: number): void;
   /** World box of the whole building, roof, chimneys, lantern and the room for the roof Sign. */
   readonly bounds: THREE.Box3;
   /** Where the roof Sign sits (centre of its board). */
@@ -255,10 +257,13 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
 
   let reducedMotion = false;
   let intensity = 1.1;
+  let hauntDim = 1;
+  let lastK = 1;
   const apply = (k: number): void => {
-    intensity = 1.1 * k;
+    lastK = k;
+    intensity = 1.1 * k * hauntDim;
     lanternLight.intensity = intensity;
-    lanternMat.emissiveIntensity = 1.6 * Math.min(1.3, k);
+    lanternMat.emissiveIntensity = 1.6 * Math.min(1.3, k) * hauntDim;
   };
 
   return {
@@ -274,6 +279,11 @@ export function createFacadePart(scene: THREE.Object3D, options: FacadeOptions):
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
       if (on) apply(1);
+    },
+    setHaunt(k: number): void {
+      const c = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0));
+      hauntDim = 1 - 0.75 * c;
+      apply(reducedMotion ? 1 : lastK);
     },
     get lanternIntensity(): number {
       return intensity;

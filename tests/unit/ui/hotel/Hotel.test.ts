@@ -104,3 +104,39 @@ describe('Hotel Level 3 solve (Charm 20.8, 20.9)', () => {
     expect(hotelSource).toContain('.filter((p) => !p.hidden)');
   });
 });
+
+
+describe('Hotel haunting (Haunting 3.1, 3.2, 3.8, 3.9, 3.11, 6)', () => {
+  it('eases the haunt strength with hauntMix and applies it to the sky, facade, sign and light string', () => {
+    expect(hotelSource).toContain('hauntMix(hauntElapsed, hauntDir)');
+    expect(hotelSource).toContain('backdrop.setHaunt(k)');
+    expect(hotelSource).toContain('facade?.setHaunt(k)');
+    expect(hotelSource).toContain('signPart?.setHaunt(k)');
+    expect(hotelSource).toContain('roofPart?.setHaunt(k)');
+  });
+
+  it('turns the haunt on and off from haunted.active', () => {
+    expect(hotelSource).toContain('setHauntTarget(state.haunted.active)');
+  });
+
+  it('opens Red_Eyes in every window while haunted and closes them after', () => {
+    expect(hotelSource).toContain("part.hidden ? 'off' : 'red'");
+    expect(hotelSource).toContain("eyes.setAllModes('off')");
+  });
+
+  it('shows the haunted end state at once under reduced motion', () => {
+    expect(hotelSource).toContain('hauntK = active ? 1 : 0');
+    expect(hotelSource).toContain('if (!reducedMotion) {\n          roomOrder.forEach');
+  });
+
+  it('brings the lamps back one by one with lampReturnDelay, a pop and sparkles', () => {
+    expect(hotelSource).toContain('lampReturnDelay(i)');
+    expect(hotelSource).toContain('part.popLamp()');
+    expect(hotelSource).toContain("particles.emit('sparkle'");
+  });
+
+  it('overrides lamps through the Room part, never through cell values', () => {
+    expect(hotelSource).toContain('part.setHaunted(');
+    expect(hotelSource).not.toContain('evaluate(');
+  });
+});

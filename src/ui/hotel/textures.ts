@@ -149,12 +149,15 @@ export function makeShingleTexture(): THREE.CanvasTexture {
 }
 
 /** Vertical violet-to-indigo sky gradient (stars are drawn separately and twinkle). */
-export function makeSkyTexture(): THREE.CanvasTexture {
+export function makeSkyTexture(
+  top: number = PALETTE.skyTop,
+  bottom: number = PALETTE.skyBottom,
+): THREE.CanvasTexture {
   const { canvas, ctx } = makeCanvas(64, 512);
   if (ctx) {
     const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, cssHex(PALETTE.skyTop));
-    g.addColorStop(1, cssHex(PALETTE.skyBottom));
+    g.addColorStop(0, cssHex(top));
+    g.addColorStop(1, cssHex(bottom));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 512);
   }

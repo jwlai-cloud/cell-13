@@ -10,6 +10,10 @@ export type BackdropPart = {
   setReducedMotion(on: boolean): void;
   /** Brighten the sky for a Lightning flash. 0 is normal, 1 is full flash. */
   setFlash(k: number): void;
+  /** Mix the sky, stars and moon toward the Haunt_Sky. 0 is the calm look, 1 the full haunted look. */
+  setHaunt(k: number): void;
+  /** Current haunt mix 0..1. Exposed for tests. */
+  readonly haunt: number;
   /** Centre of the moon disc in world space (the bats circle it). */
   readonly moonPosition: THREE.Vector3;
   /** Move the moon (the Hotel puts it in the upper right of the view, clear of the roof). */
@@ -93,6 +97,14 @@ export function createBackdropPart(scene: THREE.Object3D): BackdropPart {
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, fog: false });
   addPlane(140, 70, 0, 28, HORIZON_Z - 3, skyMat);
 
+  // Haunt sky: a deep red-black gradient plane just in front of the calm sky, faded in by `setHaunt`.
+  const hauntTex = makeSkyTexture(PALETTE.hauntSkyTop, PALETTE.hauntSkyBottom);
+  textures.push(hauntTex);
+  const hauntMat = new THREE.MeshBasicMaterial({ map: hauntTex, fog: false, transparent: true, opacity: 0, depthWrite: false });
+  const hauntSky = addPlane(140, 70, 0, 28, HORIZON_Z - 2.95, hauntMat);
+  hauntSky.name = 'haunt-sky';
+  hauntSky.visible = false;
+
   // Stars: a fixed set of points with a per-star phase, twinkling in the vertex shader.
   const rand = seeded(77);
   const positions = new Float32Array(STAR_COUNT * 3);
@@ -147,7 +159,27 @@ export function createBackdropPart(scene: THREE.Object3D): BackdropPart {
   scene.add(group);
 
   let reducedMotion = false;
+  let hauntK = 0;
+  let flashK = 0;
+  const calmStars = new THREE.Color(PALETTE.moonCream);
+  const hauntStars = new THREE.Color(PALETTE.redEyes).multiplyScalar(0.6);
+  const calmMoon = new THREE.Color().setScalar(MOON_BRIGHTNESS);
+  const hauntMoon = new THREE.Color(0xff8a7a).multiplyScalar(MOON_BRIGHTNESS * 0.85);
+  const applySky = (): void => {
+    skyMat.color.setScalar(1 + 0.5 * flashK);
+    hauntMat.color.setScalar(1 + 0.5 * flashK);
+  };
   return {
+    get haunt(): number {
+      return hauntK;
+    },
+    setHaunt(k: number): void {
+      hauntK = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0));
+      hauntMat.opacity = hauntK;
+      hauntSky.visible = hauntK > 0;
+      (starMat.uniforms['uColor']!.value as THREE.Color).copy(calmStars).lerp(hauntStars, hauntK);
+      moonMat.color.copy(calmMoon).lerp(hauntMoon, hauntK);
+    },
     get moonPosition(): THREE.Vector3 {
       return moon.position;
     },
@@ -164,7 +196,8 @@ export function createBackdropPart(scene: THREE.Object3D): BackdropPart {
       if (on) starMat.uniforms['uTime']!.value = 0;
     },
     setFlash(k: number): void {
-      skyMat.color.setScalar(1 + 0.5 * k);
+      flashK = k;
+      applySky();
     },
     dispose(): void {
       scene.remove(group);

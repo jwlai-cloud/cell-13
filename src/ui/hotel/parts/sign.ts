@@ -10,6 +10,8 @@ export type SignPart = {
   /** Advance the pulse. `timeSec` is wall-clock seconds. Holds steady while reduced motion is on. */
   tick(timeSec: number, lightScale?: number): void;
   setReducedMotion(on: boolean): void;
+  /** Dim the sign toward the haunted look. It stays readable: at k = 1 it is still at 40% brightness. */
+  setHaunt(k: number): void;
   /** Current brightness multiplier, 0.75 to 1. Exposed for tests and for the Easter egg. */
   readonly brightness: number;
   dispose(): void;
@@ -117,7 +119,11 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
 
   let reducedMotion = false;
   let brightness = 1;
-  const apply = (b: number): void => {
+  let hauntDim = 1;
+  let lastB = 1;
+  const apply = (raw: number): void => {
+    lastB = raw;
+    const b = raw * hauntDim;
     brightness = b;
     faceMat.color.setScalar(b);
     goldMat.emissiveIntensity = 0.35 * b;
@@ -134,6 +140,11 @@ export function createSignPart(scene: THREE.Object3D, position: THREE.Vector3): 
     setReducedMotion(on: boolean): void {
       reducedMotion = on;
       if (on) apply(1);
+    },
+    setHaunt(k: number): void {
+      const c = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0));
+      hauntDim = 1 - 0.6 * c;
+      apply(reducedMotion ? 1 : lastB);
     },
     get brightness(): number {
       return brightness;

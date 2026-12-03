@@ -22,6 +22,10 @@ export type RoofPart = {
   /** Advance every animation. `timeSec` is wall-clock seconds. Does nothing under reduced motion. */
   tick(timeSec: number): void;
   setReducedMotion(on: boolean): void;
+  /** Dim the Light_String toward the haunted look. `k` 0 is calm, 1 is fully haunted (bulbs at 15%). */
+  setHaunt(k: number): void;
+  /** Current bulb dimming multiplier, 1 calm to 0.15 haunted. */
+  readonly bulbDim: number;
   readonly bulbCount: number;
   readonly batCount: number;
   readonly puffCount: number;
@@ -166,7 +170,10 @@ export function createRoofPart(parent: THREE.Object3D, options: RoofOptions): Ro
 
   parent.add(group);
 
+  let bulbDim = 1;
+  let lastTime = 0;
   const pose = (timeSec: number): void => {
+    lastTime = timeSec;
     for (let i = 0; i < puffs.length; i++) {
       const { u, scale } = puffState(timeSec, i);
       const p = puffs[i]!;
@@ -187,7 +194,7 @@ export function createRoofPart(parent: THREE.Object3D, options: RoofOptions): Ro
       tmpScale.setScalar(0.8 + 0.4 * b);
       tmpMatrix.compose(bulbPos[i]!, identity, tmpScale);
       mesh.setMatrixAt(i, tmpMatrix);
-      tmpColour.copy(baseColours[i]!).multiplyScalar(0.55 + 0.9 * b);
+      tmpColour.copy(baseColours[i]!).multiplyScalar((0.55 + 0.9 * b) * bulbDim);
       mesh.setColorAt(i, tmpColour);
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -201,6 +208,14 @@ export function createRoofPart(parent: THREE.Object3D, options: RoofOptions): Ro
     bulbCount: bulbs,
     batCount: bats.length,
     puffCount: puffs.length,
+    get bulbDim(): number {
+      return bulbDim;
+    },
+    setHaunt(k: number): void {
+      const c = Math.min(1, Math.max(0, Number.isFinite(k) ? k : 0));
+      bulbDim = 1 - 0.85 * c;
+      pose(lastTime);
+    },
     tick(timeSec: number): void {
       if (reducedMotion) return;
       pose(timeSec);
