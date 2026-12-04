@@ -2,6 +2,22 @@
 
 A dated, truthful record of the prompts, decisions, bugs and surprises in building Cell 13 with Kiro. Entries record only things that happened. Dates are local time (AWST).
 
+`handovers/` is a local folder of the owner's briefs (one Markdown file per pass). It is not committed; the entries below name the brief each pass came from.
+
+## At a glance
+
+- Specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`: living-cells (59 tasks), charm (30), haunting (12), mansion (10) and more-rounds (11), 122 tasks in all. more-rounds was written after the build to document two brief-driven passes.
+- Steering: 5 files in `.kiro/steering/` (product, tech, structure, visual-design, auditor-voice).
+- Hooks: 2 in `.kiro/hooks/`: the evaluator property tests on save of an evaluator file, and the stored-solution check on save of a level file.
+- MCP: the chrome-devtools server as the Browser_Checker, used to play and screenshot every level.
+- Tests: 42 fast-check property-test files written from the numbered correctness properties in the designs; `npm test` runs 152 files with 1450 tests.
+- Both Kiro IDE and Kiro CLI were used.
+- Four entries worth reading:
+  - [Task 1.7: hooks](#task-17-hooks-commit-6f86789): researching the hook file format and choosing the hook filters.
+  - [Task 3.21: Static tests](#task-321-static-tests-2026-12-02-kiro-cli): the no-dynamic-code and import-boundary tests that keep the evaluator pure.
+  - [Bug fix: constant buzz](#bug-fix-constant-buzz-2026-12-02-kiro-cli): a mistake that shipped because the sound was never heard in a browser check.
+  - [Charm task 30: Frame rates](#charm-task-30-frame-rates-documentation-deploy-and-stop-2026-12-02-kiro-cli): how the frame rates were measured and what the 120 fps cap does and does not show.
+
 Provenance note (updated 2026-12-03, Mansion task 9): the title backdrop `public/concept-art.jpg` is AI-generated concept art made by the author, resized from `docs/reference/cell-13.png` (which stays uncommitted). Everything else the game shows or plays is generated in code, apart from the credited CC0 KayKit models and the OFL fonts. The fonts are Caveat (The Caveat Project Authors), IM Fell English (Igino Marini) and JetBrains Mono (The JetBrains Mono Project Authors), all SIL Open Font License 1.1, credited in `public/fonts/CREDITS.md` (added 2026-12-03, play-test 16).
 
 ## 2026-12-01: Spec 1 (living-cells), tasks 1.1 to 1.5
