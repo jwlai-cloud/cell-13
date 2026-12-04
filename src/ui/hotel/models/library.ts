@@ -1,6 +1,7 @@
 // Model_Library loader (Mansion design, Component F). Loads every Model_Manifest entry in parallel with an
 // injected load function, so tests run with no network and no WebGL. It never throws or rejects: a file
-// that fails is listed in `missing` with one console warning, and the Game goes on without it.
+// that fails, or that has not arrived after MODEL_LOAD_TIMEOUT_MS, is listed in `missing` with one console
+// warning, and the Game goes on without it. A stalled request therefore cannot keep Start disabled.
 import type { Object3D } from 'three';
 import type { ModelEntry, ModelRole } from './manifest';
 
@@ -20,11 +21,15 @@ export type ProgressFn = (done: number, total: number) => void;
 /** Library with nothing in it and nothing missing (before loading finishes, or for a manifest-free test). */
 export const EMPTY_MODEL_LIBRARY: ModelLibrary = { get: () => null, missing: [] };
 
+/** A model that has not loaded after this many milliseconds counts as missing (handover 20, A9). */
+export const MODEL_LOAD_TIMEOUT_MS = 10_000;
+
 export function loadModelLibrary(
   manifest: readonly ModelEntry[],
   base: string,
   load: LoadFn,
   onProgress?: ProgressFn,
+  timeoutMs: number = MODEL_LOAD_TIMEOUT_MS,
 ): Promise<ModelLibrary> {
   const total = manifest.length;
   let done = 0;
@@ -44,7 +49,13 @@ export function loadModelLibrary(
     } catch (error) {
       job = Promise.reject(error);
     }
-    return job
+    // Race the load against the timeout. A load that finishes after the timeout is ignored.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`no answer after ${timeoutMs} ms`)), timeoutMs);
+    });
+    return Promise.race([job, timeout])
+      .finally(() => clearTimeout(timer))
       .then((object) => {
         if (!object) throw new Error('the load function returned no object');
         return object;

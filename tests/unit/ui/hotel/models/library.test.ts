@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMPTY_MODEL_LIBRARY, loadModelLibrary, type LoadFn } from '../../../../../src/ui/hotel/models/library';
+import { EMPTY_MODEL_LIBRARY, loadModelLibrary, MODEL_LOAD_TIMEOUT_MS, type LoadFn } from '../../../../../src/ui/hotel/models/library';
 import { MODEL_MANIFEST, type ModelEntry } from '../../../../../src/ui/hotel/models/manifest';
 
 // A fake load function: no network, no WebGL. Each URL resolves with a named Group unless listed as failing.
@@ -115,5 +115,64 @@ describe('Model_Manifest', () => {
       expect(entry.file.endsWith('.gltf'), entry.role).toBe(true);
       expect(entry.fitHeight, entry.role).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('loadModelLibrary with a stalled request (handover 20, A9)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Loads every URL at once, except `stalled`, which never answers until `release` is called. */
+  function stallingLoad(stalled: string) {
+    let release: (o: THREE.Object3D) => void = () => {};
+    const load: LoadFn = (url) => {
+      if (url.endsWith(stalled)) return new Promise((resolve) => (release = resolve));
+      return Promise.resolve(new THREE.Group());
+    };
+    return { load, release: (o: THREE.Object3D) => release(o) };
+  }
+
+  it('counts a request with no answer after 10 s as missing, so progress reaches the total and Start enables', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { load } = stallingLoad('crypt.gltf');
+    const calls: Array<[number, number]> = [];
+    let library: Awaited<ReturnType<typeof loadModelLibrary>> | null = null;
+    void loadModelLibrary(SMALL, '', load, (done, total) => calls.push([done, total])).then((l) => (library = l));
+    await vi.advanceTimersByTimeAsync(MODEL_LOAD_TIMEOUT_MS - 1);
+    expect(library).toBeNull();
+    expect(calls[calls.length - 1]).toEqual([2, 3]);
+    await vi.advanceTimersByTimeAsync(2);
+    expect(MODEL_LOAD_TIMEOUT_MS).toBe(10_000);
+    expect(calls[calls.length - 1]).toEqual([3, 3]);
+    expect(library!.missing).toEqual(['crypt']);
+    expect(library!.get('crypt')).toBeNull();
+    expect(library!.get('bed')).not.toBeNull();
+  });
+
+  it('ignores an answer that comes after the timeout', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { load, release } = stallingLoad('crypt.gltf');
+    const calls: Array<[number, number]> = [];
+    const pending = loadModelLibrary(SMALL, '', load, (done, total) => calls.push([done, total]));
+    await vi.advanceTimersByTimeAsync(MODEL_LOAD_TIMEOUT_MS + 1);
+    const library = await pending;
+    release(new THREE.Group());
+    await vi.advanceTimersByTimeAsync(1);
+    expect(library.get('crypt')).toBeNull();
+    expect(calls.filter(([d]) => d === 3)).toHaveLength(1);
+  });
+
+  it('still loads a slow model that answers before the timeout', async () => {
+    vi.useFakeTimers();
+    const { load, release } = stallingLoad('crypt.gltf');
+    const pending = loadModelLibrary(SMALL, '', load);
+    await vi.advanceTimersByTimeAsync(MODEL_LOAD_TIMEOUT_MS - 100);
+    release(new THREE.Group());
+    const library = await pending;
+    expect(library.missing).toEqual([]);
+    expect(library.get('crypt')).not.toBeNull();
   });
 });
