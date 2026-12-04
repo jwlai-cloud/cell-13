@@ -7,10 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Read-only by default. Only the deploy job may write to Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -34,8 +33,6 @@ jobs:
       # Vite base is /cell-13/ (set in vite.config.ts).
       - run: npm run build
 
-      - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
@@ -43,9 +40,16 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Reads the Pages settings, so it runs here where the Pages permission is.
+      - uses: actions/configure-pages@v5
+
       - id: deployment
         uses: actions/deploy-pages@v4
