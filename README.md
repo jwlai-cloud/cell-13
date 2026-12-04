@@ -2,9 +2,26 @@
 
 A haunted hotel is run from its reception desk: every formula you write builds the hotel, and every spreadsheet error becomes a haunting you can use.
 
-Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein category). The left side of the screen is the hotel's reception desk: a rack of brass room keys, one key per cell, with a formula bar and brass buttons under it. The right side is a small 3D hotel. What you write at the desk decides which rooms light up, which corridors exist, and where the guests go.
+![Level 6, The Tower, solved: the rooms in column A are lit, the tower adds up to 8 and the roof reads 12](docs/screenshots/rounds-level6-solved.png)
+
+![Level 7, The Séance, haunted at the start: red sky, red eyes in the windows and the pink loop ring](docs/screenshots/rounds-level7-start.png)
 
 **Play online:** https://jwlai-cloud.github.io/cell-13/
+
+Demo video: see the Devpost page
+
+Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein category). The left side of the screen is the hotel's reception desk: a rack of brass room keys, one key per cell, with a formula bar and brass buttons under it. The right side is a small 3D hotel. What you write at the desk decides which rooms light up, which corridors exist, and where the guests go.
+
+## How Kiro was used
+
+- **Specs**: 5 specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`: living-cells (59 tasks), charm (30), haunting (12), mansion (10) and more-rounds (11), 122 tasks in all. The more-rounds spec was written after the build to document two brief-driven passes; the other four were written before their code.
+- **Steering**: 5 files in `.kiro/steering/` (product, tech, structure, visual design and the Night Auditor's voice).
+- **Hooks**: 2 in `.kiro/hooks/`: the evaluator property tests run when an evaluator file is saved, and the stored-solution check runs when a level file is saved.
+- **MCP**: the chrome-devtools MCP server, which Kiro used to play and screenshot every level in a real browser.
+- **Property-based tests**: 42 fast-check files in `tests/property/`, written from the numbered correctness properties in the design documents. `npm test` runs 152 test files with 1450 tests.
+- **Kiro IDE and Kiro CLI** were both used.
+- **Vibe passes**: play-test notes were turned into fix passes (for example the handover 16 play-test fixes and the handover 19 Menu button), each logged with its prompt.
+- The full record is in [docs/kiro-development.md](docs/kiro-development.md), and the source and licence of every asset is in [docs/asset-provenance.md](docs/asset-provenance.md).
 
 ## Run it locally
 
@@ -14,16 +31,17 @@ You need Node.js and npm.
 npm install     # install dependencies
 npm run dev     # start the dev server, then open the URL it prints
 npm test        # run all unit and property tests once
+npm run build   # type-check and build the static site into dist/
 ```
 
 The game is a static site. It has no backend, no accounts, no API keys and no runtime AI calls.
 
 ## How to play
 
-1. The game opens on the Title_Card ("Cell 13", one line and a **Start** button) over the title backdrop. Start also unlocks sound. A small **Free play** link under Start opens the sandbox: the full 6 by 6 grid with no goals and no Stars.
+1. The game opens on the title card ("Cell 13", one line and a **Start** button) over the title backdrop. Start also unlocks sound. A small **Free play** link under Start opens the sandbox: the full 6 by 6 grid with no goals and no Stars.
 2. Level 1 is guided. The screen dims except for room B2 and its key, a pointing hand shows where to click, and the ghost says each step: click my room, type a number, press Enter. A **Skip tutorial** link is always there. The tutorial runs once per page load.
 3. Select a cell by clicking its room in the hotel, its brass key on the reception desk, or with the arrow keys.
-4. Build the value with the brass Formula_Buttons under the formula bar (each level shows only the buttons it needs: digits for Level 1, `=` for Levels 2 and 3, `=`, `SUM(` and `)` from Level 4) or type it into the formula bar. While a formula that starts with `=` is open, clicking a room types its address (for example `A1`), and dragging from one room to another types a range (for example `A1:C1`). Press **Enter** (the green button or the key) to commit, or **Escape** to throw the edit away. While you type, the hotel shows a faint preview of what Enter will do.
+4. Build the value with the brass formula buttons under the formula bar (each level shows only the buttons it needs: digits for Level 1, `=` for Levels 2 and 3, `=`, `SUM(` and `)` from Level 4) or type it into the formula bar. While a formula that starts with `=` is open, clicking a room types its address (for example `A1`), and dragging from one room to another types a range (for example `A1:C1`). Press **Enter** (the green button or the key) to commit, or **Escape** to throw the edit away. While you type, the hotel shows a faint preview of what Enter will do.
 5. Watch the hotel. A room bound to a cell lights up when that cell holds a number above 0.
 6. Read the instruction line above the key rack. It always says the next thing to do. A wrong try gets a short line from the guest in its speech bubble. **Hint** and **Restart** buttons are always there; the Hint button pulses after two wrong tries or after 20 seconds with no edit, and the hint opens by itself after three wrong tries.
 7. When a level is solved, a "Level complete" card appears with up to three Stars: one for solving, one for solving without a hint and one for solving in under a minute. Missing Stars say why. Some levels end with a small moment of their own first: in Level 3 the porter drops his suitcase and bows, in Level 6 bats circle the tower, and in Level 7 the Night Auditor's shadow rises, tips his hat and sinks. Press **Next room** to move on.
@@ -48,7 +66,7 @@ When a formula loops back on itself (for example `A2` points at `C2`, `B2` at `A
 
 Controls: mouse and keyboard only (click a cell or use the arrow keys, type in the formula bar, **Enter** to commit, **Escape** to cancel). The reception desk has a **Mute** button, a music switch, a volume control and a **Reduced motion** switch, all reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
 
-Menu: the **Menu** button next to Restart asks "Leave this room and go back to the main menu?" with **Stay** (or Escape) and **Main menu**. Stars and the highest level reached are saved in this browser (`localStorage` key `cell13.progress`), so the Title_Card then offers **Continue (Level N)** and a smaller **Start over**; the cells of an unfinished level are not kept, and a debug URL never saves.
+Menu: the **Menu** button next to Restart asks "Leave this room and go back to the main menu?" with **Stay** (or Escape) and **Main menu**. Stars and the highest level reached are saved in this browser (`localStorage` key `cell13.progress`), so the title card then offers **Continue (Level N)** and a smaller **Start over**; the cells of an unfinished level are not kept, and a debug URL never saves.
 
 ## Debug query
 
@@ -59,7 +77,7 @@ For development and screenshots, the game reads optional URL parameters at load.
 | `level` | `1` to `8` | Start on that level. |
 | `solved` | `0` or `1` | With `1`, apply the level's `storedSolution` before the first render. |
 | `flash` | `0` or `1` | With `1`, force the lightning flash on the first frame. |
-| `title` | `0` or `1` | With `0`, skip the Title_Card and go straight to play. The default is `1`. |
+| `title` | `0` or `1` | With `0`, skip the title card and go straight to play. The default is `1`. |
 | `haunted` | `0` or `1` | With `1`, force the haunted state until the first commit. |
 
 Unknown or invalid values fall back to the defaults (`level=1`, `solved=0`, `flash=0`, `title=1`, `haunted=0`). Example: `http://localhost:5173/cell-13/?title=0&level=3&solved=1`.
@@ -77,7 +95,7 @@ Supported in this version:
 
 Anything else is rejected with a red-ink stamp on the cell that names the problem. That includes negative numbers, decimals, numbers above 999, and references to cells outside the grid. A chain of references that loops back on itself is marked as a cycle, and every cell in or depending on the loop gets the value 0.
 
-Not yet supported (planned for later versions): arithmetic operators, functions other than `SUM` such as `IF`, two-dimensional ranges, text values, undo, save and resume.
+Not yet supported (planned for later versions): arithmetic operators, functions other than `SUM` such as `IF`, two-dimensional ranges, text values, undo. Saving is limited to Stars and the highest level reached: the **Menu** button goes back to the title card, which then offers **Continue (Level N)** and **Start over**; the cells of an unfinished level are not kept.
 
 Formulas are parsed by a hand-written tokenizer and parser. They are never run with `eval`, `Function` or any other dynamic code execution.
 
@@ -101,8 +119,8 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `rooms[].cell` | `CellAddress` | The cell this room is bound to. Must be inside the grid. |
 | `rooms[].position` | `{ col: number; floor: number }` | Where the room sits in the hotel: column from the left and floor from the ground. |
 | `rooms[].span` | `number` (optional) | An odd number of slots (1, 3, 5) the room covers once its cell holds a `SUM`. It is centred on the room's column. The covered slots must be inside the grid and free. Default 1. |
-| `guests[].wish` | `string` (optional) | What the guest says in its speech bubble while its objective is unmet. At most 80 characters. |
 | `guests` | `Array<Guest>` | The guests. Every guest and trait is fixed here; the game never picks them at random. |
+| `guests[].wish` | `string` (optional) | What the guest says in its speech bubble while its objective is unmet. At most 80 characters. |
 | `guests[].id` | `string` | Guest identifier, unique within the level. |
 | `guests[].roomId` | `string` | The room the guest starts in. Must name a room in `rooms`. |
 | `guests[].trait` | `"hat" \| "suitcase" \| "monocle"` | The guest's one visible trait. |
@@ -126,7 +144,7 @@ Each level is a JSON file in `levels/`. The game validates every level when it l
 | `notes.solved` | `string` | Shown on the Level complete card. |
 | `guide` | `object` (optional) | How much the game guides this level. |
 | `guide.mode` | `"steps" \| "nudge" \| "goal"` | `steps` spells out each step in the instruction line, `nudge` shows the opening note, `goal` shows the first unmet goal label. |
-| `guide.buttons` | `Array<"digits" \| "=" \| "SUM(" \| ")">` | Which Formula_Buttons to show. `⌫` and Enter are always shown. |
+| `guide.buttons` | `Array<"digits" \| "=" \| "SUM(" \| ")">` | Which formula buttons to show. `⌫` and Enter are always shown. |
 | `guide.tutorial` | `boolean` (optional) | Run the guided tutorial on this level (Level 1). |
 | `guide.answer` | `string` (optional) | In `goal` mode, the second Hint press shows this text. |
 
@@ -225,7 +243,9 @@ All three are excerpts. A real level file also needs every field in the table ab
 
 ## Disclosure
 
-Concept and visual direction were drafted with ChatGPT and Codex on 13 November 2026, inside the submission period. The design was reviewed and the rules were researched with Claude. Concept images were generated with OpenAI image tools. The title backdrop behind the Title_Card (`public/concept-art.jpg`) is AI-generated concept art made by the author; the other concept images are reference only and are not shipped. Everything else in the game is generated in code, apart from the credited CC0 models below. All game code was written in Kiro.
+Concept and visual direction were drafted with ChatGPT and Codex on 13 November 2026, inside the submission period. The design was reviewed and the rules were researched with Claude. Concept images were generated with OpenAI image tools. The title backdrop behind the title card (`public/concept-art.jpg`) is AI-generated concept art made by the author; the other concept images are reference only and are not shipped. Everything else in the game is generated in code, apart from the credited CC0 models below. All game code was written in Kiro.
+
+Libraries: Three.js at runtime; Vite, TypeScript, Vitest and fast-check for the build and tests.
 
 The 3D furniture and Halloween models under `public/models/` are from **KayKit Furniture Bits 1.0** and **KayKit Halloween Bits 1.0** by Kay Lousberg (KayKit, www.kaylousberg.com), licensed CC0 1.0. See [public/models/CREDITS.md](public/models/CREDITS.md) for the files used.
 
