@@ -536,3 +536,34 @@ describe('audio engine', () => {
     expect(hz.every((h) => h < 440)).toBe(true);
   });
 });
+
+describe('start() when the AudioContext cannot be built (handover 20, A8)', () => {
+  it('resolves false instead of rejecting when the constructor throws', async () => {
+    const engine = createAudioEngine(() => {
+      throw new Error('NotSupportedError');
+    });
+    await expect(engine.start()).resolves.toBe(false);
+    // Later calls do not throw either.
+    expect(() => engine.playSfx('pop')).not.toThrow();
+  });
+
+  it('resolves false when node setup throws, and a later gesture can still start the sound', async () => {
+    const fake = makeFake();
+    let calls = 0;
+    const engine = createAudioEngine(() => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          ...fake.ctx,
+          createGain: () => {
+            throw new Error('InvalidStateError');
+          },
+        } as AudioContextLike;
+      }
+      return fake.ctx;
+    });
+    await expect(engine.start()).resolves.toBe(false);
+    await expect(engine.start()).resolves.toBe(true);
+    expect(calls).toBe(2);
+  });
+});

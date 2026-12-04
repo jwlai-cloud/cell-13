@@ -250,36 +250,42 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
 
   return {
     async start() {
-      if (!ctx) {
-        ctx = createContext();
-        master = ctx.createGain();
-        master.gain.value = masterTarget();
-        master.connect(ctx.destination);
-        if (timers) {
-          const c = ctx;
-          const bus = c.createGain();
-          bus.gain.value = MUSIC_BUS_GAIN;
-          bus.connect(master);
-          music = createMusicScheduler({
-            ctx: c,
-            out: bus,
-            now: () => c.currentTime,
-            setTimer: timers.setInterval,
-            clearTimer: timers.clearInterval,
-          });
-          music.setLitValues(litValues);
-          music.setHaunted(hauntedMusic);
-          music.setEnabled(musicEnabled);
-          music.start();
-        }
-      }
-      if (ctx.state === 'running') return true;
+      // Everything that can throw sits inside the try: a failing AudioContext constructor or node setup
+      // gives false (no sound) instead of an unhandled rejection. The context is kept only once it is
+      // fully set up, so a later gesture can try again.
       try {
+        if (!ctx) {
+          const c = createContext();
+          const out = c.createGain();
+          out.gain.value = masterTarget();
+          out.connect(c.destination);
+          let scheduler: MusicScheduler | null = null;
+          if (timers) {
+            const bus = c.createGain();
+            bus.gain.value = MUSIC_BUS_GAIN;
+            bus.connect(out);
+            scheduler = createMusicScheduler({
+              ctx: c,
+              out: bus,
+              now: () => c.currentTime,
+              setTimer: timers.setInterval,
+              clearTimer: timers.clearInterval,
+            });
+            scheduler.setLitValues(litValues);
+            scheduler.setHaunted(hauntedMusic);
+            scheduler.setEnabled(musicEnabled);
+          }
+          ctx = c;
+          master = out;
+          music = scheduler;
+          music?.start();
+        }
+        if (ctx.state === 'running') return true;
         await ctx.resume();
+        return ctx.state === 'running';
       } catch {
         return false;
       }
-      return ctx.state === 'running';
     },
     setMuted,
     isMuted: () => muted,
