@@ -118,7 +118,9 @@ describe('solve celebration', () => {
     expect(hotelSource).toContain('celebrate(cb: () => void)');
     expect(hotelSource).not.toContain('warm()');
     expect(hotelSource).toContain('whenGuestsSettled');
-    expect(mainSource).toContain('hotel.celebrate(() => game?.completeLevel())');
+    // The celebration then the card run through runSolvedFlow (behaviour tests in levelFlow.test.ts).
+    expect(mainSource).toContain('runSolvedFlow({');
+    expect(mainSource).toContain('completeLevel: () => game?.completeLevel(),');
     expect(mainSource).not.toContain('hotel.warm()');
   });
 });

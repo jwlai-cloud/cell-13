@@ -281,7 +281,7 @@ describe('Menu button and wiring (handover 19)', () => {
   it('main.ts opens the confirm card from Menu, returns focus to Menu and saves progress outside debug', () => {
     expect(mainSource).toContain('onMenu: () => menuConfirm.open(),');
     expect(mainSource).toContain('returnFocus: () => ledgerView.menuButton,');
-    expect(mainSource).toContain('if (hasDebugParams(window.location.search)) return null;');
+    expect(mainSource).toContain('hasDebugParams(window.location.search) ? null : openStorage(window)');
     expect(mainSource).toContain('onProgress: (p) => saveProgress(storage, p),');
   });
 });
