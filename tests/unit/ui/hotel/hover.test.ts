@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { createSlotHover, createSlotPointer, DRAG_CLICK_PX, pickSlot, slotAddressFromHits } from '../../../../src/ui/hotel/hover';
+import { createSlotPointer, DRAG_CLICK_PX, pickSlot, slotAddressFromHits } from '../../../../src/ui/hotel/hover';
 import { createRoomPart } from '../../../../src/ui/hotel/parts/room';
 import hotelSource from '../../../../src/ui/hotel/Hotel.ts?raw';
 import { createFakeDocument } from './fakeCanvas';
@@ -62,7 +62,7 @@ describe('slotAddressFromHits', () => {
   });
 });
 
-describe('createSlotHover', () => {
+describe('createSlotPointer with only a hover callback', () => {
   function fakeElement() {
     const listeners = new Map<string, (e: unknown) => void>();
     return {
@@ -80,7 +80,7 @@ describe('createSlotHover', () => {
     const { camera, hits } = setup();
     const { el, fire } = fakeElement();
     const calls: Array<string | null> = [];
-    const hover = createSlotHover(el, () => camera, () => hits, (a) => calls.push(a));
+    const hover = createSlotPointer(el, () => camera, () => hits, { hover: (a) => calls.push(a) });
     const left = new THREE.Vector3(-2, 0, 1.3).project(camera);
     const move = { clientX: ((left.x + 1) / 2) * 1600, clientY: ((1 - left.y) / 2) * 900 };
     fire('pointermove', move);
@@ -98,7 +98,7 @@ describe('createSlotHover', () => {
   it('removes its listeners on dispose', () => {
     const { camera, hits } = setup();
     const { el, count } = fakeElement();
-    const hover = createSlotHover(el, () => camera, () => hits, () => undefined);
+    const hover = createSlotPointer(el, () => camera, () => hits, { hover: () => undefined });
     // The pointer helper (Mansion task 7) listens for move, leave, down, up and mousedown.
     expect(count()).toBe(5);
     hover.dispose();

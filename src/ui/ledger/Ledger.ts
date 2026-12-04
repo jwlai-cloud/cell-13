@@ -61,8 +61,6 @@ export type Ledger = {
   /** Margin area for the Night Auditor's notes. */
   readonly margin: HTMLElement;
   render(snapshot: Snapshot): void;
-  /** Write a Night Auditor note in the margin: red ink stroke animation (at most 1.5 s), or none when reduced. */
-  writeNote(text: string, reducedMotion: boolean): void;
   /** Announce text (the Night Auditor's full note) through the polite Live_Region. */
   announce(text: string): void;
   focus(): void;
@@ -647,13 +645,6 @@ export function createLedger(deps: LedgerDeps): Ledger {
       // A new Level starts with the Formula_Bar focused, but never while a card or the title shows.
       if (shouldFocusOnLevelStart(lastStartTick, next.levelStartTick, next.phase)) bar.focus();
       lastStartTick = next.levelStartTick;
-    },
-    writeNote(text, reducedMotion) {
-      const ink = document.createElement('span');
-      ink.className = reducedMotion ? 'c13-ink' : 'c13-ink c13-write';
-      ink.textContent = text;
-      margin.style.color = '';
-      margin.replaceChildren(ink);
     },
     announce: (text) => live.announce(text),
     focus: () => bar.focus(),

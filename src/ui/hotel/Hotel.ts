@@ -115,7 +115,6 @@ export type Hotel = {
   setModels(library: ModelLibrary): void;
   /** The stored Model_Library, or null before `setModels`. */
   readonly models: ModelLibrary | null;
-  resize(width: number, height: number): void;
   dispose(): void;
 };
 
@@ -1160,14 +1159,6 @@ export function createHotel(
     },
     get models(): ModelLibrary | null {
       return models;
-    },
-    resize(w: number, h: number): void {
-      renderer.setSize(w, h);
-      composer.setSize(w, h);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      branches.setAspect(camera.aspect);
-      fitCamera();
     },
     dispose(): void {
       running = false;

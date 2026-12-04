@@ -18,9 +18,6 @@ export type ModelLibrary = {
 /** Progress callback: `done` roles have loaded or failed out of `total`. */
 export type ProgressFn = (done: number, total: number) => void;
 
-/** Library with nothing in it and nothing missing (before loading finishes, or for a manifest-free test). */
-export const EMPTY_MODEL_LIBRARY: ModelLibrary = { get: () => null, missing: [] };
-
 /** A model that has not loaded after this many milliseconds counts as missing (handover 20, A9). */
 export const MODEL_LOAD_TIMEOUT_MS = 10_000;
 

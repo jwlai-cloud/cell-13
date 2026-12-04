@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMPTY_MODEL_LIBRARY, loadModelLibrary, MODEL_LOAD_TIMEOUT_MS, type LoadFn } from '../../../../../src/ui/hotel/models/library';
+import { loadModelLibrary, MODEL_LOAD_TIMEOUT_MS, type LoadFn } from '../../../../../src/ui/hotel/models/library';
 import { MODEL_MANIFEST, type ModelEntry } from '../../../../../src/ui/hotel/models/manifest';
 
 // A fake load function: no network, no WebGL. Each URL resolves with a named Group unless listed as failing.
@@ -88,11 +88,6 @@ describe('loadModelLibrary', () => {
     const library = await loadModelLibrary(MODEL_MANIFEST, 'models/', load);
     expect(urls).toHaveLength(MODEL_MANIFEST.length);
     for (const entry of MODEL_MANIFEST) expect(library.get(entry.role)).not.toBeNull();
-  });
-
-  it('has an empty library constant with nothing in it', () => {
-    expect(EMPTY_MODEL_LIBRARY.get('bed')).toBeNull();
-    expect(EMPTY_MODEL_LIBRARY.missing).toEqual([]);
   });
 });
 

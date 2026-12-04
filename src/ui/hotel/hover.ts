@@ -109,13 +109,3 @@ export function createSlotPointer(
     },
   };
 }
-
-/** Hover only (Charm): the pointer helper with just the hover callback. */
-export function createSlotHover(
-  element: HTMLElement,
-  getCamera: () => THREE.Camera,
-  getTargets: () => readonly THREE.Object3D[],
-  callback: (address: string | null) => void,
-): SlotHover {
-  return createSlotPointer(element, getCamera, getTargets, { hover: callback });
-}
