@@ -1,6 +1,6 @@
 # Font credits
 
-The fonts under `public/fonts/` are self-hosted `.woff2` files (latin subset, weight 400). Each is licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). Source and download date for each file are also recorded in `docs/asset-provenance.md`.
+The fonts under `public/fonts/` are self-hosted `.woff2` files (latin subset, weight 400). Each is licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). Source and download date for each file are also recorded in `docs/asset-provenance.md`. The full licence text with the three copyright lines is in `OFL.txt` next to this file.
 
 | File | Font | Authors | Licence | Source |
 |---|---|---|---|---|
