@@ -58,14 +58,29 @@ class FakeElement {
 }
 
 let lastFocused: FakeElement | null = null;
+/** The fake document: the card listens for keys here while it is open. */
+let doc: FakeElement & { body: FakeElement; keyListeners(): number };
 
 beforeEach(() => {
   lastFocused = null;
-  vi.stubGlobal('document', {
+  const listeners = new Set<(e: never) => void>();
+  doc = Object.assign(new FakeElement('document'), {
+    body: new FakeElement('body'),
+    keyListeners: () => listeners.size,
     createElement: (tag: string) => new FakeElement(tag),
     createElementNS: (_ns: string, tag: string) => new FakeElement(tag),
     head: new FakeElement('head'),
   });
+  doc.addEventListener = (type: string, fn: (e: never) => void) => {
+    if (type === 'keydown') listeners.add(fn);
+  };
+  (doc as unknown as { removeEventListener(type: string, fn: (e: never) => void): void }).removeEventListener = (type, fn) => {
+    if (type === 'keydown') listeners.delete(fn);
+  };
+  doc.fire = (type: string, event: object = {}) => {
+    if (type === 'keydown') for (const fn of [...listeners]) fn(event as never);
+  };
+  vi.stubGlobal('document', doc);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -138,13 +153,52 @@ describe('Menu confirm card (handover 19)', () => {
     const { card, root, ledger, stay, menuButton, leaves } = makeConfirm();
     card.open();
     const e = key('Escape', stay);
-    root.fire('keydown', e);
+    doc.fire('keydown', e);
     expect(e.prevented).toBe(true);
     expect(e.stopped).toBe(true);
     expect(root.hidden).toBe(true);
     expect(ledger.inert).toBe(false);
     expect(leaves).toEqual([]);
     expect(lastFocused).toBe(menuButton);
+  });
+
+  it('Escape closes it when focus has moved to body (handover 21)', () => {
+    const { card, root, ledger, menuButton, leaves } = makeConfirm();
+    card.open();
+    const e = key('Escape', doc.body);
+    doc.fire('keydown', e);
+    expect(e.prevented).toBe(true);
+    expect(card.isOpen).toBe(false);
+    expect(root.hidden).toBe(true);
+    expect(ledger.inert).toBe(false);
+    expect(leaves).toEqual([]);
+    expect(lastFocused).toBe(menuButton);
+  });
+
+  it('Tab from body goes back into the card (handover 21)', () => {
+    const { card, stay } = makeConfirm();
+    card.open();
+    lastFocused = null;
+    const tab = key('Tab', doc.body);
+    doc.fire('keydown', tab);
+    expect(tab.prevented).toBe(true);
+    expect(lastFocused).toBe(stay);
+  });
+
+  it('listens on the document only while open (handover 21)', () => {
+    const { card, leave } = makeConfirm();
+    expect(doc.keyListeners()).toBe(0);
+    card.open();
+    card.open();
+    expect(doc.keyListeners()).toBe(1);
+    card.close();
+    expect(doc.keyListeners()).toBe(0);
+    card.open();
+    leave.fire('click');
+    expect(doc.keyListeners()).toBe(0);
+    card.open();
+    card.dispose();
+    expect(doc.keyListeners()).toBe(0);
   });
 
   it('Main menu closes it, releases the Ledger and leaves once', () => {
@@ -163,24 +217,24 @@ describe('Menu confirm card (handover 19)', () => {
   });
 
   it('traps focus: Tab and Shift+Tab move between Stay and Main menu only', () => {
-    const { card, root, stay, leave } = makeConfirm();
+    const { card, stay, leave } = makeConfirm();
     card.open();
     const tab = key('Tab', stay);
-    root.fire('keydown', tab);
+    doc.fire('keydown', tab);
     expect(tab.prevented).toBe(true);
     expect(lastFocused).toBe(leave);
-    root.fire('keydown', key('Tab', leave));
+    doc.fire('keydown', key('Tab', leave));
     expect(lastFocused).toBe(stay);
-    root.fire('keydown', key('Tab', stay, true));
+    doc.fire('keydown', key('Tab', stay, true));
     expect(lastFocused).toBe(leave);
-    root.fire('keydown', key('Tab', leave, true));
+    doc.fire('keydown', key('Tab', leave, true));
     expect(lastFocused).toBe(stay);
   });
 
   it('Stay and Escape do nothing while the card is closed', () => {
-    const { card, root, stay, menuButton } = makeConfirm();
+    const { card, stay, menuButton } = makeConfirm();
     stay.fire('click');
-    root.fire('keydown', key('Escape', stay));
+    doc.fire('keydown', key('Escape', stay));
     card.close();
     expect(menuButton.focused).toBe(0);
   });

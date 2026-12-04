@@ -77,7 +77,25 @@ export function createConfirmCard(
   parent.appendChild(element);
 
   let open = false;
+  // Keys are heard on the document while the card is open, so Escape and the Tab trap still work when focus
+  // has left the card (for example to `body` after a click on the backdrop).
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (!open) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      stay();
+      return;
+    }
+    if (event.key === 'Tab') {
+      // Focus trap: the two buttons are the only stops while the card is open.
+      event.preventDefault();
+      const onStay = event.target === stayButton;
+      (onStay ? leaveButton : stayButton).focus({ preventScroll: true });
+    }
+  };
   const release = (): void => {
+    if (open) document.removeEventListener('keydown', onKeydown);
     open = false;
     element.hidden = true;
     if (options.inertTarget) options.inertTarget.inert = false;
@@ -94,20 +112,6 @@ export function createConfirmCard(
   };
   stayButton.addEventListener('click', stay);
   leaveButton.addEventListener('click', leave);
-  element.addEventListener('keydown', (event: KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      stay();
-      return;
-    }
-    if (event.key === 'Tab') {
-      // Focus trap: the two buttons are the only stops while the card is open.
-      event.preventDefault();
-      const onStay = event.target === stayButton;
-      (onStay ? leaveButton : stayButton).focus({ preventScroll: true });
-    }
-  });
 
   return {
     element,
@@ -119,6 +123,7 @@ export function createConfirmCard(
     open() {
       if (open) return;
       open = true;
+      document.addEventListener('keydown', onKeydown);
       element.hidden = false;
       if (options.inertTarget) options.inertTarget.inert = true;
       stayButton.focus({ preventScroll: true });
