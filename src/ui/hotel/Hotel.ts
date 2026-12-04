@@ -392,12 +392,12 @@ export function createHotel(
     finaleLiftElapsed = null;
     finaleGuestIds = [];
     finaleDone = null;
-    lastStartTick = 0;
+    // lastStartTick and lastEndTick are kept: the haunted ticks in SceneState count up over the whole
+    // session, so resetting them here replayed the storm and the lamp return on every later Level.
     hauntK = 0;
     hauntActive = false;
     hauntFromK = 0;
     hauntElapsed = SKY_SECONDS;
-    lastEndTick = 0;
     loopIndex = new Map();
     guestLoops.clear();
     roomOrder = [];

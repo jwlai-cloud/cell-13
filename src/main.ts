@@ -16,6 +16,7 @@ import level8Text from '../levels/level-8.json?raw';
 import sandboxText from '../levels/sandbox.json?raw';
 import { hasDebugParams, parseDebugQuery } from './state/debugQuery';
 import { loadProgress, saveProgress, type StorageLike } from './state/progress';
+import { runSolvedFlow } from './state/solvedFlow';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
 import { createGameState, DEFAULT_VOLUME, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
@@ -315,10 +316,14 @@ if (app) {
           // The Level completes once the objective is met and the Guest has arrived. The Complete_Card
           // then slides in. Nothing advances by itself: the Player presses Next room. A Finale Level (Level 8)
           // runs the Finale in the Hotel instead: `celebrate` waits for it, then `completeLevel` goes
-          // straight to the End_Card (the flow skips the Complete_Card).
-          hotel.whenGuestsSettled(() => {
-            playSolvedChord();
-            hotel.celebrate(() => game?.completeLevel());
+          // straight to the End_Card (the flow skips the Complete_Card). The desk is inert from now until
+          // the card is dismissed, so no edit can cancel the Finale (handover 20, A1).
+          runSolvedFlow({
+            desk: ledgerPanel,
+            hotel,
+            playChord: playSolvedChord,
+            completeLevel: () => game?.completeLevel(),
+            cardShowing: () => cardShown !== 'none',
           });
         },
       },
