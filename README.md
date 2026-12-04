@@ -14,11 +14,11 @@ Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein cat
 
 ## How Kiro was used
 
-- **Specs**: 5 specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`: living-cells (59 tasks), charm (30), haunting (12), mansion (10) and more-rounds (11), 122 tasks in all. The more-rounds spec was written after the build to document two brief-driven passes; the other four were written before their code.
+- **Specs**: 5 specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`: living-cells (59 tasks), charm (30), haunting (12), mansion (10) and more-rounds (12), 123 tasks in all. The more-rounds spec was written after the build to document two brief-driven passes; the other four were written before their code.
 - **Steering**: 5 files in `.kiro/steering/` (product, tech, structure, visual design and the Night Auditor's voice).
 - **Hooks**: 2 in `.kiro/hooks/`: the evaluator property tests run when an evaluator file is saved, and the stored-solution check runs when a level file is saved.
 - **MCP**: the chrome-devtools MCP server, which Kiro used to play and screenshot every level in a real browser.
-- **Property-based tests**: 42 fast-check files in `tests/property/`, written from the numbered correctness properties in the design documents. `npm test` runs 152 test files with 1450 tests.
+- **Property-based tests**: 43 fast-check files in `tests/property/`, written from the numbered correctness properties in the design documents. `npm test` runs 152 test files with 1450 tests.
 - **Kiro IDE and Kiro CLI** were both used.
 - **Vibe passes**: play-test notes were turned into fix passes (for example the handover 16 play-test fixes and the handover 19 Menu button), each logged with its prompt.
 - The full record is in [docs/kiro-development.md](docs/kiro-development.md), and the source and licence of every asset is in [docs/asset-provenance.md](docs/asset-provenance.md).

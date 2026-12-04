@@ -6,11 +6,11 @@ A dated, truthful record of the prompts, decisions, bugs and surprises in buildi
 
 ## At a glance
 
-- Specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`: living-cells (59 tasks), charm (30), haunting (12), mansion (10) and more-rounds (11), 122 tasks in all. more-rounds was written after the build to document two brief-driven passes.
+- Specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`: living-cells (59 tasks), charm (30), haunting (12), mansion (10) and more-rounds (12), 123 tasks in all. more-rounds was written after the build to document two brief-driven passes.
 - Steering: 5 files in `.kiro/steering/` (product, tech, structure, visual-design, auditor-voice).
 - Hooks: 2 in `.kiro/hooks/`: the evaluator property tests on save of an evaluator file, and the stored-solution check on save of a level file.
 - MCP: the chrome-devtools server as the Browser_Checker, used to play and screenshot every level.
-- Tests: 42 fast-check property-test files written from the numbered correctness properties in the designs; `npm test` runs 152 files with 1450 tests.
+- Tests: 43 fast-check property-test files written from the numbered correctness properties in the designs; `npm test` runs 152 files with 1450 tests.
 - Both Kiro IDE and Kiro CLI were used.
 - Four entries worth reading:
   - [Task 1.7: hooks](#task-17-hooks-commit-6f86789): researching the hook file format and choosing the hook filters.

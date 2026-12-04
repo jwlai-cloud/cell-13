@@ -93,6 +93,7 @@ Every field is validated on load. Bad data, a missing key, a throwing storage or
 - `src/ui/cards/titleCard.ts`: the Free play link; `setProgress(n)` switches Start to Continue (Level N) and shows Start over for n above 1. The card is created on every load, so Menu can show it again.
 - `src/ui/cards/confirmCard.ts`: Stay and Main menu, Escape closes, Tab cycles, the desk is inert while open, focus returns to the Menu button.
 - `src/ui/ledger/Ledger.ts`: the Menu button after Restart; an inert desk ignores room clicks and drags from the Hotel.
+- `src/evaluator/graph.ts` (handover 20): `analyseGraph` keeps its depth-first walk for the order, and marks a Cell as a member when a breadth-first walk from its dependencies reaches it again. The back-edge rule missed C1 in A1 `=SUM(B1:C1)`, B1 `=A1`, C1 `=B1`, because the walk had already finished B1.
 - `src/state/solvedFlow.ts` (handover 20): `runSolvedFlow` makes the desk inert at the solve, waits for the Guests to settle, plays the chord, runs the celebration and then `completeLevel`; if no card follows, it frees the desk.
 
 ## Correctness Properties
@@ -123,6 +124,12 @@ These are numbered within this spec ("Feature: rounds") in the test files.
 
 **Validates: Requirement 6.5**
 
+### Property 5: Every Cell that can reach itself is a loop member, and no other Cell is
+
+*For any* Grid of references and SUM ranges, `cycleMembers` is exactly the set of Cells that reach themselves, as found by a separate transitive closure; it is listed in Grid order, and every member is 0 with a cycle diagnostic.
+
+**Validates: Requirements 9.1, 9.2**
+
 ## Error Handling
 
 - An invalid `moment` rejects the level with a red-ink stamp naming the field.
@@ -133,5 +140,5 @@ These are numbered within this spec ("Feature: rounds") in the test files.
 
 - Unit: `tests/unit/level/level3.test.ts`, `level6.test.ts`, `level7.test.ts`, `tests/unit/state/eightLevels.test.ts`, `menuProgress.test.ts`, `progress.test.ts`, `blockedStorage.test.ts`, `tests/unit/ui/cards/menuConfirm.test.ts`, `tests/unit/ui/hotel/moments.test.ts`, moment cases in `validate.test.ts`, menu cases in `flow.test.ts`.
 - Behaviour with the real Hotel (WebGL, canvas and the frame clock faked): `tests/unit/ui/hotel/levelFlow.test.ts` (the Level 8 End_Card survives an edit during the Finale; Restart before the card shows no card).
-- Property: `chain-hop-by-hop`, `tower-totals`, `seance-answers`, `level-moments`; the stored-solution property covers the new files through its glob.
+- Property: `chain-hop-by-hop`, `tower-totals`, `seance-answers`, `level-moments`, `loop-members-reach-themselves`; the stored-solution property covers the new files through its glob.
 - Browser: Levels 1 to 8 played with the mouse only; the Menu, Stay, Main menu, Continue, Start over and Free play paths.

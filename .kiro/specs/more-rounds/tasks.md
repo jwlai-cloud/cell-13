@@ -4,7 +4,7 @@ Written after the build to document two brief-driven passes; every task below wa
 
 ## Overview
 
-Language: TypeScript (Vite, Vitest, fast-check, Three.js). The work came from two local briefs, `handovers/18-More-Rounds-Brief.md` (tasks 1 to 6) and `handovers/19-Main-Menu-Button-Brief.md` (tasks 7 to 10), with two guards from the final review, `handovers/20-Final-Review-Fixes.md` (task 11). Each task names the commits that carried it out. The Dev_Log entries "More rounds, levels part only", "More rounds, ending, moments and check", "Menu button, confirm card and saved progress" and "Final review fixes" in `docs/kiro-development.md` record how each pass went.
+Language: TypeScript (Vite, Vitest, fast-check, Three.js). The work came from two local briefs, `handovers/18-More-Rounds-Brief.md` (tasks 1 to 6) and `handovers/19-Main-Menu-Button-Brief.md` (tasks 7 to 10), with fixes from the final review, `handovers/20-Final-Review-Fixes.md` (tasks 11 and 12). Each task names the commits that carried it out. The Dev_Log entries "More rounds, levels part only", "More rounds, ending, moments and check", "Menu button, confirm card and saved progress" and "Final review fixes" in `docs/kiro-development.md` record how each pass went.
 
 Rules that applied to every task:
 
@@ -83,6 +83,11 @@ Rules that applied to every task:
   - Behaviour tests with the real Hotel in `tests/unit/ui/hotel/levelFlow.test.ts`; `tests/unit/state/blockedStorage.test.ts`.
   - Commits `2a58739`, `62656cb`, `1158c04`.
   - _Requirements: 5.5, 7.6, 8.1, 8.2_
+
+- [x] 12. Mark every Cell that can reach itself as a loop member
+  - `analyseGraph` in `src/evaluator/graph.ts` checks self-reachability for each Cell; the grammar is unchanged.
+  - Property test `loop-members-reach-themselves` (Property 5) against a transitive closure, with the missed case as a fixed regression; `tests/unit/scene/loopMembers.test.ts` checks the ring and the red glow input.
+  - _Requirements: 9.1 to 9.4_
 
 ## Notes
 

@@ -6,7 +6,7 @@ Written after the build to document two brief-driven passes. The work was done f
 
 Spec 5, "More rounds", of Cell 13: The Hotel That Calculates. After the Mansion spec the game had five levels and ended in a free-play sandbox. The owner said: "We are not building a sandbox. We have levels to play. Create a few more rounds to make it engaging." A second note followed: "When we enter a level or free play, there is no way back to the main menu. Add a button, ask to confirm, then go back."
 
-This spec covers both passes: three new levels (eight in all), an ending with Play again, a short solve moment for three levels, a Menu button with a confirm card, saved progress with Continue and Start over, and the Free play label. Two fixes from the final review (handover 20) that guard the new ending are listed in Requirement 8.
+This spec covers both passes: three new levels (eight in all), an ending with Play again, a short solve moment for three levels, a Menu button with a confirm card, saved progress with Continue and Start over, and the Free play label. Fixes from the final review (handover 20) that guard the new ending and mark every loop Cell are listed in Requirements 8 and 9.
 
 Out of scope: changes to the evaluator grammar, new objective kinds that the levels do not need, new sound types, and saving the cells of an unfinished level.
 
@@ -120,3 +120,14 @@ Terms from Specs 1 to 4 keep their meaning (Game, Level, Cell, Room, Guest, Obje
 1. FROM the moment a level is solved until its Complete_Card or End_Card is dismissed, THE reception desk SHALL be inert, so no edit can cancel the celebration or the Finale.
 2. IF the level is restarted or left before its card shows, THEN no card SHALL show, the level SHALL NOT be skipped and the desk SHALL be free again.
 3. A celebration that ends after the Player has gone to the menu SHALL NOT complete the level loaded since.
+
+### Requirement 9: Every Loop Cell Is a Loop Member (handover 20)
+
+**User Story:** As a player, I want every room on a loop to glow red and join the ring, so that I can see the whole loop I have to break.
+
+#### Acceptance Criteria
+
+1. THE Evaluator SHALL list a Cell in `cycleMembers` exactly when it can reach itself by following its dependencies, whatever order the Cells are visited in.
+2. A Cell that only reads a loop SHALL keep value 0 and a cycle diagnostic but SHALL NOT be listed as a member.
+3. EVERY member Cell's key SHALL glow red at the desk, and every member Room SHALL join the loop ring.
+4. THE evaluator grammar SHALL NOT change, and a 36-Cell Grid SHALL still evaluate in under 16 ms.
