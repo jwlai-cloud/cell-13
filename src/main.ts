@@ -20,7 +20,7 @@ import { runSolvedFlow } from './state/solvedFlow';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
 import { createGameState, DEFAULT_VOLUME, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
-import { COMPLETE_CARD, END_CARD, MENU_CONFIRM_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD } from './auditor/uiCopy';
+import { COMPLETE_CARD, END_CARD, MENU_CONFIRM_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD, WEBGL_MISSING } from './auditor/uiCopy';
 import { renderStars, renderStarTotal } from './ui/cards/stars';
 import { createCoach, type CoachRect } from './ui/guide/coach';
 import { tutorialTargets } from './guide/tutorial';
@@ -30,6 +30,7 @@ import { createConfirmCard } from './ui/cards/confirmCard';
 import { createTitleCard, type TitleCard } from './ui/cards/titleCard';
 import { createTitleBackdrop } from './ui/cards/titleBackdrop';
 import { createHotel } from './ui/hotel/Hotel';
+import { hasWebGL, showErrorStamp } from './ui/hotel/webgl';
 import { createGltfLoad } from './ui/hotel/models/gltf';
 import { loadModelLibrary } from './ui/hotel/models/library';
 import { MODEL_BASE, MODEL_MANIFEST } from './ui/hotel/models/manifest';
@@ -41,11 +42,17 @@ import { createLayout, HOTEL_WIDTH, LOGICAL_HEIGHT } from './ui/layout/Layout';
 const app = document.querySelector<HTMLDivElement>('#app');
 
 function showLevelError(target: HTMLElement, fieldPath: string, reason: string): void {
-  target.textContent = levelStampText(fieldPath, reason);
-  target.style.cssText = 'color:#8c1c13;font:20px "Caveat", cursive;padding:16px;';
+  showErrorStamp(target, levelStampText(fieldPath, reason));
 }
 
-if (app) {
+// Three.js needs WebGL 2. Without it the Hotel cannot be built, so a plain message shows instead.
+const webglReady = app !== null && hasWebGL(() => document.createElement('canvas'));
+if (app && !webglReady) {
+  document.body.style.margin = '0';
+  showErrorStamp(app, WEBGL_MISSING);
+}
+
+if (app && webglReady) {
   // Start loading the CC0 models at once (Mansion Requirement 6.2). The loader never rejects; failed
   // roles end up in `missing`. Progress drives the Title_Card loading line once the card exists.
   let modelProgress = { done: 0, total: MODEL_MANIFEST.length };

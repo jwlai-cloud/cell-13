@@ -11,6 +11,9 @@ export const GOAL_DEFAULTS = {
   cellEqualsViaFormula: 'Make {cell} equal {value} with a formula',
 } as const;
 
+/** Shown instead of the game when the browser gives no WebGL 2 context (handover 20, A3). */
+export const WEBGL_MISSING = 'Cell 13 needs WebGL. Turn on hardware acceleration or try another browser.';
+
 export const TITLE_CARD = {
   name: 'Cell 13',
   line: 'Write formulas. Build a haunted hotel.',
