@@ -45,3 +45,12 @@ describe('Level 8 "Cell 13" numbers', () => {
     for (const text of Object.values(level.initialCells)) expect(text).not.toBe('13');
   });
 });
+
+describe('Level 8 solved note (handover 20, A7)', () => {
+  it('points at the button the End_Card really shows, not the old sandbox button', async () => {
+    const { END_CARD } = await import('../../../src/auditor/uiCopy');
+    expect(level.notes.solved).toBe('C3 reads 13 and the thirteenth room is open. The books balance. Click Play again.');
+    expect(level.notes.solved.endsWith(`Click ${END_CARD.playAgainLabel}.`)).toBe(true);
+    expect(level.notes.solved).not.toContain('sandbox');
+  });
+});

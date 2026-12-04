@@ -26,7 +26,7 @@
   "notes": {
     "opening": "C3 must read exactly 13, and typing 13 will not do. Find 13 on this page, then press Enter.",
     "hint": "Some of these numbers already add up to 13. Find two side by side, then ask C3 to add them.",
-    "solved": "C3 reads 13 and the thirteenth room is open. The ledger balances. Click Play in the sandbox."
+    "solved": "C3 reads 13 and the thirteenth room is open. The books balance. Click Play again."
   },
   "guide": { "mode": "goal", "buttons": ["=", "SUM(", ")"], "answer": "Try =SUM(B1:B2) in C3. Seven and six make 13. Then press Enter." }
 }
