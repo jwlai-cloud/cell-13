@@ -8,7 +8,7 @@ A haunted hotel is run from its reception desk: every formula you write builds t
 
 **Play online:** https://jwlai-cloud.github.io/cell-13/
 
-Demo video: see the Devpost page
+**Demo video:** https://youtu.be/M9vxKE9K8MA
 
 Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein category). The left side of the screen is the hotel's reception desk: a rack of brass room keys, one key per cell, with a formula bar and brass buttons under it. The right side is a small 3D hotel. What you write at the desk decides which rooms light up, which corridors exist, and where the guests go.
 
@@ -18,7 +18,7 @@ Cell 13 is a static browser puzzle game made for Kiroween 2026 (Frankenstein cat
 - **Steering**: 5 files in `.kiro/steering/` (product, tech, structure, visual design and the Night Auditor's voice).
 - **Hooks**: 2 in `.kiro/hooks/`: the evaluator property tests run when an evaluator file is saved, and the stored-solution check runs when a level file is saved.
 - **MCP**: the chrome-devtools MCP server, which Kiro used to play and screenshot every level in a real browser.
-- **Property-based tests**: 43 fast-check files in `tests/property/`, written from the numbered correctness properties in the design documents. `npm test` runs 154 test files with 1454 tests.
+- **Property-based tests**: 43 fast-check files in `tests/property/`, written from the numbered correctness properties in the design documents. `npm test` runs 154 test files with 1460 tests.
 - **Kiro IDE and Kiro CLI** were both used.
 - **Vibe passes**: play-test notes were turned into fix passes (for example the handover 16 play-test fixes and the handover 19 Menu button), each logged with its prompt.
 - The full record is in [docs/kiro-development.md](docs/kiro-development.md), and the source and licence of every asset is in [docs/asset-provenance.md](docs/asset-provenance.md).
