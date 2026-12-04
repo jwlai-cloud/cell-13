@@ -41,3 +41,18 @@ export function parseDebugQuery(search: string): DebugQuery {
     haunted: params.get('haunted') === '1',
   };
 }
+
+const DEBUG_PARAMS = ['level', 'solved', 'flash', 'title', 'haunted'] as const;
+
+/**
+ * True when the query names any debug parameter, valid or not. A debug start neither reads nor writes
+ * saved progress (handover 19), so `?level=` and `?title=0` behave as they always have.
+ */
+export function hasDebugParams(search: string): boolean {
+  try {
+    const params = new URLSearchParams(typeof search === 'string' ? search : '');
+    return DEBUG_PARAMS.some((name) => params.has(name));
+  } catch {
+    return false;
+  }
+}

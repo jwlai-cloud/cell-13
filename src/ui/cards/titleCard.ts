@@ -11,6 +11,10 @@ export type TitleCardCopy = {
   readonly line: string;
   readonly captions: readonly [string, string, string];
   readonly startLabel: string;
+  /** Main button text with saved progress past Level 1 (handover 19); `{n}` is the Level number. */
+  readonly continueLabel?: string;
+  /** The smaller button under Continue that clears the saved progress. */
+  readonly startOverLabel?: string;
   /** The small Free play text link under Start (handover 18). No link without a label and a handler. */
   readonly freePlayLabel?: string;
   readonly regionLabel: string;
@@ -23,6 +27,8 @@ export type TitleCardHandlers = {
   onStart: () => void;
   /** The Player activated the Free play link: open the sandbox. Fired once per `show()`, never with Start. */
   onFreePlay?: () => void;
+  /** The Player activated Start over (only shown with saved progress past Level 1). Fired once per `show()`. */
+  onStartOver?: () => void;
 };
 
 export type TitleCard = {
@@ -32,6 +38,15 @@ export type TitleCard = {
   readonly loading: HTMLElement;
   /** The Free play text link under Start, or null when the copy or handler is missing. */
   readonly freePlay: HTMLButtonElement | null;
+  /** The Start over button, or null when the copy or handler is missing. Hidden without saved progress. */
+  readonly startOver: HTMLButtonElement | null;
+  /**
+   * Saved progress (handover 19): with a Level past 1 the main button reads "Continue (Level N)" and Start
+   * over shows; with null or 1 the card is the plain one, Start and the Free play link.
+   */
+  setProgress(levelNumber: number | null): void;
+  /** The Level the main button continues at, or null when it is a plain Start. */
+  readonly continueLevel: number | null;
   /** Show the card, focus the Start button and make `inertTarget` inert. */
   show(): void;
   /** Hide the card and release `inertTarget`. */
@@ -76,6 +91,9 @@ ${parchmentCardCss('.c13-titlecard')}
 .c13-titlecard .c13-title-freeplay { display: block; margin: 10px auto 0; min-width: 0; min-height: 44px; padding: 4px 12px;
   background: none; border: none; box-shadow: none; color: ${CARD_THEME.ink}; text-decoration: underline;
   font: 400 18px "IM Fell English", Georgia, serif; }
+.c13-titlecard .c13-title-startover { display: block; margin: 12px auto 0; min-width: 150px; min-height: 44px; padding: 4px 20px;
+  font: 400 20px "IM Fell English", Georgia, serif; }
+.c13-titlecard .c13-title-startover[hidden] { display: none; }
 .c13-titlecard .c13-title-freeplay:hover { background: none; color: ${CARD_THEME.inkRed}; }
 `;
 
@@ -230,7 +248,16 @@ export function createTitleCard(
     freePlay.textContent = copy.freePlayLabel;
   }
 
-  element.append(name, line, steps, button, ...(freePlay ? [freePlay] : []), loading);
+  let startOver: HTMLButtonElement | null = null;
+  if (copy.startOverLabel && handlers.onStartOver) {
+    startOver = document.createElement('button');
+    startOver.type = 'button';
+    startOver.className = 'c13-title-startover';
+    startOver.textContent = copy.startOverLabel;
+    startOver.hidden = true;
+  }
+
+  element.append(name, line, steps, button, ...(startOver ? [startOver] : []), ...(freePlay ? [freePlay] : []), loading);
   parent.appendChild(element);
 
   let fired = false;
@@ -244,7 +271,14 @@ export function createTitleCard(
     fired = true;
     handlers.onFreePlay?.();
   };
+  const restartFromOne = (): void => {
+    if (fired || button.disabled) return;
+    fired = true;
+    handlers.onStartOver?.();
+  };
   freePlay?.addEventListener('click', openFreePlay);
+  startOver?.addEventListener('click', restartFromOne);
+  let continueLevel: number | null = null;
   button.addEventListener('click', start);
   // Enter and Space activate a real button natively; handling the keys here as well keeps Start
   // working even when focus handling differs. preventDefault stops the native click from firing twice.
@@ -260,6 +294,16 @@ export function createTitleCard(
     button,
     loading,
     freePlay,
+    startOver,
+    get continueLevel() {
+      return continueLevel;
+    },
+    setProgress(levelNumber) {
+      const n = levelNumber !== null && Number.isInteger(levelNumber) && levelNumber > 1 && copy.continueLabel ? levelNumber : null;
+      continueLevel = n;
+      button.textContent = n === null ? copy.startLabel : copy.continueLabel!.replace('{n}', String(n));
+      if (startOver) startOver.hidden = n === null;
+    },
     show() {
       fired = false;
       element.hidden = false;
@@ -275,6 +319,7 @@ export function createTitleCard(
       const busy = done < total;
       const wasBusy = button.disabled;
       button.disabled = busy;
+      if (startOver) startOver.disabled = busy;
       loading.hidden = !busy;
       loading.textContent = busy ? loadingText(copy.loadingLine, done, total) : '';
       if (busy) button.setAttribute('aria-describedby', loading.id);

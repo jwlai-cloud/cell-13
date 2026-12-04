@@ -54,6 +54,10 @@ export type GuideState = {
   onSolved(): StarResult | null;
   /** Play again (handover 18): forget every Level's best Stars, so the total starts from 0 of 24. */
   resetStars(): void;
+  /** Saved progress (handover 19): put back the best Stars per Level. Indexes outside the Levels are ignored. */
+  restoreStars(stars: ReadonlyMap<number, StarResult>): void;
+  /** The best Stars per Level, keyed by 0-based Level index (a copy). */
+  bestByLevel(): Map<number, StarResult>;
   view(): GuideView;
 };
 
@@ -177,6 +181,12 @@ export function createGuideState(opts: { now: () => number; levelCount: number }
     resetStars() {
       best.clear();
       lastStars = null;
+    },
+    restoreStars(stars) {
+      for (const [index, r] of stars) if (Number.isInteger(index) && index >= 0 && index < opts.levelCount) best.set(index, r);
+    },
+    bestByLevel() {
+      return new Map(best);
     },
     view() {
       return {

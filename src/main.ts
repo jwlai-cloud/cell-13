@@ -14,16 +14,18 @@ import level6Text from '../levels/level-6.json?raw';
 import level7Text from '../levels/level-7.json?raw';
 import level8Text from '../levels/level-8.json?raw';
 import sandboxText from '../levels/sandbox.json?raw';
-import { parseDebugQuery } from './state/debugQuery';
+import { hasDebugParams, parseDebugQuery } from './state/debugQuery';
+import { loadProgress, saveProgress, type StorageLike } from './state/progress';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
 import { createGameState, DEFAULT_VOLUME, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
-import { COMPLETE_CARD, END_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD } from './auditor/uiCopy';
+import { COMPLETE_CARD, END_CARD, MENU_CONFIRM_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD } from './auditor/uiCopy';
 import { renderStars, renderStarTotal } from './ui/cards/stars';
 import { createCoach, type CoachRect } from './ui/guide/coach';
 import { tutorialTargets } from './guide/tutorial';
 import { createCompleteCard } from './ui/cards/completeCard';
 import { createEndCard } from './ui/cards/endCard';
+import { createConfirmCard } from './ui/cards/confirmCard';
 import { createTitleCard, type TitleCard } from './ui/cards/titleCard';
 import { createTitleBackdrop } from './ui/cards/titleBackdrop';
 import { createHotel } from './ui/hotel/Hotel';
@@ -77,6 +79,7 @@ if (app) {
     clickCell: (address) => game?.clickCell(address),
     setDraft: (address, text) => game?.setDraft(address, text),
     shrug: (address) => hotel.shrugAt(address),
+    onMenu: () => menuConfirm.open(),
   });
   const ledgerPanel = ledgerView.element;
   const noteLine = ledgerView.margin;
@@ -86,6 +89,18 @@ if (app) {
 
   // Debug entry: ?level=&solved=&flash=. flash=1 fires the Lightning flash on the first frame.
   const debug = parseDebugQuery(window.location.search);
+  // Saved progress (handover 19) under one localStorage key. A debug start neither reads nor writes it,
+  // and an unavailable storage (private mode, blocked) is treated as none.
+  const storage: StorageLike | null = (() => {
+    if (hasDebugParams(window.location.search)) return null;
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  })();
+  const LEVEL_TEXTS = [level1Text, level2Text, level3Text, level4Text, level5Text, level6Text, level7Text, level8Text];
+  const savedProgress = loadProgress(storage, LEVEL_TEXTS.length);
   let playSfxByName: (name: SfxName) => void = () => {};
   const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT, {
     forceFlash: debug.flash,
@@ -95,6 +110,7 @@ if (app) {
   // Hovering a Slot in the Hotel marks its Cell in the Ledger. The callback carries a Cell address only.
   hotel.onSlotHover((address) => ledgerView.setHoverCell(address));
   // Clicking a room writes its address into an `=` Draft or selects it; dragging writes a range (Mansion 13).
+  // While a card makes the Ledger inert (the Menu confirm card), the Ledger ignores these.
   hotel.onSlotClick((cell) => ledgerView.slotClicked(cell));
   hotel.onSlotDrag((from, to) => ledgerView.slotDragged(from, to));
   // The Hotel stores the Model_Library when it is ready (with `title=0` the game is already running).
@@ -191,6 +207,13 @@ if (app) {
     },
     ledgerPanel,
   );
+  // Menu confirm card (handover 19): Stay or Escape closes it and focus goes back to the Menu button;
+  // Main menu drops the unfinished Level and shows the Title_Card.
+  const menuConfirm = createConfirmCard(layout.hotelSlot, MENU_CONFIRM_CARD, () => goToMenu(), {
+    inertTarget: ledgerPanel,
+    returnFocus: () => ledgerView.menuButton,
+  });
+  let goToMenu: () => void = () => {};
   let cardShown: 'none' | 'complete' | 'end' = 'none';
   const cards: Renderer = {
     render(s: Snapshot) {
@@ -263,7 +286,7 @@ if (app) {
   });
 
   const created = createGameState(
-    [level1Text, level2Text, level3Text, level4Text, level5Text, level6Text, level7Text, level8Text],
+    LEVEL_TEXTS,
     {
       ledger: {
         render: (s: Snapshot) => {
@@ -285,7 +308,9 @@ if (app) {
       startLevelIndex: debug.level - 1,
       solved: debug.solved,
       forceHaunted: debug.haunted,
+      progress: savedProgress,
       hooks: {
+        onProgress: (p) => saveProgress(storage, p),
         onSolved: () => {
           // The Level completes once the objective is met and the Guest has arrived. The Complete_Card
           // then slides in. Nothing advances by itself: the Player presses Next room. A Finale Level (Level 8)
@@ -305,35 +330,59 @@ if (app) {
     game = created.game;
     // The first render ran before `game` existed, so draw the Ledger again with the cell text.
     ledgerView.render(game.getSnapshot());
-    if (game.getSnapshot().phase === 'title') {
-      // The Start gesture hides the card, selects B2, focuses the Formula_Bar and starts the sound.
-      // The card sits centred on the whole frame over the Title_Backdrop, or over the live Hotel if the
-      // backdrop image has already failed.
-      const titleCard = createTitleCard(
-        backdrop.failed ? layout.hotelSlot : layout.overlaySlot,
-        TITLE_CARD,
-        {
-          onStart: () => {
-            titleCard.hide();
-            game?.startPlaying();
-            ledgerView.focus();
-            idle.reset();
-            void engine?.start();
-          },
-          // The sandbox is reachable only from here now (handover 18), not from the End_Card.
-          onFreePlay: () => {
-            titleCard.hide();
-            if (game) showError(game.startSandbox());
-            ledgerView.focus();
-            void engine?.start();
-          },
+    // The Title_Card exists from the start, even with `title=0`, because the Menu button brings it back.
+    // Start plays the loaded Level (Level 1, or the debug Level). With saved progress past Level 1 the main
+    // button is Continue (Level N) and loads that Level fresh; Start over clears the progress and plays Level 1.
+    // The card sits centred on the whole frame over the Title_Backdrop, or over the live Hotel if the
+    // backdrop image has already failed.
+    const begin = (): void => {
+      titleCard.hide();
+      ledgerView.focus();
+      idle.reset();
+      void engine?.start();
+    };
+    const titleCard = createTitleCard(
+      backdrop.failed ? layout.hotelSlot : layout.overlaySlot,
+      TITLE_CARD,
+      {
+        onStart: () => {
+          const level = titleCard.continueLevel;
+          if (level !== null) showError(game?.startAt(level - 1) ?? { ok: true });
+          else game?.startPlaying();
+          begin();
         },
-        ledgerPanel,
-      );
-      mountedTitleCard = titleCard;
-      // Start stays disabled with the loading line until every model role has loaded or failed.
-      titleCard.setLoading(modelProgress.done, modelProgress.total);
-      onModelProgress = (done, total) => titleCard.setLoading(done, total);
+        onStartOver: () => {
+          showError(game?.startOver() ?? { ok: true });
+          begin();
+        },
+        // The sandbox is reachable only from here now (handover 18), not from the End_Card.
+        onFreePlay: () => {
+          titleCard.hide();
+          if (game) showError(game.startSandbox());
+          ledgerView.focus();
+          void engine?.start();
+        },
+      },
+      ledgerPanel,
+    );
+    mountedTitleCard = titleCard;
+    // Start stays disabled with the loading line until every model role has loaded or failed.
+    titleCard.setLoading(modelProgress.done, modelProgress.total);
+    onModelProgress = (done, total) => titleCard.setLoading(done, total);
+    goToMenu = () => {
+      if (!game) return;
+      const result = game.goToMenu();
+      if (!result.ok) {
+        showError(result);
+        ledgerView.menuButton.focus({ preventScroll: true });
+        return;
+      }
+      idle.stop();
+      titleCard.setProgress(game.getProgress().highestLevel);
+      titleCard.show();
+    };
+    if (game.getSnapshot().phase === 'title') {
+      titleCard.setProgress(savedProgress?.highestLevel ?? null);
       titleCard.show();
     } else {
       ledgerView.focus();

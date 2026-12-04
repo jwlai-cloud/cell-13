@@ -45,6 +45,8 @@ export type LedgerDeps = {
   onHint: () => void;
   /** The Restart_Button: reset the Level (no dialog). */
   onRestart: () => void;
+  /** The Menu button (handover 19): main.ts opens the confirm card. Optional so older callers need not pass it. */
+  onMenu?: () => void;
   /** A room click with no `=` Draft: select the Cell (and tell the Tutorial). */
   clickCell: (address: CellAddress) => void;
   /** The Draft changed (null: no edit open). Drives the preview; changes no Cell. */
@@ -81,6 +83,8 @@ export type Ledger = {
   /** The Hint_Button and Restart_Button in the footer. */
   readonly hintButton: HTMLButtonElement;
   readonly restartButton: HTMLButtonElement;
+  /** The Menu button next to Restart: back to the main menu, after the confirm card. */
+  readonly menuButton: HTMLButtonElement;
   dispose(): void;
 };
 
@@ -101,6 +105,7 @@ const QUILL_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2
 const GHOST_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 36"><path d="M16 2C9 2 4 7 4 14v20l4-3 4 3 4-3 4 3 4-3 4 3V14C28 7 23 2 16 2z" fill="#f8f4ff" stroke="${T.ink}" stroke-width="1.5"/><circle cx="12" cy="15" r="2.4" fill="${T.ink}"/><circle cx="20" cy="15" r="2.4" fill="${T.ink}"/><ellipse cx="16" cy="22" rx="2.5" ry="2" fill="${T.ink}"/></svg>`);
 const COBWEB_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60" fill="none" stroke="rgba(242,228,192,0.45)" stroke-width="0.8"><path d="M0 0L60 60M0 0L60 25M0 0L25 60M0 0L60 0M0 0L0 60"/><path d="M0 14Q8 8 14 0M0 28Q16 18 28 0M0 42Q24 26 42 0M0 56Q32 34 56 0"/></svg>`);
 const CANDLE_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2c-2 3-2 5 0 6 2-1 2-3 0-6z" fill="#ffc15e"/><rect x="9" y="9" width="6" height="11" rx="1" fill="${T.parchment}"/><path d="M6 21h12" stroke="${T.gold}" stroke-width="2"/></svg>`);
+const DOOR_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${T.gold}" stroke-width="2"><path d="M5 21V4a1 1 0 0 1 1-1h9v18"/><path d="M15 3l4 2v16h-4"/><circle cx="12" cy="12.5" r="1.1" fill="${T.gold}"/><path d="M3 21h18"/></svg>`);
 const HOURGLASS_SVG = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${T.gold}" stroke-width="2"><path d="M6 2h12M6 22h12M7 2c0 6 10 6 10 10S7 16 7 22M17 2c0 6-10 6-10 10s10 4 10 10"/></svg>`);
 
 const LEDGER_CSS = `
@@ -178,7 +183,7 @@ const LEDGER_CSS = `
 .c13-ledger[data-haunted] .c13-margin[data-kind="alert"] { color: ${HAUNT_INK}; font-weight: 700; }
 .c13-margin .c13-ink.c13-write { animation: c13-write 0.9s ease-out both; }
 .c13-keys:empty { display: none; }
-.c13-footer { margin-top: auto; display: flex; gap: 4px; align-items: flex-start; justify-content: space-between; }
+.c13-footer { margin-top: auto; display: flex; gap: 0; align-items: flex-start; justify-content: space-between; }
 .c13-footer button, .c13-icon { box-sizing: border-box; min-width: 48px; min-height: 44px; padding: 26px 2px 2px;
   background: transparent no-repeat center 2px / 22px 22px; border: 0; border-radius: 10px; cursor: pointer;
   color: ${T.gold}; font: 400 11px/1.1 ${DISPLAY_FONT}; white-space: normal; max-width: 64px; }
@@ -194,6 +199,7 @@ const LEDGER_CSS = `
 .c13-ledger.c13-reduced .c13-footer .c13-hint[data-pulse] { animation: none; }
 @keyframes c13-hint-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 .c13-footer .c13-restart { background-image: ${HOURGLASS_SVG}; }
+.c13-footer .c13-menu { background-image: ${DOOR_SVG}; }
 .c13-cell[data-target="true"] { border-color: ${T.amber}; animation: c13-target-pulse 1.2s ease-in-out infinite; }
 .c13-ledger.c13-reduced .c13-cell[data-target="true"] { animation: none; box-shadow: 0 0 0 3px ${T.amber}; }
 .c13-cell[data-hover="true"] { outline: 3px dashed #ff4fa3; outline-offset: 1px; }
@@ -316,7 +322,14 @@ export function createLedger(deps: LedgerDeps): Ledger {
   restartButton.textContent = BUTTON_LABELS.restart;
   restartButton.setAttribute('aria-label', 'Restart level');
   restartButton.addEventListener('click', () => deps.onRestart());
-  footer.append(hintButton, restartButton);
+  const menuButton = document.createElement('button');
+  menuButton.type = 'button';
+  menuButton.className = 'c13-menu';
+  menuButton.title = BUTTON_LABELS.menu;
+  menuButton.textContent = BUTTON_LABELS.menu;
+  menuButton.setAttribute('aria-label', BUTTON_LABELS.menuName);
+  menuButton.addEventListener('click', () => deps.onMenu?.());
+  footer.append(hintButton, restartButton, menuButton);
   rack.appendChild(gridEl);
   // Top to bottom: luggage tag, ghost line, key rack, stamp line, guest book line, the keys slot, icon row.
   root.append(goalBar.element, margin, rack, stampNote, bar.element, keysSlot, footer, liveEl);
@@ -650,6 +663,8 @@ export function createLedger(deps: LedgerDeps): Ledger {
     toolbar: footer,
     keysSlot,
     slotClicked(cell) {
+      // An inert Ledger (a card is open, such as the Menu confirm card) takes no room clicks (handover 19).
+      if (root.inert) return;
       if (insertReference(cell, cell)) return;
       // No `=` Draft: an open plain Draft is dropped, then the Cell is selected.
       if (model.getState().editing) model.handleKey({ key: 'Escape' });
@@ -658,6 +673,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
       draw();
     },
     slotDragged(from, to) {
+      if (root.inert) return;
       const grid = snapshot?.level.grid ?? { columns: 0, rows: 0 };
       if (insertReference(dragRange(from, to, grid), from)) return;
       if (model.getState().editing) model.handleKey({ key: 'Escape' });
@@ -676,6 +692,7 @@ export function createLedger(deps: LedgerDeps): Ledger {
     },
     hintButton,
     restartButton,
+    menuButton,
     dispose() {
       root.remove();
       style.remove();

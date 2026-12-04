@@ -48,6 +48,8 @@ When a formula loops back on itself (for example `A2` points at `C2`, `B2` at `A
 
 Controls: mouse and keyboard only (click a cell or use the arrow keys, type in the formula bar, **Enter** to commit, **Escape** to cancel). The reception desk has a **Mute** button, a music switch, a volume control and a **Reduced motion** switch, all reachable with Tab. Reduced motion is switched on automatically if your system asks for it.
 
+Menu: the **Menu** button next to Restart asks "Leave this room and go back to the main menu?" with **Stay** (or Escape) and **Main menu**. Stars and the highest level reached are saved in this browser (`localStorage` key `cell13.progress`), so the Title_Card then offers **Continue (Level N)** and a smaller **Start over**; the cells of an unfinished level are not kept, and a debug URL never saves.
+
 ## Debug query
 
 For development and screenshots, the game reads optional URL parameters at load. They are not a level menu and the game never shows them.

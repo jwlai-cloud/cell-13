@@ -3,10 +3,12 @@
 //   title -start-> playing -solved-> complete -next-> playing | end -playAgain-> playing
 //   playing -solved(finale)-> end   (a Level with a finale skips the Complete_Card)
 //   title -openSandbox-> sandbox    (the Free play link on the Title_Card, handover 18)
+//   playing | sandbox -menu-> title (the Menu button, after the confirm card, handover 19)
 export type Phase = 'title' | 'playing' | 'complete' | 'end' | 'sandbox';
 
 export type FlowEvent =
   | { type: 'start' }
+  | { type: 'menu' }
   | { type: 'solved'; finale?: boolean }
   | { type: 'next'; hasNextLevel: boolean }
   | { type: 'openSandbox' }
@@ -17,6 +19,8 @@ export function nextPhase(phase: Phase, event: FlowEvent): Phase {
   switch (event.type) {
     case 'start':
       return phase === 'title' ? 'playing' : phase;
+    case 'menu':
+      return phase === 'playing' || phase === 'sandbox' ? 'title' : phase;
     case 'solved':
       return phase === 'playing' ? (event.finale === true ? 'end' : 'complete') : phase;
     case 'next':

@@ -21,6 +21,7 @@ import type { GuidanceMode } from '../level/schema';
 import { createGuideState, type GuideSay } from './guideState';
 import type { StarResult } from '../guide/stars';
 import type { TutorialStep } from '../guide/tutorial';
+import { serializeProgress, type Progress } from './progress';
 
 export type { Phase } from './flow';
 
@@ -133,6 +134,18 @@ export type GameState = {
    * starts again from 0). Only from `end`. The Tutorial still runs only once per page load.
    */
   playAgain(): AdvanceResult;
+  /**
+   * The Menu button, after the confirm card (handover 19): from `playing` or `sandbox` back to `title`.
+   * The Cells of the unfinished Level are dropped (Level 1 loads fresh behind the title); the Stars and the
+   * highest Level reached are kept.
+   */
+  goToMenu(): AdvanceResult;
+  /** The Title_Card's Continue: from `title`, load the Level at this 0-based index fresh and play it. */
+  startAt(levelIndex: number): AdvanceResult;
+  /** The Title_Card's Start over: forget the Stars and the highest Level, then play Level 1. Only from `title`. */
+  startOver(): AdvanceResult;
+  /** The Stars and the highest Level reached, as kept in memory. */
+  getProgress(): Progress;
   /** Reset the Cells to the Level's start, select B2, show the opening note. Playing and sandbox only. */
   restart(): void;
   /**
@@ -152,6 +165,8 @@ export type AdvanceResult =
 /** Hooks the wiring code supplies. `onSolved` fires once per Level, when its objectives are first met. */
 export type GameHooks = {
   onSolved?: (snapshot: Snapshot) => void;
+  /** The Stars or the highest Level reached changed (handover 19). The wiring code saves it. */
+  onProgress?: (progress: Progress) => void;
 };
 
 /** Text of the red-ink stamp shown when a Level file is rejected. Names the exact field. */
@@ -200,6 +215,8 @@ export function createGameState(
     /** Sandbox Level JSON text, loaded by `startSandbox()`. It is not counted in `levelCount`. */
     sandboxText?: string;
     hooks?: GameHooks;
+    /** Saved progress to restore (handover 19): the best Stars and the highest Level reached. */
+    progress?: Progress | null;
     /** Clock in milliseconds for the Level_Clock (Stars). Tests pass a fake. */
     now?: () => number;
   } = {},
@@ -235,6 +252,23 @@ export function createGameState(
   const guide = createGuideState({ now: options.now ?? (() => Date.now()), levelCount: levelTexts.length });
   let alert: string | null = null;
   let draft: { cell: CellAddress; text: string } | null = null;
+  if (options.progress) guide.restoreStars(options.progress.stars);
+  // Highest Level reached, 1-based. A debug start on Level N counts as reaching it (in memory only).
+  let highestLevel = Math.min(levelTexts.length, Math.max(1, options.progress?.highestLevel ?? 1, levelIndex + 1));
+  let lastProgressText = serializeProgress(progressNow());
+
+  function progressNow(): Progress {
+    return { highestLevel, stars: guide.bestByLevel() };
+  }
+
+  /** Tell the wiring code when the Stars or the highest Level changed. */
+  function emitProgress(): void {
+    const p = progressNow();
+    const text = serializeProgress(p);
+    if (text === lastProgressText) return;
+    lastProgressText = text;
+    options.hooks?.onProgress?.(p);
+  }
 
   let snapshot = build();
   // A Level started already solved (debug entry) does not fire the solved hook.
@@ -325,12 +359,14 @@ export function createGameState(
     renderers.hotel.render(snapshot);
     renderers.audio.render(snapshot);
     renderers.auditor.render(snapshot);
+    emitProgress();
   }
 
   /** Load `next` as the current Level (index -1 is the sandbox): fresh Cells, B2 selected, opening note. */
   function resetTo(next: LevelSchema, index: number): void {
     level = next;
     currentIndex = index;
+    if (index >= 0) highestLevel = Math.max(highestLevel, index + 1);
     cellTexts.clear();
     touchedCells.clear();
     for (const [address, text] of Object.entries(level.initialCells)) cellTexts.set(address, text);
@@ -407,6 +443,9 @@ export function createGameState(
       return { ok: true };
     },
     completeLevel() {
+      // A celebration that was still running when the Player went to the menu must not complete the
+      // Level loaded since (handover 19): only a solved Level completes.
+      if (!solvedFired) return;
       const next = nextPhase(phase, { type: 'solved', finale: level.finale !== undefined });
       if (next === phase) return;
       phase = next;
@@ -438,12 +477,43 @@ export function createGameState(
       const first = loadLevelFromJson(levelTexts[0] ?? '');
       if (!first.ok) return first;
       guide.resetStars();
+      highestLevel = 1;
       phase = nextPhase(phase, { type: 'playAgain' });
       resetTo(first.level, 0);
       snapshot = { ...snapshot, phase };
       notify();
       return { ok: true };
     },
+    goToMenu() {
+      const next = nextPhase(phase, { type: 'menu' });
+      if (next === phase) return { ok: false, reason: 'not-available' };
+      const first = loadLevelFromJson(levelTexts[0] ?? '');
+      if (!first.ok) return first;
+      phase = next;
+      // Level 1 loads fresh and calm behind the title; no attempt runs while the title shows.
+      resetTo(first.level, 0);
+      snapshot = { ...snapshot, phase };
+      notify();
+      return { ok: true };
+    },
+    startAt(index) {
+      if (phase !== 'title') return { ok: false, reason: 'not-available' };
+      if (!Number.isInteger(index) || index < 0 || index >= levelTexts.length) return { ok: false, reason: 'not-available' };
+      const target = loadLevelFromJson(levelTexts[index] ?? '');
+      if (!target.ok) return target;
+      phase = nextPhase(phase, { type: 'start' });
+      resetTo(target.level, index);
+      snapshot = { ...snapshot, phase };
+      notify();
+      return { ok: true };
+    },
+    startOver() {
+      if (phase !== 'title') return { ok: false, reason: 'not-available' };
+      guide.resetStars();
+      highestLevel = 1;
+      return game.startAt(0);
+    },
+    getProgress: () => progressNow(),
     restart() {
       if (phase !== 'playing' && phase !== 'sandbox') return;
       resetTo(level, currentIndex);

@@ -120,7 +120,8 @@ export function createControls(deps: ControlsDeps): Controls {
   volumeSlider.step = '1';
   volumeSlider.value = String(deps.initialVolume);
   volumeSlider.setAttribute('aria-label', 'Volume');
-  volumeSlider.style.cssText = `width:64px;min-height:44px;margin:0;accent-color:${LEDGER_THEME.brass};cursor:pointer;`;
+  // 52 px wide so the icon row, now with the Menu button (handover 19), fits the 352 px desk.
+  volumeSlider.style.cssText = `width:52px;min-height:44px;margin:0;accent-color:${LEDGER_THEME.brass};cursor:pointer;`;
   volumeSlider.addEventListener('input', () => {
     deps.onVolumeChange(Number(volumeSlider.value));
   });

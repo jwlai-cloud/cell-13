@@ -39,6 +39,12 @@ describe('nextPhase', () => {
     for (const p of ['playing', 'sandbox'] as Phase[]) expect(nextPhase(p, { type: 'restart' })).toBe(p);
   });
 
+  it('goes back to the title on menu only from play or free play (handover 19)', () => {
+    expect(nextPhase('playing', { type: 'menu' })).toBe('title');
+    expect(nextPhase('sandbox', { type: 'menu' })).toBe('title');
+    for (const p of ['title', 'complete', 'end'] as Phase[]) expect(nextPhase(p, { type: 'menu' })).toBe(p);
+  });
+
   it('leaves the phase unchanged for events that do not apply', () => {
     const events: FlowEvent[] = [
       { type: 'start' },

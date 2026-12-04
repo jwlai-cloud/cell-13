@@ -16,6 +16,9 @@ export const TITLE_CARD = {
   line: 'Write formulas. Build a haunted hotel.',
   captions: ['1. Click a room.', '2. Press the brass keys.', '3. Watch the hotel.'],
   startLabel: 'Start',
+  /** The main button when saved progress is past Level 1 (handover 19); `{n}` is the Level number. */
+  continueLabel: 'Continue (Level {n})',
+  startOverLabel: 'Start over',
   freePlayLabel: 'Free play',
   regionLabel: 'Welcome to Cell 13',
   loadingLine: 'Setting the tables… {done} of {total}',
@@ -37,6 +40,16 @@ export const END_CARD = {
 export const BUTTON_LABELS = {
   hint: 'Hint',
   restart: 'Restart',
+  menu: 'Menu',
+  menuName: 'Back to main menu',
+} as const;
+
+/** The confirm card the Menu button opens (handover 19). The same text in every Level and in free play. */
+export const MENU_CONFIRM_CARD = {
+  line: 'Leave this room and go back to the main menu?',
+  stayLabel: 'Stay',
+  leaveLabel: 'Main menu',
+  regionLabel: 'Leave this room?',
 } as const;
 
 /** Shown in the goal bar when the Level has no number (the sandbox). */
@@ -69,7 +82,7 @@ export const INSTRUCTION_COPY = {
   pressClose: 'Press ) to close it.',
   pressEnterSum: 'Press Enter! Everyone sits down.',
   fixSum: '{cell} should read =SUM({range}). Press ⌫ and try again.',
-  freePlay: 'Free play. Light a room, or link two with =.',
+  freePlay: 'No goal here. Build anything you like.',
   solved: 'Solved! Look at the hotel.',
 } as const;
 
