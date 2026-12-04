@@ -16,6 +16,18 @@ export type Progress = {
 /** The slice of `Storage` the game uses. */
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/**
+ * The page's storage (pass `window`), or null when there is none. Reading `localStorage` itself throws
+ * when storage is blocked (some private modes, a sandboxed frame), so the property read is guarded too.
+ */
+export function openStorage(host: { readonly localStorage?: StorageLike | null } | null | undefined): StorageLike | null {
+  try {
+    return host?.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Nothing to keep: Level 1 and no Stars. */
 export function isEmptyProgress(p: Progress): boolean {
   return p.highestLevel <= 1 && p.stars.size === 0;

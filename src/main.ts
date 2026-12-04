@@ -15,7 +15,7 @@ import level7Text from '../levels/level-7.json?raw';
 import level8Text from '../levels/level-8.json?raw';
 import sandboxText from '../levels/sandbox.json?raw';
 import { hasDebugParams, parseDebugQuery } from './state/debugQuery';
-import { loadProgress, saveProgress, type StorageLike } from './state/progress';
+import { loadProgress, openStorage, saveProgress, type StorageLike } from './state/progress';
 import { runSolvedFlow } from './state/solvedFlow';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
@@ -99,14 +99,7 @@ if (app && webglReady) {
   const debug = parseDebugQuery(window.location.search);
   // Saved progress (handover 19) under one localStorage key. A debug start neither reads nor writes it,
   // and an unavailable storage (private mode, blocked) is treated as none.
-  const storage: StorageLike | null = (() => {
-    if (hasDebugParams(window.location.search)) return null;
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  })();
+  const storage: StorageLike | null = hasDebugParams(window.location.search) ? null : openStorage(window);
   const LEVEL_TEXTS = [level1Text, level2Text, level3Text, level4Text, level5Text, level6Text, level7Text, level8Text];
   const savedProgress = loadProgress(storage, LEVEL_TEXTS.length);
   let playSfxByName: (name: SfxName) => void = () => {};
