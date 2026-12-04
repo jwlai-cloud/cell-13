@@ -11,6 +11,9 @@ export const GOAL_DEFAULTS = {
   cellEqualsViaFormula: 'Make {cell} equal {value} with a formula',
 } as const;
 
+/** Accessible name of the Hotel canvas (handover 20, part C). */
+export const HOTEL_LABEL = 'The hotel';
+
 /** Shown instead of the game when the browser gives no WebGL 2 context (handover 20, A3). */
 export const WEBGL_MISSING = 'Cell 13 needs WebGL. Turn on hardware acceleration or try another browser.';
 

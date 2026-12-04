@@ -23,7 +23,7 @@ function anything(): unknown {
 
 /** A stand-in for THREE.WebGLRenderer: the browser's WebGL is the faked API. It draws nothing. */
 export class FakeWebGLRenderer {
-  domElement = { style: {}, addEventListener: () => {}, removeEventListener: () => {}, remove: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }) };
+  domElement = { style: {}, attributes: new Map<string, string>(), setAttribute(name: string, value: string) { this.attributes.set(name, value); }, addEventListener: () => {}, removeEventListener: () => {}, remove: () => {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }) };
   shadowMap = { enabled: false, type: 0 };
   autoClear = true;
   outputColorSpace = 'srgb';

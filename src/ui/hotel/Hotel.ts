@@ -157,6 +157,8 @@ export type HotelOptions = {
   forceFlash?: boolean;
   /** Called when a Guest starts a Glide along a Ribbon (the whoosh). */
   onGlideStart?: () => void;
+  /** Accessible name of the canvas. The copy comes from the caller. */
+  label?: string;
 };
 
 export function createHotel(
@@ -170,6 +172,11 @@ export function createHotel(
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (options.label) {
+    // A named image for screen readers; the reception desk is the way to play without sight.
+    renderer.domElement.setAttribute('role', 'img');
+    renderer.domElement.setAttribute('aria-label', options.label);
+  }
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();

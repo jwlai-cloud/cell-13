@@ -19,7 +19,7 @@ import { runSolvedFlow } from './state/solvedFlow';
 import { createIdleTimer } from './auditor/idleTimer';
 import { createAudioEngine, type AudioContextLike, type SfxName } from './audio/engine';
 import { createGameState, DEFAULT_VOLUME, levelStampText, type AdvanceResult, type GameState, type Renderer, type Snapshot } from './state/gameState';
-import { COMPLETE_CARD, END_CARD, MENU_CONFIRM_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD, WEBGL_MISSING } from './auditor/uiCopy';
+import { COMPLETE_CARD, END_CARD, MENU_CONFIRM_CARD, SKIP_TUTORIAL_LABEL, STAR_COPY, TITLE_CARD, WEBGL_MISSING, HOTEL_LABEL } from './auditor/uiCopy';
 import { renderStars, renderStarTotal } from './ui/cards/stars';
 import { createCoach, type CoachRect } from './ui/guide/coach';
 import { tutorialTargets } from './guide/tutorial';
@@ -105,6 +105,7 @@ if (app && webglReady) {
   const hotel = createHotel(layout.hotelSlot, HOTEL_WIDTH, LOGICAL_HEIGHT, {
     forceFlash: debug.flash,
     onGlideStart: () => playSfxByName('whoosh'),
+    label: HOTEL_LABEL,
   });
 
   // Hovering a Slot in the Hotel marks its Cell in the Ledger. The callback carries a Cell address only.

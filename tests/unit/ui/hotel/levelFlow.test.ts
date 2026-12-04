@@ -196,3 +196,16 @@ describe('No storm replay on a later Level (handover 20, A2)', () => {
     expect(peak).toBe(0);
   });
 });
+
+describe('Hotel canvas name (handover 20, part C)', () => {
+  it('names the WebGL canvas "The hotel" for screen readers', async () => {
+    driver = installHotelBrowser();
+    const { HOTEL_LABEL } = await import('../../../../src/auditor/uiCopy');
+    const appended: Array<{ attributes: Map<string, string> }> = [];
+    const container = { appendChild: (el: { attributes: Map<string, string> }) => appended.push(el) } as unknown as HTMLElement;
+    createHotel(container, 1280, 720, { label: HOTEL_LABEL });
+    expect(appended).toHaveLength(1);
+    expect(appended[0]!.attributes.get('aria-label')).toBe('The hotel');
+    expect(appended[0]!.attributes.get('role')).toBe('img');
+  });
+});
