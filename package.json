@@ -2,7 +2,7 @@
   "name": "cell-13",
   "private": true,
   "version": "0.1.0",
-  "description": "A haunted-hotel spreadsheet puzzle game: formulas in a paper ledger light rooms and move ghosts.",
+  "description": "A haunted-hotel spreadsheet puzzle game: formulas written at the reception desk light rooms, grow corridors and move ghosts.",
   "license": "MIT",
   "type": "module",
   "scripts": {
