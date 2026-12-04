@@ -10,7 +10,7 @@ export type DependencyGraph = Map<CellAddress, CellAddress[]>;
 export type GraphAnalysis = {
   /** Every node in dependency order: a Cell comes after every Cell it reads. */
   order: CellAddress[];
-  /** Cells that sit on a cycle. */
+  /** Cells that sit on a cycle: every Cell that can reach itself by following its dependencies. */
   cycleMembers: Set<CellAddress>;
   /** Cells that sit on a cycle or read (directly or transitively) a Cell on a cycle. */
   cycleAffected: Set<CellAddress>;
@@ -44,17 +44,37 @@ const BLACK = 2; // done
 type Frame = { node: CellAddress; next: number };
 
 /**
+ * True when `start` can reach itself by following dependencies. Iterative breadth-first walk; each node is
+ * queued at most once, so the work is bounded by nodes + edges. Addresses that are not graph keys are leaves.
+ */
+function reachesItself(graph: DependencyGraph, start: CellAddress): boolean {
+  const seen = new Set<CellAddress>();
+  const queue: CellAddress[] = [...(graph.get(start) ?? [])];
+  for (let i = 0; i < queue.length; i += 1) {
+    const node = queue[i]!;
+    if (node === start) return true;
+    if (seen.has(node) || !graph.has(node)) continue;
+    seen.add(node);
+    for (const dep of graph.get(node) ?? []) if (!seen.has(dep)) queue.push(dep);
+  }
+  return false;
+}
+
+/**
  * Iterative three-colour depth-first traversal over `graph`, starting roots in
  * `roots` order (callers pass Grid order so the result is deterministic).
  *
- * - A back edge to a GREY node marks every node on the stack from that node to
- *   the top as a cycle member.
- * - A node's finish position gives `order`. Afterwards a node is cycle-affected
- *   if it is a cycle member or any of its dependencies is cycle-affected.
+ * - A node's finish position gives `order`.
+ * - A node is a cycle member when it can reach itself. A back edge alone is not
+ *   enough: in A1 `=SUM(B1:C1)`, B1 `=A1`, C1 `=B1` the walk closes the loop
+ *   A1, B1 first, and C1 (on the loop A1, C1, B1) only reaches the finished B1.
+ * - Afterwards a node is cycle-affected if it is a cycle member or any of its
+ *   dependencies is cycle-affected.
  * - Edges to addresses that are not graph keys are treated as leaves.
  *
- * Each node is pushed once and each edge is scanned once, so the work is
- * bounded by nodes + edges. The explicit stack replaces recursion.
+ * The traversal pushes each node once and scans each edge once. The member check
+ * walks the graph once per node, at most 36 Cells. The explicit stack and queue
+ * replace recursion.
  */
 export function analyseGraph(graph: DependencyGraph, roots: CellAddress[]): GraphAnalysis {
   const colour = new Map<CellAddress, number>();
@@ -80,13 +100,6 @@ export function analyseGraph(graph: DependencyGraph, roots: CellAddress[]): Grap
         if (depColour === WHITE) {
           colour.set(dep, GREY);
           stack.push({ node: dep, next: 0 });
-        } else if (depColour === GREY) {
-          // Back edge: dep .. top of stack form a cycle.
-          for (let i = stack.length - 1; i >= 0; i -= 1) {
-            const onStack = stack[i]!.node;
-            cycleMembers.add(onStack);
-            if (onStack === dep) break;
-          }
         }
         continue;
       }
@@ -97,6 +110,8 @@ export function analyseGraph(graph: DependencyGraph, roots: CellAddress[]): Grap
       order.push(frame.node);
     }
   }
+
+  for (const node of order) if (reachesItself(graph, node)) cycleMembers.add(node);
 
   // Taint pass. A node that is not on a cycle finished after every node it
   // reads, so one pass over `order` reaches every transitive dependant.
