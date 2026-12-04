@@ -41,6 +41,8 @@ export type AudioContextLike = {
   createBuffer?(channels: number, length: number, sampleRate: number): AudioBufferLike;
   createBufferSource?(): BufferSourceLike;
   createBiquadFilter?(): BiquadFilterLike;
+  /** Optional so a fake without it still works. Used to release a context whose setup failed. */
+  close?(): Promise<void>;
 };
 
 export type EngineInput = {
@@ -227,6 +229,15 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
     }
   }
 
+  /** Close a context that will not be used, ignoring any error or rejection. */
+  function closeQuietly(c: AudioContextLike): void {
+    try {
+      c.close?.().catch(() => {});
+    } catch {
+      // Nothing to do: the context is dropped either way.
+    }
+  }
+
   function applyMute(): void {
     if (ctx && master) master.gain.setValueAtTime(masterTarget(), ctx.currentTime);
   }
@@ -252,10 +263,13 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
     async start() {
       // Everything that can throw sits inside the try: a failing AudioContext constructor or node setup
       // gives false (no sound) instead of an unhandled rejection. The context is kept only once it is
-      // fully set up, so a later gesture can try again.
+      // fully set up, so a later gesture can try again. A context whose setup failed is closed, so
+      // repeated gestures do not pile up open contexts.
+      let pending: AudioContextLike | null = null;
       try {
         if (!ctx) {
           const c = createContext();
+          pending = c;
           const out = c.createGain();
           out.gain.value = masterTarget();
           out.connect(c.destination);
@@ -278,12 +292,14 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
           ctx = c;
           master = out;
           music = scheduler;
+          pending = null;
           music?.start();
         }
         if (ctx.state === 'running') return true;
         await ctx.resume();
         return ctx.state === 'running';
       } catch {
+        if (pending) closeQuietly(pending);
         return false;
       }
     },
@@ -318,6 +334,12 @@ export function createAudioEngine(createContext: () => AudioContextLike, timers?
         }
       }
       if (scene.haunted.endTick > lastEndTick) {
+        hauntedMusic = false;
+        music?.setHaunted(false);
+      }
+      // A reset (Restart, Start over, Free play, a new level) clears the haunting without raising endTick,
+      // so the calm Waltz also returns whenever the scene is no longer haunted.
+      if (!scene.haunted.active && hauntedMusic) {
         hauntedMusic = false;
         music?.setHaunted(false);
       }

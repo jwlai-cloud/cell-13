@@ -535,6 +535,32 @@ describe('audio engine', () => {
     expect(hz.length).toBeGreaterThan(0);
     expect(hz.every((h) => h < 440)).toBe(true);
   });
+  it('returns the music to calm when a reset clears the haunting without raising endTick (handover 21)', async () => {
+    const fake = makeFake();
+    const timers = fakeTimers();
+    const engine = createAudioEngine(() => fake.ctx, timers);
+    await engine.start();
+    const spin = () => {
+      for (let i = 0; i < 100; i += 1) {
+        (fake.ctx as { currentTime: number }).currentTime += 0.05;
+        timers.fire();
+      }
+    };
+    const hzSince = (from: number) => fake.oscillators.slice(from).map((o) => (o.frequency as unknown as { sets: Array<[number, number]> }).sets[0]![0]);
+    engine.update({ scene: hauntedScene(true, 1, 0), evaluation: {}, muted: false });
+    spin();
+    const hauntedMark = fake.oscillators.length;
+    spin();
+    expect(hzSince(hauntedMark).every((h) => h < 440)).toBe(true);
+    // Restart, Start over or Free play: the scene is calm again but endTick did not rise.
+    engine.update({ scene: hauntedScene(false, 1, 0), evaluation: {}, muted: false });
+    spin(); // the bar already queued may still be haunted
+    const calmMark = fake.oscillators.length;
+    spin();
+    const calm = hzSince(calmMark);
+    expect(calm.length).toBeGreaterThan(0);
+    expect(calm.some((h) => h >= 440)).toBe(true);
+  });
 });
 
 describe('start() when the AudioContext cannot be built (handover 20, A8)', () => {
@@ -565,5 +591,43 @@ describe('start() when the AudioContext cannot be built (handover 20, A8)', () =
     await expect(engine.start()).resolves.toBe(false);
     await expect(engine.start()).resolves.toBe(true);
     expect(calls).toBe(2);
+  });
+
+  it('closes a context whose node setup threw, so gestures do not pile up contexts (handover 21)', async () => {
+    const fake = makeFake();
+    const closed: string[] = [];
+    let calls = 0;
+    const engine = createAudioEngine(() => {
+      calls += 1;
+      if (calls <= 2) {
+        const id = `broken-${calls}`;
+        return {
+          ...fake.ctx,
+          createGain: () => {
+            throw new Error('InvalidStateError');
+          },
+          close: async () => {
+            closed.push(id);
+          },
+        } as AudioContextLike;
+      }
+      return { ...fake.ctx, close: async () => { closed.push('kept'); } } as AudioContextLike;
+    });
+    await expect(engine.start()).resolves.toBe(false);
+    await expect(engine.start()).resolves.toBe(false);
+    expect(closed).toEqual(['broken-1', 'broken-2']);
+    await expect(engine.start()).resolves.toBe(true);
+    expect(closed).toEqual(['broken-1', 'broken-2']);
+  });
+
+  it('still resolves false when closing the failed context also fails (handover 21)', async () => {
+    const engine = createAudioEngine(() => ({
+      ...makeFake().ctx,
+      createGain: () => {
+        throw new Error('InvalidStateError');
+      },
+      close: () => Promise.reject(new Error('already closed')),
+    }) as AudioContextLike);
+    await expect(engine.start()).resolves.toBe(false);
   });
 });
