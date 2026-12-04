@@ -1,9 +1,8 @@
-// Cell 13 bootstrap and wiring. Opens straight into Level 1 with Cell B2 selected, the Night
-// Auditor's first note showing and the CELL 13 Sign visible. No menu, no title screen.
+// Cell 13 bootstrap and wiring. Checks for WebGL, starts loading the CC0 models, builds the layout, the
+// reception desk (Ledger), the Hotel, the audio engine and the cards (title, confirm, level complete, end),
+// reads the debug query and saved progress, and connects them to the GameState store. The game opens on the
+// title card (or straight into play with `title=0`); the Menu button brings the title card back.
 // Static site only: no backend, no accounts, no API keys, no runtime AI calls.
-//
-// The Audio engine (7.10), Night Auditor (7.9) and Sign part (7.11) are separate
-// tasks. Until they land, small stand-ins below show the selection, the note and the Sign text.
 import './ui/fonts.css';
 import level1Text from '../levels/level-1.json?raw';
 import level2Text from '../levels/level-2.json?raw';

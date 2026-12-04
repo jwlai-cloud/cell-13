@@ -1,6 +1,9 @@
-// Hotel root (design Component 13). Owns the Three.js scene, the fixed camera, the post-processing
-// chain and the render loop. It reads only SceneState plus static Level geometry, never cell text and
-// never the Evaluator. Room, Guest, Corridor, Sign and Lightning parts plug in here in later tasks.
+// Hotel root (design Component 13). Owns the Three.js scene, the camera that looks up at the Mansion and
+// drifts slowly, the post-processing chain and the render loop. It reads only SceneState plus static Level
+// geometry, never cell text and never the Evaluator. It builds every part (rooms, guests, corridors, the
+// Mansion facade, sign, roof, lightning, eyes, fog, shadow figure, loop ring, thirteenth room, yard and
+// lanterns) on `loadLevel`, diffs each SceneState into them on `update`, and runs the haunting, the solve
+// celebration, the level moments and the Finale.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
