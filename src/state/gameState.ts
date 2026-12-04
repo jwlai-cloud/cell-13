@@ -96,7 +96,10 @@ export type GameState = {
   getSnapshot(): Snapshot;
   /** Cell text for the Ledger's edit box. The only read access to raw text. */
   getCellText(address: CellAddress): string;
-  /** Commit text to a Cell: evaluate once, then notify all renderers. Invalid addresses are ignored. */
+  /**
+   * Commit text to a Cell: trim it, evaluate once, then notify all renderers. Invalid addresses are ignored.
+   * Text that is empty after trimming empties the Cell.
+   */
   commit(address: CellAddress, text: string): void;
   select(address: CellAddress): void;
   /** Record that the Player typed in this Cell during this Level. Repeats and invalid addresses are ignored. */
@@ -388,8 +391,10 @@ export function createGameState(
   const game: GameState = {
     getSnapshot: () => snapshot,
     getCellText: (address) => cellTexts.get(address) ?? '',
-    commit(address, text) {
+    commit(address, typed) {
       if (!inGrid(level, address)) return;
+      // Spaces round the text never count: `=A1 ` is `=A1`, and a lone space empties the Cell.
+      const text = typed.trim();
       if (text === '') cellTexts.delete(address);
       else cellTexts.set(address, text);
       // A commit counts as typing in the Cell, so the pulse stops.
@@ -397,7 +402,7 @@ export function createGameState(
       // The debug haunting lasts until the first commit.
       forceHaunted = false;
       draft = null;
-      const egg = text.trim() === EASTER_EGG_VALUE;
+      const egg = text === EASTER_EGG_VALUE;
       const before = snapshot.objectives;
       snapshot = build(egg, address);
       note = selectNote({
