@@ -336,17 +336,20 @@ Rules that apply to every sub-task below (not repeated in each one):
   - Run `npm test`; ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Final verification and stop for review
+  - Carried out later under charm task 30, haunting tasks 11 and 12 and mansion task 10; see the development log.
   - [x] 9.1 Play both Levels from their Stored_Solutions in the browser
     - With chrome-devtools at 1280 by 720, load the running Game, apply Level 1's Stored_Solution by typing in the Ledger, confirm advance to Level 2, apply Level 2's Stored_Solution, confirm completion. Capture screenshots of each Level start and solved state. Report any Browser_Checker failure and log it.
     - Commit screenshots under `docs/` if small.
     - _Requirements: 11.4, 18.4, 19.4, 19.5_
 
   - [~] 9.2 Record frame rates
+    - Carried out later under charm task 30, haunting tasks 11 and 12 and mansion task 10; see the development log.
     - At 1280 by 720, measure average fps in the initial dark Level 1 state, the lit state and during a Lightning flash (use `?flash=1`). Record the three numbers and the machine description in `docs/kiro-development.md`. Fix or report if any is under 30.
     - Commit.
     - _Requirements: 16.7, 16.14_
 
   - [~] 9.3 Final documentation, deploy and stop
+    - Carried out later under charm task 30, haunting tasks 11 and 12 and mansion task 10; see the development log.
     - Update `README.md` (Pages URL, supported and unsupported features, debug query). Push, confirm the Pages workflow succeeds and the live URL loads. Final Dev_Log entry. Run `npm test` one last time.
     - Then STOP and ask the user to review. Do not start another spec.
     - Commit.
